@@ -497,9 +497,11 @@ and turns the failing specs into a table of file, line, title and first error
 line, next to the annotations the `github` reporter already posts, and an
 emulator row's smoke writes `failure-summary.md` naming its exit status, what
 that status means and the check the assertion named, which the workflow copies
-into the same summary. Both are diagnostics only: a missing report or note
-explains itself instead of failing the step, so neither can replace the real
-failure, and neither runs on a green row.
+into the same summary. Both are diagnostics only, so neither can replace the
+real failure: a missing Playwright report is written into the summary as a
+missing report, an emulator row that failed before the smoke wrote its note
+adds nothing to the summary at all (its failing setup step already names
+itself), and neither step runs on a green row.
 
 The emulator job now runs the installed APK through API **24, 26, 33, 34 and 36**,
 one matrix entry per level, on `ubuntu-24.04`. The guest uses the `swangle`
