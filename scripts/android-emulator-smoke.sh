@@ -75,7 +75,53 @@ mkdir -p "$OUT"
 : > "$LOG"
 
 note() { echo "[emulator] $*"; }
-die() { echo "::error::$*"; exit 1; }
+die() { FAILURE_REASON="$*"; echo "::error::$*"; exit 1; }
+
+# A red row's exit status says how it failed, never which check did. The
+# assertion names the check on its own `::error::` line, and this keeps that
+# line next to the status so the workflow can put both in the job summary: a
+# reviewer without admin rights sees what failed on the run's own page instead
+# of hunting an artifact they also cannot download.
+FAILURE_LOG="$OUT/assertion.log"
+FAILURE_NOTE="$OUT/failure-summary.md"
+FAILURE_REASON=""
+: > "$FAILURE_LOG"
+rm -f "$FAILURE_NOTE"
+
+failure_meaning() { # <status>
+  case "$1" in
+    1) echo 'a check failed on an emulator that was still answering' ;;
+    3) echo 'the emulator stopped answering, so the row was never asserted' ;;
+    4) echo 'the platform removed the app from the screen while it was sampled' ;;
+    13) echo 'the WebView devtools socket went away' ;;
+    *) echo 'an exit status this harness does not classify' ;;
+  esac
+}
+
+report_failure() { # <status>
+  local code="${1:-1}" reason
+  [ "$code" -eq 0 ] && return 0
+  reason="${FAILURE_REASON:-}"
+  if [ -z "$reason" ] && [ -s "$FAILURE_LOG" ]; then
+    reason=$(grep -a -m1 '^::error::' "$FAILURE_LOG" | sed 's/^::error:://' || true)
+  fi
+  [ -n "$reason" ] || reason='no reason was recorded'
+  # One line: a note is read on a run page, not scrolled through.
+  reason=$(printf '%s' "$reason" | tr '\n' ' ' | cut -c1-600)
+  {
+    echo "## Android emulator API $API smoke"
+    echo
+    echo "- **Failed with exit $code:** $(failure_meaning "$code")"
+    echo "- **Attempt:** ${attempt:-0} of $ATTEMPTS"
+    echo "- **Reason:** $reason"
+    echo
+    echo "Logcat, the failed screen and the devtools listings are in the \`emulator-failure-api-$API\` artifact."
+  } > "$FAILURE_NOTE"
+}
+# The precondition checks below run before cleanup() exists, so they need the
+# record too. `trap cleanup EXIT` replaces this one later, and cleanup calls
+# report_failure itself, so only one write ever happens.
+trap 'report_failure $?' EXIT
 # Every adb call is bounded. `adb shell` against a device that is up but not
 # answering blocks forever, which turns a slow boot into a job that says
 # nothing for twenty minutes. Polls ignore failures: an unready device is the
@@ -261,6 +307,7 @@ cleanup() {
     fi
     { dmesg --ctime 2>/dev/null || sudo -n dmesg --ctime 2>/dev/null; } | tail -n 200 > "$OUT/dmesg.txt" || true
   fi
+  report_failure "$status"
   stop_emulator
   exit "$status"
 }
@@ -376,7 +423,8 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
     # mean this attempt's launch instead of whatever the ring still holds.
     adb_run shell log -t "$MARK_TAG" "the launch under test begins"
     status=0
-    SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs || status=$?
+    : > "$FAILURE_LOG"
+    SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || status=$?
     # The platform can remove a foreground app when a provider it connects to
     # dies (the API 34 image did this with the GMS fonts provider) or under
     # memory pressure. The assertion reports that as status 4 because the pixels
@@ -393,7 +441,8 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
       adb_run logcat -c
       adb_run shell log -t "$MARK_TAG" "the launch under test begins"
       status=0
-      SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs || status=$?
+      : > "$FAILURE_LOG"
+      SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || status=$?
     fi
     # Exit 13 is Node's own "the event loop drained with a top-level await
     # pending". The assertion bounds every wait and reports an app failure as
@@ -417,6 +466,7 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
     fi
   else
     status=1
+    FAILURE_REASON='the emulator did not finish booting, so no check ran'
   fi
 
   if [ "$status" -eq 0 ]; then
@@ -496,7 +546,8 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
     # armed, the assertion classified it as exit 4, and the repeat passed. A
     # green row that skipped the branch is the failure this catches.
     if [ -n "$RETRY_WORK" ]; then
-      if ! retry_selftest_verify "$RETRY_WORK" 0; then
+      : > "$FAILURE_LOG"
+      if ! retry_selftest_verify "$RETRY_WORK" 0 2>&1 | tee -a "$FAILURE_LOG"; then
         exit 1
       fi
       retry_selftest_report "$RETRY_WORK"
