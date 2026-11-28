@@ -6,19 +6,13 @@ module.exports = defineConfig({
   expect: { timeout: 7000 },
   fullyParallel: false,
   workers: 1,
-  // A failing spec has to be visible where a reviewer looks. The check run's
-  // only channel is its annotations, so without the github reporter a red row
-  // says "Process completed with exit code 1" and nothing else — the responsive
-  // group failed that way on run 46166690757, and neither its job log nor its
-  // uploaded report can be read without repository admin rights. The reporter
-  // is CI-only: locally the list output is what a person reads.
-  // The JSON file is what scripts/playwright-failure-summary.mjs reads to put
-  // the failing specs in the job summary, which is readable where the job log
-  // is not.
+  // CI gets the annotations and the JSON report the job summary is built from;
+  // its log already carries the per-test stream list would repeat. Locally list
+  // is what a person reads. Why the summary exists: docs/ANDROID.md, "CI
+  // verification".
   reporter: process.env.CI
     ? [
         ['github'],
-        ['list'],
         ['json', { outputFile: 'test-results/playwright-report.json' }],
         ['html', { open: 'never', outputFolder: 'playwright-report' }]
       ]

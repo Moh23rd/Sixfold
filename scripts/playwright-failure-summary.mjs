@@ -1,14 +1,11 @@
 #!/usr/bin/env node
 // Names the specs behind a red Playwright row in the job summary.
 //
-// The github reporter already annotates each failure, but a reviewer who is
-// looking at the run's Overview sees only the check's conclusion; the summary
-// is the one page that is readable without repository admin rights. The JSON
-// reporter writes the same run's results next to it, and this script turns
-// them into a table of spec file, line, title and first error line.
+// Reads the JSON report the CI reporter set writes and appends a table of spec
+// file, line, title and first error line to $GITHUB_STEP_SUMMARY (or prints it
+// when unset). Why the summary exists: docs/ANDROID.md, "CI verification".
 //
 // Usage: node scripts/playwright-failure-summary.mjs [report.json]
-// The Markdown is appended to $GITHUB_STEP_SUMMARY, or printed when unset.
 //
 // This is diagnostics, never a gate: a report that is missing (the job timed
 // out, or Playwright never started) is reported in the summary and exits 0, so
