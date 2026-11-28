@@ -572,8 +572,12 @@ launch state, so a slow page and a dead one stay distinguishable in the
 artifact. A failing row's artifact answers both questions:
 `activity-recreate.txt` counts the bridge starts, the activity destroys, the
 plugin calls dropped on a dead thread and the activity manager's own relaunches
-inside the launch, and lists the lifecycle lines around them; `logcat-events.txt`
-keeps the platform's event buffer, where `am_relaunch_resume_activity` and the
+inside the launch, and lists the lifecycle lines around them;
+`failure-summary.md` is copied into the job summary by the workflow's
+failure-only step, so a red row's own page names the exit status, what that
+status means and the check the assertion named — the artifact and the job log
+both need repository admin rights to read, and the summary does not.
+`logcat-events.txt` keeps the platform's event buffer, where `am_relaunch_resume_activity` and the
 `configuration_changed` event before it name the cause the app's log cannot;
 `devtools-listings.txt` holds every devtools listing the smoke read, with times
 and target ids, so whether a replacement page ever appeared is visible without
