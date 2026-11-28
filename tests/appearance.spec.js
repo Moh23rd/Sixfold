@@ -1493,13 +1493,22 @@ test('a settled six-piece presses fully and opens its game', async ({ page }) =>
   );
   const piece = page.locator('.home-six-piece').first();
   await piece.hover();
-  // Time the hold in the page: a Playwright click round-trip can swallow the
-  // last part of a 160ms press. The press must own its whole transform.
+  // The press is added once, on pointerdown, and lives for 160ms; a poll of the
+  // class can outlast it and find nothing while the mouse is still down. Record
+  // the press where it lands: the observer's "added" callback runs while the
+  // class is on, so it keeps the class list and the computed style from that
+  // instant for the assertions below.
   await piece.evaluate((el) => {
-    window.__sixPress = { added: 0, removed: 0 };
+    window.__sixPress = { added: 0, removed: 0, className: '', animation: null, transform: null };
     const observer = new MutationObserver(() => {
       const on = el.classList.contains('is-six-hit');
-      if (on && !window.__sixPress.added) window.__sixPress.added = performance.now();
+      if (on && !window.__sixPress.added) {
+        const style = getComputedStyle(el);
+        window.__sixPress.added = performance.now();
+        window.__sixPress.className = el.className;
+        window.__sixPress.animation = style.animationName;
+        window.__sixPress.transform = style.transform;
+      }
       if (!on && window.__sixPress.added && !window.__sixPress.removed) {
         window.__sixPress.removed = performance.now();
         observer.disconnect();
@@ -1508,13 +1517,11 @@ test('a settled six-piece presses fully and opens its game', async ({ page }) =>
     observer.observe(el, { attributes: true, attributeFilter: ['class'] });
   });
   await page.mouse.down();
-  await expect(piece, 'the press shows its state').toHaveClass(/is-six-hit/);
-  const state = await piece.evaluate((el) => ({
-    animation: getComputedStyle(el).animationName,
-    transform: getComputedStyle(el).transform
-  }));
-  expect(state.animation, 'a press never restarts the launch build').toBe('none');
-  expect(state.transform).not.toBe('none');
+  await page.waitForFunction(() => window.__sixPress.added > 0);
+  const press = await page.evaluate(() => window.__sixPress);
+  expect(press.className, 'the press shows its state').toMatch(/is-six-hit/);
+  expect(press.animation, 'a press never restarts the launch build').toBe('none');
+  expect(press.transform, 'the press owns its whole transform').not.toBe('none');
   await page.mouse.up();
   await page.waitForFunction(() => window.__sixPress.removed > 0);
   const hold = await page.evaluate(() => window.__sixPress.removed - window.__sixPress.added);
