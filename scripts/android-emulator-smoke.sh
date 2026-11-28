@@ -77,11 +77,9 @@ mkdir -p "$OUT"
 note() { echo "[emulator] $*"; }
 die() { FAILURE_REASON="$*"; echo "::error::$*"; exit 1; }
 
-# A red row's exit status says how it failed, never which check did. The
-# assertion names the check on its own `::error::` line, and this keeps that
-# line next to the status so the workflow can put both in the job summary: a
-# reviewer without admin rights sees what failed on the run's own page instead
-# of hunting an artifact they also cannot download.
+# A red row's exit status says how it failed, never which check did; the
+# assertion's own `::error::` line names that. Why the note exists, and where
+# it goes: docs/ANDROID.md, "CI verification".
 FAILURE_LOG="$OUT/assertion.log"
 FAILURE_NOTE="$OUT/failure-summary.md"
 FAILURE_REASON=""
@@ -93,7 +91,6 @@ failure_meaning() { # <status>
     1) echo 'a check failed on an emulator that was still answering' ;;
     3) echo 'the emulator stopped answering, so the row was never asserted' ;;
     4) echo 'the platform removed the app from the screen while it was sampled' ;;
-    13) echo 'the WebView devtools socket went away' ;;
     *) echo 'an exit status this harness does not classify' ;;
   esac
 }

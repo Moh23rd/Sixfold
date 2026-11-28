@@ -490,6 +490,17 @@ The required `check` job waits for both the Playwright matrix and the Android
 APK job, plus the native and emulator jobs, so an APK failure cannot be hidden
 by a green test shard.
 
+A red row has to name what failed on the page a reviewer sees. A job's log and
+its uploaded artifacts both need repository admin rights, so the run summary is
+the channel that stays readable: every Playwright row writes its JSON report
+and turns the failing specs into a table of file, line, title and first error
+line, next to the annotations the `github` reporter already posts, and an
+emulator row's smoke writes `failure-summary.md` naming its exit status, what
+that status means and the check the assertion named, which the workflow copies
+into the same summary. Both are diagnostics only: a missing report or note
+explains itself instead of failing the step, so neither can replace the real
+failure, and neither runs on a green row.
+
 The emulator job now runs the installed APK through API **24, 26, 33, 34 and 36**,
 one matrix entry per level, on `ubuntu-24.04`. The guest uses the `swangle`
 renderer so `screencap` does not crash the host SwiftShader GLES thread. API 24
@@ -573,10 +584,9 @@ artifact. A failing row's artifact answers both questions:
 `activity-recreate.txt` counts the bridge starts, the activity destroys, the
 plugin calls dropped on a dead thread and the activity manager's own relaunches
 inside the launch, and lists the lifecycle lines around them;
-`failure-summary.md` is copied into the job summary by the workflow's
-failure-only step, so a red row's own page names the exit status, what that
-status means and the check the assertion named — the artifact and the job log
-both need repository admin rights to read, and the summary does not.
+`failure-summary.md` names the exit status, what that status means and the
+check the assertion named, and the workflow's failure-only step copies it into
+the job summary described above.
 `logcat-events.txt` keeps the platform's event buffer, where `am_relaunch_resume_activity` and the
 `configuration_changed` event before it name the cause the app's log cannot;
 `devtools-listings.txt` holds every devtools listing the smoke read, with times

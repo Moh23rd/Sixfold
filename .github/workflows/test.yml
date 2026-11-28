@@ -412,11 +412,9 @@ jobs:
           SMOKE_RETRY_SELF_TEST: ${{ matrix.retry_self_test && '1' || '0' }}
           SMOKE_IMAGE_TAG: ${{ matrix.image_tag || 'google_apis' }}
         run: bash scripts/android-emulator-smoke.sh
-      # The row's exit status says how it failed, never which check did: a colour
-      # mismatch, a failed paint proof and a dead bridge are all exit 1, and the
-      # assertion's own reason only exists in the job log. The smoke writes that
-      # reason next to the status, and this puts both on the run's page, which a
-      # reviewer can read without the admin rights the log and artifact need.
+      # Why this exists: docs/ANDROID.md, "CI verification". A row that failed
+      # before the smoke wrote a note has nothing to add here: the failing setup
+      # step already names itself on the run page.
       - name: Name the failing row in the job summary
         if: failure()
         run: |
@@ -424,12 +422,6 @@ jobs:
           note="emulator-failure-${{ matrix.api }}/failure-summary.md"
           if [ -s "$note" ]; then
             cat "$note" >> "$GITHUB_STEP_SUMMARY"
-          else
-            {
-              echo "## Android emulator API ${{ matrix.api }} smoke"
-              echo
-              echo 'The row failed before the smoke recorded a reason (checkout, SDK setup, cache restore or the APK download), so see the job log.'
-            } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Keep a failed launch's logcat and screen
         if: failure()
