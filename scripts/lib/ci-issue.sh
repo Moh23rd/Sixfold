@@ -39,13 +39,22 @@ ci_issue_upsert() {
     gh issue edit "$number" --repo "${GITHUB_REPOSITORY:?}" --body-file "$body" >/dev/null
     echo "Updated issue #$number." >&2
   else
-    gh issue create \
+    created=$(gh issue create \
       --repo "${GITHUB_REPOSITORY:?}" \
       --title "$title" \
       --body-file "$body" \
-      --label "$label" >/dev/null
-    number=$(ci_issue_number "$label")
-    test -n "$number"
+      --label "$label")
+    # Not `ci_issue_number` here: `gh issue list` is backed by the search index,
+    # which does not see an issue created a second ago, and reading it back that
+    # way failed the step on the first live run. The create output's own URL is
+    # exact.
+    number=$(printf '%s\n' "$created" | sed -n 's#.*/issues/\([0-9][0-9]*\)$#\1#p' | tail -1)
+    case "$number" in
+      ''|*[!0-9]*)
+        echo "::error::Could not read the new issue's number from: ${created}" >&2
+        return 1
+        ;;
+    esac
     echo "Opened issue #$number." >&2
   fi
   printf '%s\n' "$number"
