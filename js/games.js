@@ -2393,15 +2393,15 @@
     /* The squares where `mark` would be one move from two separate wins. A fork
        is what separates a player who reacts from one that builds: take it and
        the opponent can answer one threat and still lose to the other. */
-    function forkMoves(state, mark) {
+    function forkMoves(state) {
       const forks = [];
       for (let i = 0; i < 9; i += 1) {
         if (state[i]) continue;
-        state[i] = mark;
+        state[i] = 'O';
         let threats = 0;
         for (let j = 0; j < 9 && threats < 2; j += 1) {
           if (state[j]) continue;
-          state[j] = mark;
+          state[j] = 'O';
           if (findWinner(state)) threats += 1;
           state[j] = '';
         }
@@ -2493,7 +2493,7 @@
         if (block !== null) return block;
         // A human-like lapse, so a round does not always read as a script.
         if (random() < 0.12) return randomMove(state, random);
-        const forks = forkMoves(state.slice(), 'O');
+                  const forks = forkMoves(state.slice());
         if (forks.length) return forks[Math.floor(random() * forks.length)];
         return weightedMove(state, random);
       }
@@ -2503,7 +2503,7 @@
       if (win !== null && random() < 0.8) return win;
       if (block !== null && random() < 0.45) return block;
       if (random() < 0.2) {
-        const forks = forkMoves(state.slice(), 'O');
+                  const forks = forkMoves(state.slice());
         if (forks.length) return forks[Math.floor(random() * forks.length)];
       }
       return weightedMove(state, random);
