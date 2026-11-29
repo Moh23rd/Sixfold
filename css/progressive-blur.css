@@ -7,10 +7,10 @@
    CSS still has no gradient blur, so the ramp is a short stack of masked
    backdrop-filter slices. Two of them, not six and not three:
 
-     soft   a 2px blur that fades in across the feather, so the first line to
-            reach the band is softened rather than cut
-     deep   a 9px blur that takes over a quarter of the way in and is solid
-            under the bar itself
+     soft   a 2px blur over the lower two thirds, so the first line to reach
+            the band is softened rather than cut
+     deep   a 9px blur ramped across the whole band, reaching full strength
+            only at the screen edge
 
    Every slice re-blurs what the slice inside it has already blurred, so each
    extra pass doubles the shadow under a card and turns a heavy heading into a
@@ -46,8 +46,8 @@
      band is the bar plus the feather, and --pb-gutter-* is that plus 2px of
      clearance for the screen. Screens that need more space add to it; none
      should ever ask for less. */
-  --pb-feather-top: 16px;
-  --pb-feather-bottom: 10px;
+  --pb-feather-top: 10px;
+  --pb-feather-bottom: 7px;
   --pb-band-top: calc(var(--sa-top) + var(--pb-feather-top));
   --pb-band-bottom: calc(var(--sa-bottom) + var(--pb-feather-bottom));
   --pb-gutter-top: calc(var(--pb-band-top) + 2px);
@@ -67,21 +67,21 @@
    the system bars themselves on a phone. */
 @media (max-height: 700px) {
   :root {
-    --pb-feather-top: 12px;
-    --pb-feather-bottom: 8px;
+    --pb-feather-top: 8px;
+    --pb-feather-bottom: 5px;
   }
 }
 
 /* From this width the Merge screen switches to its desktop grid, which drops
    its outer padding and puts the header 10px from the top. */
 @media (min-width: 900px) {
-  :root { --pb-feather-top: 12px; }
+  :root { --pb-feather-top: 8px; }
 }
 
 @media (orientation: landscape) and (max-height: 600px) {
   :root {
-    --pb-feather-top: 10px;
-    --pb-feather-bottom: 6px;
+    --pb-feather-top: 6px;
+    --pb-feather-bottom: 4px;
   }
 }
 
@@ -91,7 +91,7 @@
   left: 0;
   z-index: 40;
   display: none;
-  height: min(var(--pb-band-top), 72px);
+  height: min(var(--pb-band-top), 60px);
   background: none;
   pointer-events: none;
   -webkit-user-select: none;
@@ -101,7 +101,6 @@
 .progressive-blur--top {
   top: 0;
   --pb-direction: to top;
-  --pb-inset: var(--sa-top);
 }
 
 /* The bottom band reads the same tokens as the screens' own padding, so a
@@ -110,9 +109,7 @@
 .progressive-blur--bottom {
   bottom: 0;
   --pb-direction: to bottom;
-  --pb-feather: var(--pb-feather-bottom);
-  --pb-inset: var(--sa-bottom);
-  height: min(var(--pb-band-bottom), 72px);
+  height: min(var(--pb-band-bottom), 60px);
 }
 
 /* The bands exist for the screens that scroll under the system bars: the hub
@@ -142,15 +139,31 @@ html:has(.overlay:not([hidden])) .progressive-blur {
     left: 0;
     -webkit-backdrop-filter: blur(var(--pb-blur, 1px));
     backdrop-filter: blur(var(--pb-blur, 1px));
+    /* The ramp runs the whole band, not just the feather. A straight
+       transparent-to-black gradient is a line — almost no blur at the content
+       edge, then all of it a few pixels later — and a ramp that finishes at the
+       bar edge leaves 9px of blur collapsing over 12px, which a reader sees as
+       the content being cut. These stops ease in from nothing, hold most of
+       the band below a third strength and only firm up under the bar. */
     -webkit-mask-image: linear-gradient(
       var(--pb-direction),
       rgba(0, 0, 0, 0) 0%,
-      #000 var(--pb-fade, 100%)
+      rgba(0, 0, 0, 0.04) 16%,
+      rgba(0, 0, 0, 0.12) 34%,
+      rgba(0, 0, 0, 0.28) 53%,
+      rgba(0, 0, 0, 0.52) 72%,
+      rgba(0, 0, 0, 0.78) 88%,
+      #000 100%
     );
     mask-image: linear-gradient(
       var(--pb-direction),
       rgba(0, 0, 0, 0) 0%,
-      #000 var(--pb-fade, 100%)
+      rgba(0, 0, 0, 0.04) 16%,
+      rgba(0, 0, 0, 0.12) 34%,
+      rgba(0, 0, 0, 0.28) 53%,
+      rgba(0, 0, 0, 0.52) 72%,
+      rgba(0, 0, 0, 0.78) 88%,
+      #000 100%
     );
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
@@ -158,20 +171,18 @@ html:has(.overlay:not([hidden])) .progressive-blur {
     mask-size: 100% 100%;
   }
 
-  /* The feather: 55% of the band, faded across its whole height, so the first
-     line to arrive under the band is only just soft. */
+  /* The feather: a little over half the band, faded across its whole height,
+     so the first line to arrive under the band is only just soft. */
   .progressive-blur > span:nth-child(1) {
     --pb-blur: var(--pb-soft);
-    height: 55%;
+    height: 62%;
   }
 
-  /* The core: the whole band, solid from the far side of the system bar — so
-     everything behind the bar is at the deep radius and only the feather
-     above the content carries the ramp. --pb-inset is the bar's own height, so
-     this follows a notch, a gesture bar and a landscape cutout alike. */
+  /* The core: the whole band, reaching the deep radius only at the screen
+     edge. Most of the band therefore sits under a third of 9px, which is what
+     lets a card travel from sharp to swallowed without an edge to cross. */
   .progressive-blur > span:nth-child(2) {
     --pb-blur: var(--pb-deep);
-    --pb-fade: calc(100% - var(--pb-inset, 0px));
     height: 100%;
     top: 0;
   }
@@ -179,6 +190,28 @@ html:has(.overlay:not([hidden])) .progressive-blur {
   .progressive-blur--top > span:nth-child(1) { bottom: 0; }
 
   .progressive-blur--bottom > span:nth-child(1) { top: 0; }
+
+  /* The blur thins the content but leaves it its own colour, so on a tinted
+     page the blurred line can hand over to the page as a slightly greener (or
+     darker) band — a tonal edge where the geometry says there is none. This
+     wash carries a little of the page colour over the inner half of the band
+     and is strongest behind the system bar, where the page colour is what a
+     reader already sees. Nothing resting is veiled: it is gone before the
+     feather reaches the content edge. */
+  .progressive-blur::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      var(--pb-direction),
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0) 42%,
+      color-mix(in srgb, var(--page) 14%, transparent) 70%,
+      color-mix(in srgb, var(--page) 38%, transparent) 88%,
+      color-mix(in srgb, var(--page) 52%, transparent) 100%
+    );
+  }
 }
 
 /* 1. The engine cannot blur the backdrop. 2. The phone asked for the cheap
@@ -191,34 +224,40 @@ html:has(.overlay:not([hidden])) .progressive-blur {
     background: linear-gradient(
       var(--pb-direction),
       rgba(0, 0, 0, 0) 0,
-      var(--page) var(--pb-feather, var(--pb-feather-top)),
+      color-mix(in srgb, var(--page) 16%, transparent) 30%,
+      color-mix(in srgb, var(--page) 52%, transparent) 64%,
       var(--page) 100%
     );
   }
 
-  .progressive-blur > span { display: none; }
+  .progressive-blur > span,
+  .progressive-blur::after { display: none; }
 }
 
 html.perf-lite .progressive-blur {
   background: linear-gradient(
     var(--pb-direction),
     rgba(0, 0, 0, 0) 0,
-    var(--page) var(--pb-feather, var(--pb-feather-top)),
+    color-mix(in srgb, var(--page) 16%, transparent) 30%,
+    color-mix(in srgb, var(--page) 52%, transparent) 64%,
     var(--page) 100%
   );
 }
 
-html.perf-lite .progressive-blur > span { display: none; }
+html.perf-lite .progressive-blur > span,
+html.perf-lite .progressive-blur::after { display: none; }
 
 @media (prefers-reduced-transparency: reduce) {
   .progressive-blur {
     background: linear-gradient(
       var(--pb-direction),
       rgba(0, 0, 0, 0) 0,
-      var(--page) var(--pb-feather, var(--pb-feather-top)),
+      color-mix(in srgb, var(--page) 16%, transparent) 30%,
+      color-mix(in srgb, var(--page) 52%, transparent) 64%,
       var(--page) 100%
     );
   }
 
-  .progressive-blur > span { display: none; }
+  .progressive-blur > span,
+  .progressive-blur::after { display: none; }
 }

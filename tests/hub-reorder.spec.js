@@ -135,6 +135,71 @@ test('dragging the same cover twice in a row does not drift the others', async (
   expect((await readOrder(page)).stored).toBe(JSON.stringify(ORDER));
 });
 
+// Touch is the pointer this feature was built for, and Playwright's own
+// touchscreen can only tap. These drive CDP's touch input, which is the same
+// touchstart/touchmove/touchend a phone WebView delivers — including the hold
+// that lifts the card.
+test.describe('real touch', () => {
+  test.use({ hasTouch: true });
+
+  async function touchDrag(page, fromIndex, toIndex) {
+    const covers = page.locator('.home-grid .home-game');
+    const from = await covers.nth(fromIndex).boundingBox();
+    const slot = await covers.nth(toIndex).boundingBox();
+    const start = { x: Math.round(from.x + from.width / 2), y: Math.round(from.y + from.height / 2) };
+    const end = { x: Math.round(slot.x + slot.width / 2), y: Math.round(slot.y + slot.height / 2) };
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, point) => cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: point ? [{ x: point.x, y: point.y, id: 1, radiusX: 14, radiusY: 14, force: 1 }] : []
+    });
+
+    await touch('touchStart', start);
+    await expect(page.locator('.home-game.is-lifted')).toHaveCount(1);
+    for (let step = 1; step <= 12; step += 1) {
+      await touch('touchMove', {
+        x: Math.round(start.x + ((end.x - start.x) * step) / 12),
+        y: Math.round(start.y + ((end.y - start.y) * step) / 12)
+      });
+    }
+    await page.evaluate(() => new Promise((done) => {
+      requestAnimationFrame(() => requestAnimationFrame(done));
+    }));
+    await touch('touchEnd', null);
+    await expect(page.locator('.home-game.is-lifted')).toHaveCount(0);
+  }
+
+  test('a finger drags a cover into another slot and the arrangement keeps', async ({ page }) => {
+    await openHub(page);
+    expect((await readOrder(page)).order).toEqual(ORDER);
+
+    // Merge, first cover, goes after Tic Tac Toe — the same move as the mouse
+    // test, so both pointers have to agree on the result.
+    await touchDrag(page, 0, 2);
+    await expect.poll(async () => (await readOrder(page)).order)
+      .toEqual(['sudoku', 'ttt', 'merge', 'mines', 'water', 'fruit']);
+    const moved = await readOrder(page);
+    expect(moved.stored).toBe(JSON.stringify(moved.order));
+    expect(moved.numbers).toEqual([
+      'sudoku:01', 'ttt:02', 'merge:03', 'mines:04', 'water:05', 'fruit:06'
+    ]);
+
+    await page.reload();
+    await expect(page.locator('#boot-splash')).toBeHidden();
+    await expect.poll(async () => (await readOrder(page)).order).toEqual(moved.order);
+  });
+
+  test('a finger drag neither scrolls the hub nor opens a game', async ({ page }) => {
+    await openHub(page);
+    const before = await page.evaluate(() => document.getElementById('hub').scrollTop);
+    await touchDrag(page, 0, 1);
+    const after = await page.evaluate(() => document.getElementById('hub').scrollTop);
+    expect(after, 'the held card owns the gesture, not the scroller').toBe(before);
+    await expect(page.locator('body')).toHaveAttribute('data-screen', 'hub');
+    expect((await readOrder(page)).order).toEqual(['sudoku', 'merge', 'ttt', 'mines', 'water', 'fruit']);
+  });
+});
+
 test('holding a card at the bottom edge scrolls the collection under it', async ({ page }) => {
   await openHub(page);
   const cover = page.locator('.home-grid .home-game[data-game="merge"]');

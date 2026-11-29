@@ -3,7 +3,7 @@
     {
       "path": "index.html",
       "bytes": 122689,
-      "sha256": "ab5566c6bedd17deb71fc731b72867d12d6ca85b59de9d4148fd4a23b54adb54"
+      "sha256": "31b764f73b17b911b868f2e34c02f2ffac8aa6a2165c3ddc9f081c5d36cc0474"
     },
     {
       "path": "licenses.html",
@@ -82,8 +82,8 @@
     },
     {
       "path": "css/progressive-blur.css",
-      "bytes": 8273,
-      "sha256": "81bb709fec728ea733a48c61071296e106aa9dcc3f2052ee281b5ccf94a65ff9"
+      "bytes": 9989,
+      "sha256": "0012aac1c491e4d127d6a4ad6e845ab02ee44968424db8a6dedfff21670510a8"
     },
     {
       "path": "js/settings.js",
