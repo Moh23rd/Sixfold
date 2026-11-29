@@ -1898,6 +1898,7 @@
       if (solved) {
         if (window.MergeCoach) window.MergeCoach.complete('water');
         if (dailyActive && window.SixfoldDaily) window.SixfoldDaily.complete('water', null, dailyDate);
+        else if (window.SixfoldProfile && window.SixfoldProfile.recordPlay) window.SixfoldProfile.recordPlay('water');
         status('Level clear. Every colour has its own tube.');
         if (window.MergeHaptics) window.MergeHaptics.win();
         if (window.MergeCelebrate) {
@@ -2296,6 +2297,8 @@
       if (window.MergeCoach) window.MergeCoach.complete('ttt');
       if (dailyActive && mode === 'computer' && mark === 'X' && window.SixfoldDaily) {
         window.SixfoldDaily.complete('ttt', { difficulty: difficulty }, dailyDate);
+      } else if (window.SixfoldProfile && window.SixfoldProfile.recordPlay) {
+        window.SixfoldProfile.recordPlay('ttt');
       }
       winLine = line;
       if (mode === 'two') {
@@ -3150,6 +3153,7 @@
       over = true;
       if (window.MergeCoach) window.MergeCoach.complete('fruit');
       if (dailyActive && window.SixfoldDaily) window.SixfoldDaily.complete('fruit', { score: score }, dailyDate);
+      else if (window.SixfoldProfile && window.SixfoldProfile.recordPlay) window.SixfoldProfile.recordPlay('fruit');
       if (overlay) overlay.hidden = false;
       if (finalScore) finalScore.textContent = String(score);
       if (finalBest) finalBest.textContent = String(best);
@@ -4166,6 +4170,7 @@
       won = win;
       if (window.MergeCoach) window.MergeCoach.complete('mines');
       if (win && dailyActive && window.SixfoldDaily) window.SixfoldDaily.complete('mines', null, dailyDate);
+      else if (window.SixfoldProfile && window.SixfoldProfile.recordPlay) window.SixfoldProfile.recordPlay('mines');
       explodedIndex = win ? -1 : (Number.isInteger(exploded) ? exploded : -1);
       if (win) {
         cells.forEach(function (cell) {
