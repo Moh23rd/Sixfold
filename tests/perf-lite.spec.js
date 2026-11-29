@@ -26,18 +26,25 @@ test('a phone with little memory gets the light paint path', async ({ page }) =>
   await withDevice(page, { memory: 2, cores: 8 });
   await page.goto('/');
 
-  const state = await page.evaluate(() => ({
-    lite: document.documentElement.classList.contains('perf-lite'),
-    slices: Array.from(document.querySelectorAll('.progressive-blur--top > span'))
-      .map((span) => getComputedStyle(span).display),
-    bandHeight: document.querySelector('.progressive-blur--top').getBoundingClientRect().height,
-    ticker: getComputedStyle(document.querySelector('.home-ticker-track')).animationName
-  }));
+  const state = await page.evaluate(() => {
+    const band = document.querySelector('.progressive-blur--top');
+    const style = getComputedStyle(band);
+    return {
+      lite: document.documentElement.classList.contains('perf-lite'),
+      children: band.children.length,
+      blur: style.webkitBackdropFilter || style.backdropFilter,
+      background: style.backgroundImage,
+      bandHeight: band.getBoundingClientRect().height,
+      ticker: getComputedStyle(document.querySelector('.home-ticker-track')).animationName
+    };
+  });
 
   expect(state.lite).toBe(true);
-  // The band keeps its geometry but is painted as one surface instead of
-  // three masked backdrop filters.
-  expect(state.slices).toEqual(['none', 'none', 'none']);
+  // The band keeps its geometry but is one painted gradient: no backdrop
+  // filter to composite on a phone that cannot afford it.
+  expect(state.children).toBe(0);
+  expect(state.blur === 'none' || state.blur === '').toBe(true);
+  expect(state.background).toContain('gradient');
   expect(state.bandHeight).toBeGreaterThan(0);
   expect(state.ticker).toBe('none');
 });
@@ -47,17 +54,22 @@ test('a capable phone keeps the blurred band', async ({ page }) => {
   await page.goto('/');
 
   const state = await page.evaluate(() => {
-    const slice = document.querySelector('.progressive-blur--top > span');
+    const band = document.querySelector('.progressive-blur--top');
+    const style = getComputedStyle(band);
     return {
       lite: document.documentElement.classList.contains('perf-lite'),
-      display: getComputedStyle(slice).display,
-      blur: getComputedStyle(slice).webkitBackdropFilter || getComputedStyle(slice).backdropFilter
+      display: style.display,
+      blur: style.webkitBackdropFilter || style.backdropFilter,
+      background: style.backgroundImage
     };
   });
 
   expect(state.lite).toBe(false);
   expect(state.display).not.toBe('none');
-  expect(state.blur).toContain('blur');
+  // The band is the same one painted gradient on every phone; the lite switch
+  // is about the tape, not the edge.
+  expect(state.blur === 'none' || state.blur === '').toBe(true);
+  expect(state.background).toContain('gradient');
 });
 
 test('a four-core desktop keeps the full paint path', async ({ page }) => {
