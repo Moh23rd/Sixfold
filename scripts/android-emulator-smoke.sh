@@ -36,6 +36,14 @@
 # `default` image (no Play services), which is what the full-suite CI rows run;
 # `google_apis` is still used where the newer Google WebView is the engine a
 # real device would have (see the matrix in .github/workflows/test.yml).
+#
+# A boot is retried, not just an assertion: a lost guest, a guest that never
+# reaches the boot broadcast, and the cold half of the boot — the emulator and
+# system-image downloads and the AVD creation — each get a second attempt. A
+# hosted runner whose cache missed pays a 1.2 GiB download before it can boot
+# anything, and a dropped connection there failed the row with a manual re-run
+# as the only remedy. Setup is all that repeats: the assertions run once per
+# boot, and a failed check still ends the row.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -176,14 +184,35 @@ if [ -n "$available_mib" ] && [ "$available_mib" -gt 0 ] && [ "$available_mib" -
   note "warning: only ${available_mib} MiB RAM is available; the emulator can ANR on its first frame"
 fi
 
+# The cold half of a boot is the download. A row whose cache missed fetches the
+# emulator and a 1.2 GiB system image here, so this is where a hosted runner's
+# network flakes, and a failure used to end the row before it had booted
+# anything. Repeat it once: these installs say nothing about the app, and the
+# boot below still decides the row.
+boot_download() { # <what> <command> [args...]
+  local what=$1
+  shift
+  local tries=2
+  while :; do
+    if "$@"; then return 0; fi
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || return 1
+    note "$what failed; repeating it once"
+    sleep 5
+  done
+}
+
+download_emulator() { "$SDKMANAGER" "emulator" >/dev/null; }
+download_image() { "$SDKMANAGER" "$IMAGE" >/dev/null; }
+
 if [ ! -x "$EMULATOR" ]; then
   note "installing the emulator"
-  "$SDKMANAGER" "emulator" >/dev/null || die "could not install the emulator"
+  boot_download "the emulator install" download_emulator || die "could not install the emulator"
 fi
 if [ ! -d "$SDK/system-images/android-$API/$IMAGE_TAG/x86_64" ]; then
   note "installing $IMAGE"
   yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-  "$SDKMANAGER" "$IMAGE" >/dev/null || die "could not install $IMAGE"
+  boot_download "$IMAGE" download_image || die "could not install $IMAGE"
 fi
 
 # avdmanager (cmdline-tools) writes to ANDROID_USER_HOME/avd, but the emulator
@@ -194,7 +223,8 @@ export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 mkdir -p "$ANDROID_AVD_HOME"
 if [ ! -d "$ANDROID_AVD_HOME/$AVD.avd" ]; then
   note "creating the $AVD virtual device"
-  echo no | "$AVDMANAGER" create avd -n "$AVD" -k "$IMAGE" --force >/dev/null \
+  create_avd() { echo no | "$AVDMANAGER" create avd -n "$AVD" -k "$IMAGE" --force >/dev/null; }
+  boot_download "the $AVD virtual device creation" create_avd \
     || die "could not create the $AVD virtual device"
 fi
 [ -f "$ANDROID_AVD_HOME/$AVD.ini" ] \
