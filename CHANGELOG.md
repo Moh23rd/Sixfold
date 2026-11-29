@@ -6,11 +6,13 @@
 
 Internal build: **6.1.0**
 
-6.1 is the Tic Tac Toe release. The computer stops playing one script at every
-level, and Infinite turns the board into a round that can outlast it: three
-marks each, and your fourth pushes the oldest one off. The badges page starts
+6.1 is mostly fixes, with one new game mode on top. The fixes: the computer
+stops playing one script at every Tic Tac Toe level, the badges page starts
 counting the rounds you actually play, the hub can be arranged by hand, the
-system-bar edges fade instead of smearing, and the Android icon fills its plate.
+system-bar edges fade instead of smearing, the Android shell launches on a
+single screen, and the launcher icon fills its plate. The new mode is Infinite
+Tic Tac Toe, which turns the board into a round that can outlast the computer:
+three marks each, and your fourth pushes the oldest one off.
 
 Everything below is local. No accounts, ads, tracking or server; saves, daily
 history and backups upgrade in place.
