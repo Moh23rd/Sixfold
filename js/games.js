@@ -2373,10 +2373,10 @@
       }
     }
 
-    function randomMove(state) {
+    function randomMove(state, random) {
       const empty = [];
       state.forEach(function (mark, index) { if (!mark) empty.push(index); });
-      return empty.length ? empty[Math.floor(aiRandom() * empty.length)] : null;
+      return empty.length ? empty[Math.floor(random() * empty.length)] : null;
     }
 
     function winningMove(state, mark) {
@@ -2388,6 +2388,43 @@
         if (result) return i;
       }
       return null;
+    }
+
+    /* The squares where `mark` would be one move from two separate wins. A fork
+       is what separates a player who reacts from one that builds: take it and
+       the opponent can answer one threat and still lose to the other. */
+    function forkMoves(state) {
+      const forks = [];
+      for (let i = 0; i < 9; i += 1) {
+        if (state[i]) continue;
+        state[i] = 'O';
+        let threats = 0;
+        for (let j = 0; j < 9 && threats < 2; j += 1) {
+          if (state[j]) continue;
+          state[j] = 'O';
+          if (findWinner(state)) threats += 1;
+          state[j] = '';
+        }
+        state[i] = '';
+        if (threats >= 2) forks.push(i);
+      }
+      return forks;
+    }
+
+    /* A quiet move is drawn from the squares a person would weigh: the centre
+       counts three times, a corner twice, a side once. The old levels picked a
+       uniform random empty square, which is why they felt like a random walk,
+       and sharp's fixed centre-then-corner order is why it felt like a script
+       after two rounds. This is neither: the same position gets an answer from
+       the sensible set, in an order that changes between rounds. */
+    function weightedMove(state, random) {
+      const pool = [];
+      for (let i = 0; i < 9; i += 1) {
+        if (state[i]) continue;
+        const weight = i === 4 ? 3 : i % 2 === 0 ? 2 : 1;
+        for (let n = 0; n < weight; n += 1) pool.push(i);
+      }
+      return pool.length ? pool[Math.floor(random() * pool.length)] : null;
     }
 
     function minimax(state, isMax, depth, alpha, beta) {
@@ -2412,48 +2449,74 @@
       return best;
     }
 
-    function chooseMove() {
-      if (difficulty === 'easy') {
-        // Easy mostly plays the first square it likes. It can take a win now
-        // and then, but it does not look for a block.
-        if (aiRandom() < 0.22) {
-          const win = winningMove(board.slice(), 'O');
-          if (win !== null) return win;
+    /* One policy per level, all driven by the injected random so a test can pin
+       the sequence while the app varies it.
+
+         easy     takes a win four times in five, blocks less than half of the
+                  threats it sees, and only occasionally builds a fork. It can
+                  be beaten — but it no longer lets a careless player land the
+                  same three-in-a-row every round, which is what made it feel
+                  like a formality rather than a game.
+         sharp    always takes a win, always blocks, builds forks, and lapses
+                  onto a random square one move in eight.
+         perfect  minimax, choosing at random between equally optimal moves.
+
+       None of them is a fixed script: easy and sharp draw their quiet moves
+       from the weighted pool, and even the forced levels vary where the board
+       offers more than one equally sound answer. */
+    function chooseFor(state, level, random) {
+      if (level === 'perfect') {
+        // Perfect play can still vary: pick at random between equally optimal
+        // moves, so the board does not follow the same script every round.
+        let bestScore = -Infinity;
+        let bestMoves = [];
+        for (let i = 0; i < 9; i += 1) {
+          if (state[i]) continue;
+          state[i] = 'O';
+          const score = minimax(state, false, 1, -Infinity, Infinity);
+          state[i] = '';
+          if (score > bestScore) {
+            bestScore = score;
+            bestMoves = [i];
+          } else if (score === bestScore) {
+            bestMoves.push(i);
+          }
         }
-        return randomMove(board);
+        return bestMoves.length ? bestMoves[Math.floor(random() * bestMoves.length)] : null;
       }
-      if (difficulty === 'sharp') {
-        const win = winningMove(board.slice(), 'O');
+
+      const win = winningMove(state.slice(), 'O');
+      const block = winningMove(state.slice(), 'X');
+
+      if (level === 'sharp') {
         if (win !== null) return win;
-        const block = winningMove(board.slice(), 'X');
         if (block !== null) return block;
-        // Sharp takes the middle or a corner, with the occasional human-like
-        // lapse onto a side so every round does not follow the same script.
-        if (aiRandom() < 0.12) return randomMove(board);
-        const strong = [];
-        if (!board[4]) strong.push(4);
-        [0, 2, 6, 8].forEach(function (index) { if (!board[index]) strong.push(index); });
-        if (strong.length) return strong[Math.floor(aiRandom() * strong.length)];
-        return randomMove(board);
+        // A human-like lapse, so a round does not always read as a script.
+        if (random() < 0.12) return randomMove(state, random);
+                  const forks = forkMoves(state.slice());
+        if (forks.length) return forks[Math.floor(random() * forks.length)];
+        return weightedMove(state, random);
       }
-      // Perfect play can still vary: choose randomly between equally optimal
-      // moves, so the board does not follow the same script every round.
-      let bestScore = -Infinity;
-      let bestMoves = [];
-      for (let i = 0; i < 9; i += 1) {
-        if (board[i]) continue;
-        board[i] = 'O';
-        const score = minimax(board, false, 1, -Infinity, Infinity);
-        board[i] = '';
-        if (score > bestScore) {
-          bestScore = score;
-          bestMoves = [i];
-        } else if (score === bestScore) {
-          bestMoves.push(i);
-        }
+
+      // Easy. The skipped win and the missed block are the whole difficulty:
+      // it sees both, and takes them only some of the time.
+      if (win !== null && random() < 0.8) return win;
+      if (block !== null && random() < 0.45) return block;
+      if (random() < 0.2) {
+                  const forks = forkMoves(state.slice());
+        if (forks.length) return forks[Math.floor(random() * forks.length)];
       }
-      return bestMoves.length ? bestMoves[Math.floor(aiRandom() * bestMoves.length)] : null;
+      return weightedMove(state, random);
     }
+
+    function chooseMove() {
+      return chooseFor(board, difficulty, aiRandom);
+    }
+
+    // The level policies are pure given a board and a random source, so the
+    // tests can pin the sequence and check them over hundreds of positions
+    // without driving the screen.
+    window.SixfoldTttAi = { choose: chooseFor };
 
     function scheduleAI() {
       if (mode !== 'computer') return;
