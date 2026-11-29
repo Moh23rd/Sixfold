@@ -94,6 +94,10 @@ jobs:
         run: npm run test:reattach
       - name: Test the app-removal report
         run: npm run test:app-removal
+      - name: Guard the specs against new fixed sleeps
+        run: npm run test:test-sleeps
+      - name: Prove the sleep guard still fails on a new sleep
+        run: npm run test:test-sleeps:fixture
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test ${{ matrix.files }}
       - name: Name the failing specs in the job summary
