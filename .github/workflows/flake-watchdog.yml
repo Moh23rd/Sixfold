@@ -1,0 +1,95 @@
+name: Flake watchdog
+
+# The nightly flake hunt is only worth having if it actually runs. A schedule
+# GitHub dropped, a workflow disabled after a quiet stretch, or a cron that no
+# longer parses all look exactly like a clean night: no run, no red row, nothing
+# to notice. This workflow asks whether a run exists and says so once, in one
+# issue, until one appears again.
+#
+# It is not a required check and it never repeats a spec itself. A red hunt is
+# already filed by that workflow's own report job; this one covers the silence.
+on:
+  schedule:
+    # 07:07 UTC. The hunt is scheduled for 04:17, so its own run is about three
+    # hours old here, while yesterday's would be about 27: late enough that a
+    # queued run still counts, early enough that a missed night is visible
+    # before the next one.
+    - cron: '7 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  check:
+    name: Did the hunt run?
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Look for a run from last night
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # A run is expected once a day, so anything older than this means the
+          # slot produced nothing. A day and a little slack would let
+          # yesterday's run still count at 07:07 (about 27 hours), which is the
+          # mistake this number exists to avoid.
+          MAX_AGE_HOURS: '23'
+        run: |
+          set -euo pipefail
+          source scripts/lib/ci-issue.sh
+
+          latest=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow flake.yml --limit 1 \
+            --json createdAt,conclusion,url,status --jq '.[0] // empty')
+          age=-1
+          url=''
+          created=''
+          if [ -n "$latest" ]; then
+            url=$(jq -r '.url' <<<"$latest")
+            created=$(jq -r '.createdAt' <<<"$latest")
+            age=$(( ( $(date -u +%s) - $(date -u -d "$created" +%s) ) / 3600 ))
+          fi
+
+          if [ "$age" -ge 0 ] && [ "$age" -lt "$MAX_AGE_HOURS" ]; then
+            echo "The last flake hunt started ${age}h ago: ${url}"
+            {
+              echo '## Flake hunt watchdog'
+              echo ''
+              echo "The last run started ${age}h ago (${url}), inside the ${MAX_AGE_HOURS}h this check allows."
+            } >> "$GITHUB_STEP_SUMMARY"
+            ci_issue_close flake-watchdog \
+              "The flake hunt ran again: ${url} started ${age}h ago. Closing this watchdog issue."
+            exit 0
+          fi
+
+          if [ -n "$latest" ]; then
+            status=$(jq -r '[.status, (.conclusion // "no result")] | join(" / ")' <<<"$latest")
+            seen="The last run was ${url}, started ${created} and finished as ${status}. That is ${age}h ago, older than the ${MAX_AGE_HOURS}h this check allows."
+          else
+            seen='No run of `flake.yml` is recorded at all.'
+          fi
+
+          {
+            echo '## The flake hunt did not run'
+            echo ''
+            printf '%s\n' "$seen"
+            echo ''
+            echo 'The workflow is scheduled for 04:17 UTC and this check runs at 07:07 UTC, so last night has already had its slot.'
+            echo ''
+            echo 'What to check:'
+            echo ''
+            echo '- Settings → Actions → General: a scheduled workflow is disabled after 60 days without repository activity.'
+            echo '- The `schedule:` block still has a valid cron entry (`17 4 * * *`).'
+            echo '- The Actions tab for a delayed or dropped schedule: GitHub queues off-peak crons late, and occasionally not at all.'
+            echo ''
+            echo 'This issue is closed by this same workflow as soon as a flake hunt run appears.'
+          } > watchdog-body.md
+
+          ci_issue_ensure_label flake-watchdog 'The nightly flake hunt did not run' FBCA04
+          number=$(ci_issue_upsert flake-watchdog 'Flake hunt: the nightly did not run' watchdog-body.md)
+          gh issue comment "$number" --repo "$GITHUB_REPOSITORY" \
+            --body "Still no run inside ${MAX_AGE_HOURS}h, checked at $(date -u +%Y-%m-%dT%H:%MZ)." >/dev/null
+          echo "::error title=The flake hunt did not run::No flake.yml run in the last ${MAX_AGE_HOURS}h; recorded in issue #${number}."
+          exit 1

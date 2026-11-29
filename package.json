@@ -17,6 +17,7 @@
     "test:app-removal": "node --test scripts/lib/app-removal.test.mjs",
     "test:test-sleeps": "node scripts/check-test-sleeps.mjs",
     "test:test-sleeps:fixture": "node --test scripts/lib/test-sleeps.test.mjs",
+    "test:playwright-failures": "node --test scripts/lib/playwright-failures.test.mjs",
     "test:emulator-retry": "bash scripts/test-emulator-retry.sh",
     "test:cache-budget": "node scripts/check-cache-budgets.mjs",
     "test:shell-pins": "node scripts/check-shell-pins.mjs",

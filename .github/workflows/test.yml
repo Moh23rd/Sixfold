@@ -98,6 +98,8 @@ jobs:
         run: npm run test:test-sleeps
       - name: Prove the sleep guard still fails on a new sleep
         run: npm run test:test-sleeps:fixture
+      - name: Test what the flake issue reads out of a report
+        run: npm run test:playwright-failures
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test ${{ matrix.files }}
       - name: Name the failing specs in the job summary
