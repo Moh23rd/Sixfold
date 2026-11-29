@@ -83,6 +83,7 @@
     "Warm": "Quente",
     "What’s new in 6.0": "Novidades da versão 6.0",
     "What’s new in 6.1": "Novidades da versão 6.1",
+    "Hold a card to rearrange.": "Segure um cartão para reorganizar.",
     "Infinite": "Infinito",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "Jogo da velha infinito: três marcas de cada lado — a quarta empurra a mais antiga para fora do tabuleiro.",
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "Níveis de jogo da velha que respondem: fácil bloqueia, afiado cria garfos, perfeito varia suas boas jogadas.",

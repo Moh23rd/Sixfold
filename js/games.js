@@ -911,9 +911,303 @@
     else if (PUBLIC_GAMES.indexOf(initial) !== -1) openGame(initial);
   }
 
+  // Touch-and-hold on a cover lifts it out of the collection; drag it and the
+  // other five step aside. Set before the click wiring so a drag that ends on
+  // the card cannot also open its game.
+  let suppressHubClick = 0;
+
   cards.forEach(function (card) {
-    card.addEventListener('click', function () { openGame(card.dataset.game); });
+    card.addEventListener('click', function () {
+      if (Date.now() < suppressHubClick) return;
+      openGame(card.dataset.game);
+    });
   });
+
+  /* ---------- arranging the collection ---------- */
+  // The six covers keep the reader's own order, and their numbers follow it:
+  // a card that reads 05 in the first slot would make the layout look broken.
+  // Only the order is stored. A saved list that no longer matches the six
+  // games is ignored, so a removed or renamed game cannot blank the grid.
+  const HUB_ORDER_KEY = 'sixfold.hub.order.v1';
+  const HOLD_MS = 420;
+  const grid = document.querySelector('.home-grid');
+  const covers = grid ? Array.from(grid.querySelectorAll('.home-game[data-game]')) : [];
+  const coverIds = covers.map(function (cover) { return cover.dataset.game; });
+
+  function validOrder(value) {
+    if (!Array.isArray(value) || value.length !== coverIds.length) return null;
+    const seen = [];
+    for (let i = 0; i < value.length; i += 1) {
+      if (coverIds.indexOf(value[i]) === -1 || seen.indexOf(value[i]) !== -1) return null;
+      seen.push(value[i]);
+    }
+    return seen;
+  }
+
+  function coverFor(id) {
+    for (let i = 0; i < covers.length; i += 1) {
+      if (covers[i].dataset.game === id) return covers[i];
+    }
+    return null;
+  }
+
+  function currentOrder() {
+    return Array.from(grid.querySelectorAll('.home-game[data-game]')).map(function (cover) {
+      return cover.dataset.game;
+    });
+  }
+
+  // Two digits, so a card's number keeps its width when it moves: 01 through
+  // 06, and the zero-padded form is what every existing cover already shows.
+  // Only the card that is out of place is moved, never all six: re-inserting a
+  // card restarts its entrance animation, and a drag would make the collection
+  // flicker back to its loading state.
+  function paintOrder(order) {
+    order.forEach(function (id, index) {
+      const cover = coverFor(id);
+      if (!cover) return;
+      const at = grid.children[index];
+      if (at !== cover) grid.insertBefore(cover, at || null);
+      const num = cover.querySelector('.home-game-num');
+      if (num) num.textContent = (index < 9 ? '0' : '') + (index + 1);
+    });
+  }
+
+  if (grid && covers.length) {
+    const savedOrder = validOrder(load(HUB_ORDER_KEY, null));
+    if (savedOrder) paintOrder(savedOrder);
+  }
+
+  if (grid && covers.length > 1) {
+    let hold = null;
+
+    function persist() {
+      save(HUB_ORDER_KEY, currentOrder());
+    }
+
+    // The card's untransformed box. Reading it means dropping the transform
+    // for one style pass; the grid has scrolled under it and reflowed around
+    // it, so an earlier measurement would put the card off the finger.
+    function baseRect() {
+      const cover = hold.cover;
+      const transform = cover.style.transform;
+      cover.style.transform = 'none';
+      const box = cover.getBoundingClientRect();
+      cover.style.transform = transform;
+      return box;
+    }
+
+    function place() {
+      if (!hold) return;
+      hold.cover.style.transform =
+        'translate3d(' + (hold.x - hold.grabX - hold.base.left) + 'px,' +
+        (hold.y - hold.grabY - hold.base.top) + 'px,0) scale(1.02)';
+    }
+
+    function settle() {
+      if (!hold) return;
+      window.clearTimeout(hold.timer);
+      window.clearTimeout(hold.settle);
+      window.removeEventListener('touchmove', hold.blockScroll);
+      document.removeEventListener('pointermove', hold.move);
+      document.removeEventListener('pointerup', hold.end);
+      document.removeEventListener('pointercancel', hold.end);
+      const cover = hold.cover;
+      const moved = hold.moved;
+      const lifted = hold.lifted;
+      const calm = calmMotion();
+      cover.classList.remove('is-lifted');
+      // The card eases the last few pixels into its slot instead of snapping
+      // there from wherever the finger let go.
+      cover.style.transition = calm ? 'none' : 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+      cover.style.transform = '';
+      window.setTimeout(function () {
+        cover.style.transition = '';
+        cover.style.willChange = '';
+      }, 260);
+      hold = null;
+      if (moved) {
+        persist();
+      }
+      // A card that was picked up is not a card that was pressed: releasing it
+      // must not open the game underneath the finger.
+      if (moved || lifted) suppressHubClick = Date.now() + 400;
+    }
+
+    // Sibling cards are moved with FLIP: measure, reorder, put each one back
+    // where it was with a transform, then release it. Only transforms run, so
+    // reordering never animates a layout property.
+    function applyOrder(order) {
+      const before = new Map();
+      covers.forEach(function (cover) { before.set(cover, cover.getBoundingClientRect()); });
+      paintOrder(order);
+      const calm = calmMotion();
+      hold.base = baseRect();
+      covers.forEach(function (cover) {
+        if (cover === hold.cover) return;
+        const was = before.get(cover);
+        const now = cover.getBoundingClientRect();
+        const dx = was.left - now.left;
+        const dy = was.top - now.top;
+        if (!dx && !dy) return;
+        cover.style.transition = 'none';
+        cover.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+        if (calm) { cover.style.transition = ''; cover.style.transform = ''; return; }
+        cover.style.willChange = 'transform';
+        requestAnimationFrame(function () {
+          cover.style.transition = 'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+          cover.style.transform = '';
+        });
+        window.setTimeout(function () {
+          if (cover.classList.contains('is-lifted')) return;
+          cover.style.transition = '';
+          cover.style.willChange = '';
+        }, 260);
+      });
+      place();
+    }
+
+    // The slot the finger has reached: the nearest neighbour's centre decides,
+    // and the leading half of that card decides which side of it the lifted
+    // card lands on.
+    function slotAt() {
+      const order = currentOrder();
+      const from = order.indexOf(hold.cover.dataset.game);
+      let closest = null;
+      let closestDistance = Infinity;
+      let before = false;
+      covers.forEach(function (cover) {
+        if (cover === hold.cover) return;
+        const box = cover.getBoundingClientRect();
+        const cx = box.left + box.width / 2;
+        const cy = box.top + box.height / 2;
+        const distance = Math.pow(hold.x - cx, 2) + Math.pow(hold.y - cy, 2);
+        if (distance >= closestDistance) return;
+        closestDistance = distance;
+        closest = cover;
+        // Decided on the neighbour's leading third, so a finger resting in the
+        // middle of a card takes that card's own slot rather than the one
+        // before it.
+        before = hold.columns > 1
+          ? hold.x < box.left + box.width * 0.4
+          : hold.y < box.top + box.height * 0.4;
+      });
+      if (!closest) return;
+      let index = order.indexOf(closest.dataset.game) + (before ? 0 : 1);
+      if (index > from) index -= 1;
+      if (index === from) return;
+      order.splice(from, 1);
+      order.splice(index, 0, hold.cover.dataset.game);
+      applyOrder(order);
+    }
+
+    function lift(event) {
+      const cover = hold.cover;
+      const box = cover.getBoundingClientRect();
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean);
+      hold.columns = columns.length || 1;
+      // The entrance stagger belongs to the launch; arranging the collection
+      // happens after it, and moving a card must not replay it.
+      document.documentElement.classList.add('hub-settled');
+      hold.base = box;
+      hold.grabX = hold.startX - box.left;
+      hold.grabY = hold.startY - box.top;
+      hold.moved = false;
+      cover.classList.add('is-lifted');
+      cover.style.transition = 'none';
+      cover.style.willChange = 'transform';
+      if (window.MergeHaptics && window.MergeHaptics.tap) window.MergeHaptics.tap();
+      place();
+    }
+
+    function onPointerDown(event) {
+      if (hold || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      const cover = event.currentTarget;
+      hold = {
+        cover: cover,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        x: event.clientX,
+        y: event.clientY,
+        grabX: 0,
+        grabY: 0,
+        columns: 1,
+        moved: false,
+        lifted: false,
+        timer: 0,
+        settle: 0,
+        blockScroll: null,
+        move: null,
+        end: null
+      };
+      hold.timer = window.setTimeout(function () {
+        if (!hold) return;
+        hold.lifted = true;
+        lift();
+      }, HOLD_MS);
+
+      hold.move = function (moveEvent) {
+        if (!hold || moveEvent.pointerId !== hold.pointerId) return;
+        hold.x = moveEvent.clientX;
+        hold.y = moveEvent.clientY;
+        if (!hold.lifted) {
+          // A finger that slides before the hold finishes is scrolling the
+          // hub, not arranging it.
+          if (Math.abs(hold.x - hold.startX) > 8 || Math.abs(hold.y - hold.startY) > 8) {
+            window.clearTimeout(hold.timer);
+            settle();
+          }
+          return;
+        }
+        hold.moved = true;
+        const edge = 96;
+        let scrolled = false;
+        if (hold.y < edge && hub.scrollTop > 0) { hub.scrollTop -= 16; scrolled = true; }
+        else if (hold.y > window.innerHeight - edge) { hub.scrollTop += 16; scrolled = true; }
+        if (scrolled) hold.base = baseRect();
+        place();
+        slotAt();
+      };
+
+      hold.end = function () {
+        settle();
+      };
+
+      // While a card is off the grid the page must not scroll under it, and
+      // touch scrolling would otherwise take the gesture away from us.
+      hold.blockScroll = function (touchEvent) {
+        if (hold && hold.lifted) touchEvent.preventDefault();
+      };
+      document.addEventListener('touchmove', hold.blockScroll, { passive: false });
+      document.addEventListener('pointermove', hold.move);
+      document.addEventListener('pointerup', hold.end);
+      document.addEventListener('pointercancel', hold.end);
+    }
+
+    // Keyboard parity: a focused cover moves with Alt and an arrow key.
+    function onKeyDown(event) {
+      if (!event.altKey) return;
+      const step = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1
+        : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : 0;
+      if (!step) return;
+      const order = currentOrder();
+      const index = order.indexOf(event.currentTarget.dataset.game);
+      const next = index + step;
+      if (index === -1 || next < 0 || next >= order.length) return;
+      event.preventDefault();
+      order.splice(index, 1);
+      order.splice(next, 0, event.currentTarget.dataset.game);
+      paintOrder(order);
+      persist();
+      event.currentTarget.focus({ preventScroll: true });
+    }
+
+    covers.forEach(function (cover) {
+      cover.addEventListener('pointerdown', onPointerDown);
+      cover.addEventListener('keydown', onKeyDown);
+    });
+  }
 
   /* "Choose a game" used to jump the hash and snap the list. Scroll the hub
      instead and keep the URL on the hub route. */

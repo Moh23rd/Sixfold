@@ -78,6 +78,7 @@
     "Warm": "Warm",
     "What’s new in 6.0": "Neu in 6.0",
     "What’s new in 6.1": "Neu in 6.1",
+    "Hold a card to rearrange.": "Halte eine Karte gedrückt zum Umsortieren.",
     "Infinite": "Unendlich",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "Unendliches Tic-Tac-Toe: drei Steine pro Seite – der vierte schiebt den ältesten vom Brett.",
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "Tic-Tac-Toe-Stufen, die antworten: Leicht blockt, Scharf baut Gabeln, Perfekt variiert seine guten Züge.",
