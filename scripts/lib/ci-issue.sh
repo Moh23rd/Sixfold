@@ -60,8 +60,9 @@ ci_issue_upsert() {
   printf '%s\n' "$number"
 }
 
-# ci_issue_close LABEL COMMENT -> comments, then closes the label's open issue.
-# Nothing to close is not an error: that is the ordinary case.
+# ci_issue_close LABEL COMMENT -> the number it closed, empty when none was
+# open. Comments first, so the issue says which run closed it. Nothing to close
+# is not an error: that is the ordinary case.
 ci_issue_close() {
   local label="$1" comment="$2" number
   number=$(ci_issue_number "$label")
@@ -69,4 +70,5 @@ ci_issue_close() {
   gh issue comment "$number" --repo "${GITHUB_REPOSITORY:?}" --body "$comment" >/dev/null
   gh issue close "$number" --repo "${GITHUB_REPOSITORY:?}" --reason completed >/dev/null
   echo "Closed issue #$number." >&2
+  printf '%s\n' "$number"
 }

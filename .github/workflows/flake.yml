@@ -8,13 +8,15 @@ name: Flake hunt
 #
 # A red run is filed, not just recorded: one job after the matrix updates a
 # single open issue with the failing spec names, so the flake waits in the
-# tracker instead of on a scheduled run's page. The other silence — a night the
-# hunt never ran — is covered by the Flake watchdog workflow.
+# tracker instead of on a scheduled run's page, and a green run comments its own
+# result on that issue and closes it. The other silence — a night the hunt never
+# ran — is covered by the Flake watchdog workflow.
 #
 # It is deliberately not part of the required check: repeating a suite costs
 # several times one pass, and a red run here means "look at this test", not
 # "main is broken". Run it by hand with the files or the repeat count you want
-# while working on a flake.
+# while working on a flake; the files you name replace the scheduled groups, so
+# a dispatch repeats exactly what it asked for.
 on:
   schedule:
     # 04:17 UTC: off the hour, where most scheduled workflows queue.
@@ -26,7 +28,7 @@ on:
         required: false
         type: string
       files:
-        description: 'Specs to repeat, space separated (default: the two groups below)'
+        description: 'Specs to repeat, space separated (set, they replace the scheduled groups)'
         required: false
         type: string
 
@@ -34,23 +36,63 @@ permissions:
   contents: read
 
 jobs:
+  # The rows are built here rather than in `matrix.include` because a dispatch
+  # that names its own specs has to replace them. While the files were merged
+  # into every row instead, both runners repeated the same specs: a dispatch
+  # cost twice the runner time and reported nothing the first row had not
+  # already said.
+  plan:
+    name: Plan the repeat
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      repeat: ${{ steps.plan.outputs.repeat }}
+    steps:
+      - name: Choose the rows
+        id: plan
+        env:
+          FILES: ${{ inputs.files }}
+          REPEAT_EACH: ${{ inputs.repeat_each }}
+        run: |
+          set -euo pipefail
+          repeat="${REPEAT_EACH:-3}"
+          case "$repeat" in
+            ''|*[!0-9]*)
+              echo "::error::repeat_each must be a whole number, got '$repeat'"
+              exit 1
+              ;;
+          esac
+          echo "repeat=$repeat" >> "$GITHUB_OUTPUT"
+
+          matrix=$(python3 - "$FILES" <<'PY'
+          import json, sys
+
+          # Every fix from the race audit lives in these two files: the sheet
+          # leave, the water pause, the six-piece press, the What's New reveal
+          # and the shell lift.
+          scheduled = [
+              {"group": "transients", "files": "tests/appearance.spec.js tests/whats-new.spec.js"},
+              # The interaction-heavy specs, where a sleep or a poll is the
+              # pattern the audit replaced.
+              {"group": "interactions", "files": "tests/haptics.spec.js tests/stretch.spec.js tests/wordle.spec.js tests/hub-hero.spec.js"},
+          ]
+
+          files = sys.argv[1].strip() if len(sys.argv) > 1 else ""
+          print(json.dumps([{"group": "dispatch", "files": files}] if files else scheduled))
+          PY
+          )
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "Rows: $matrix"
+
   repeat:
     name: Repeat ${{ matrix.group }}
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # Every fix from the race audit lives in these two files: the sheet
-          # leave, the water pause, the six-piece press, the What's New reveal
-          # and the shell lift.
-          - group: transients
-            files: tests/appearance.spec.js tests/whats-new.spec.js
-          # The interaction-heavy specs, where a sleep or a poll is the pattern
-          # the audit replaced.
-          - group: interactions
-            files: tests/haptics.spec.js tests/stretch.spec.js tests/wordle.spec.js tests/hub-hero.spec.js
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -61,23 +103,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Repeat every test
         env:
-          REPEAT_EACH: ${{ inputs.repeat_each }}
-          FILES: ${{ inputs.files }}
-          GROUP_FILES: ${{ matrix.files }}
+          REPEAT: ${{ needs.plan.outputs.repeat }}
+          FILES: ${{ matrix.files }}
         run: |
           set -euo pipefail
-          repeat="${REPEAT_EACH:-3}"
-          case "$repeat" in
-            ''|*[!0-9]*)
-              echo "::error::repeat_each must be a whole number, got '$repeat'"
-              exit 1
-              ;;
-          esac
           # The project reporters are what the job summary below reads, so the
           # configuration is left in charge of them.
-          files="${FILES:-$GROUP_FILES}"
-          echo "Repeating $files $repeat time(s) each."
-          npx playwright test $files --repeat-each="$repeat"
+          echo "Repeating $FILES $REPEAT time(s) each."
+          npx playwright test $FILES --repeat-each="$REPEAT"
       - name: Name the failing specs in the job summary
         if: failure()
         env:
@@ -98,8 +131,10 @@ jobs:
   # once, reads whatever reports survived, and updates the single issue.
   report:
     name: File the failure
-    needs: repeat
-    if: failure()
+    needs: [plan, repeat]
+    # Only a repeat that ran and failed is a flake. A rejected `repeat_each` or
+    # a cancelled run stops in the plan job and must not open an issue.
+    if: needs.repeat.result == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -123,7 +158,7 @@ jobs:
       - name: Open or update the flake issue
         env:
           GH_TOKEN: ${{ github.token }}
-          REPEAT: ${{ inputs.repeat_each || '3' }}
+          REPEAT: ${{ needs.plan.outputs.repeat }}
         run: |
           set -euo pipefail
           source scripts/lib/ci-issue.sh
@@ -135,4 +170,39 @@ jobs:
             echo '## Flake issue'
             echo ''
             echo "Issue #${number} now names this run's failing specs."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # A green run is the evidence that the issue has gone stale: the spec failed
+  # while repeated and now does not. Closing it on the first green night keeps
+  # one tracker entry per problem instead of one that outlives the fix; a later
+  # red run opens a new issue with the run that saw it.
+  clear:
+    name: Close the flake issue
+    needs: [plan, repeat]
+    if: needs.repeat.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Comment the green run and close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPEAT: ${{ needs.plan.outputs.repeat }}
+        run: |
+          set -euo pipefail
+          source scripts/lib/ci-issue.sh
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          closed=$(ci_issue_close flake-hunt \
+            "A repeated run came back green: ${run_url}, ×${REPEAT} per test. Closing this issue; a later red run opens a new one.")
+          {
+            echo '## Flake issue'
+            echo ''
+            if [ -n "$closed" ]; then
+              echo "Closed #${closed}: a green repeated run is the evidence the spec stopped failing."
+            else
+              echo 'No open `flake-hunt` issue to close.'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
