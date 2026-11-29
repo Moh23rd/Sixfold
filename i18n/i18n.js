@@ -103,6 +103,8 @@
     'Warm': 'Cálido',
     'What’s new in 6.0': 'Novedades de 6.0',
     'What’s new in 6.1': 'Novedades de 6.1',
+    'Arrange the hub (beta): hold a cover and drag it, and the six stay where you put them.': 'Ordena el inicio (beta): mantén pulsada una tarjeta y arrástrala; las seis se quedan donde las pongas.',
+    'Hub edges are properly blurred again, with a soft ramp instead of a hard band.': 'Los bordes del inicio vuelven a estar difuminados, con una transición suave en lugar de una banda dura.',
     'Hold a card to rearrange.': 'Mantén una tarjeta para reordenar.',
     'Infinite': 'Infinito',
     'Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.': 'Tres en raya infinito: tres fichas por lado — la cuarta empuja la más antigua fuera del tablero.',

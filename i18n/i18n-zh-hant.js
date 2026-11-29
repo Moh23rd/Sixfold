@@ -83,6 +83,8 @@
     "Warm": "暖色",
     "What’s new in 6.0": "6.0 新功能",
     "What’s new in 6.1": "6.1 新功能",
+    "Arrange the hub (beta): hold a cover and drag it, and the six stay where you put them.": "整理首頁（測試版）：按住一張卡片拖曳，六個遊戲就會留在你放的位置。",
+    "Hub edges are properly blurred again, with a soft ramp instead of a hard band.": "首頁邊緣重新有了模糊效果，以柔和過渡取代生硬的色帶。",
     "Hold a card to rearrange.": "長按卡片即可重新排序。",
     "Infinite": "無限",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "無限井字棋：雙方各三枚棋子——落第四枚時最舊的一枚離場。",

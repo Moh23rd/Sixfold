@@ -83,6 +83,8 @@
     "Warm": "따뜻한",
     "What’s new in 6.0": "6.0의 새로운 기능",
     "What’s new in 6.1": "6.1의 새로운 기능",
+    "Arrange the hub (beta): hold a cover and drag it, and the six stay where you put them.": "홈 정렬(베타): 카드를 길게 눌러 끌면 여섯 게임이 놓은 자리에 남습니다.",
+    "Hub edges are properly blurred again, with a soft ramp instead of a hard band.": "홈 가장자리가 다시 흐려지며, 딱딱한 띠 대신 부드러운 그라데이션이 됩니다.",
     "Hold a card to rearrange.": "카드를 길게 눌러 순서를 바꾸세요.",
     "Infinite": "무한",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "무한 틱택토: 양쪽 모두 세 개까지 — 네 번째를 두면 가장 오래된 표시가 보드에서 빠집니다.",

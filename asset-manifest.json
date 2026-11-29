@@ -2,13 +2,13 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 122469,
-      "sha256": "b2cc880f688b4dbb1a73e4599089df0bd97c1d62f83910a2a7e966e355e906c2"
+      "bytes": 122689,
+      "sha256": "ab5566c6bedd17deb71fc731b72867d12d6ca85b59de9d4148fd4a23b54adb54"
     },
     {
       "path": "licenses.html",
       "bytes": 56975,
-      "sha256": "dc003a83373cfb193ce9c844ad04b93da22d6d270b09504aa19a962222f3044b"
+      "sha256": "a162da45e7194bd612a7e801a6515a886bff95f4d7636fcd90f2df3dfb895cbe"
     },
     {
       "path": "LICENSE",
@@ -62,8 +62,8 @@
     },
     {
       "path": "css/home.css",
-      "bytes": 35354,
-      "sha256": "bc7f6ef6a753544eccb3b36c010204fe9b47f85a9dda76b46d7c8eac4cf49fab"
+      "bytes": 35759,
+      "sha256": "da6d8844084d78cba30af7e3e64c9fd705669bea0d35b947103a0978262f0cf0"
     },
     {
       "path": "css/polish.css",
@@ -128,12 +128,12 @@
     {
       "path": "i18n/i18n-locale.js",
       "bytes": 2942,
-      "sha256": "0ccdc2ac257a5a072233656bbbb9677dc44ecfab5d78cc9dece09c23dfa9e153"
+      "sha256": "86c5f2cdaaf3b53ff8e661c373729f94e41cd454ceb49b39da8ae34fea4111b5"
     },
     {
       "path": "i18n/i18n.js",
-      "bytes": 74157,
-      "sha256": "d44fc97aadd56340d0c71bada75f4cd233d6cc2309e3e3242c05a58a754a3ddd"
+      "bytes": 74553,
+      "sha256": "9ada6feec2b9f116a44c08a7f93b938aa901b0d72d7e7d677c49ec47d2c2c763"
     },
     {
       "path": "js/native.js",

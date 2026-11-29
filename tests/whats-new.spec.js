@@ -9,14 +9,16 @@ const {
 } = require('./helpers');
 
 const WHATS_NEW_ITEMS = [
-  'One colour from your wallpaper: the palette now stays on that hue, with no stray purple or red.',
-  'Games and the first launch open cleanly, without flashing the screen behind them.',
-  'Every numbered cover tile opens its game; press and hold one for the hidden seventh.',
-  'A softer feel: smoother light and dark changes, refined haptics, and a calmer What’s New card.',
-  'Two ways to play: the installable web app and the direct Android APK — both on 6.0.'
+  'Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.',
+  'Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.',
+  'Your badges page counts every round you play, not only the daily ones.',
+  'Arrange the hub (beta): hold a cover and drag it, and the six stay where you put them.',
+  'Hub edges are properly blurred again, with a soft ramp instead of a hard band.',
+  'A full-bleed Android icon, so the launcher mask no longer squashes the mark.',
+  'Two ways to play: the installable web app and the direct Android APK — both on 6.1.'
 ];
 
-test.describe('What’s New 6.0', () => {
+test.describe('What’s New 6.1', () => {
   for (const locale of LOCALES) {
     test(LANGUAGE_NAMES[locale] + ' translations and 320px layout', async ({ page }) => {
       await page.addInitScript(({ locale }) => {
@@ -35,12 +37,12 @@ test.describe('What’s New 6.0', () => {
       const heading = (await panel.locator('.whats-new-label').textContent()).trim();
       const expectedHeading = await page.evaluate(() => {
         const i18n = window.SixfoldI18n;
-        return i18n.number(i18n.t('What’s new in 6.0'));
+        return i18n.number(i18n.t('What’s new in 6.1'));
       });
       expect(heading).toBe(expectedHeading);
 
       if (locale !== 'en') {
-        expect(heading, locale + ' heading').not.toBe('What’s new in 6.0');
+        expect(heading, locale + ' heading').not.toBe('What’s new in 6.1');
         expected.forEach((text, index) => {
           expect(text, locale + ' item ' + (index + 1)).not.toBe(WHATS_NEW_ITEMS[index]);
         });

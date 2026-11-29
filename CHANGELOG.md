@@ -1,6 +1,64 @@
 # Changelog
 
-> Public release label: **v6.0**.
+> Public release label: **v6.1**.
+
+## v6.1 — 29 November 2026
+
+Internal build: **6.1.0**
+
+6.1 is the collection learning to answer back. Tic Tac Toe gets opponents that
+actually play and an Infinite mode, the hub can be arranged by hand while that
+idea is still a beta, the edges are blurred again the way they were meant to be,
+and the launcher art is clean on both the web app and the APK. No accounts, ads,
+tracking or server.
+
+### Tic Tac Toe
+
+- **Levels with a policy**: Easy slips but still blocks when it sees a threat,
+  Sharp takes every win and blocks every threat before it builds a fork, and
+  Perfect never loses. Each level answers the same position differently between
+  rounds, so one board is not one script.
+- **Infinite mode**: three marks a side. The fourth pushes the oldest mark off
+  the board with a short leave animation, and the win check runs on the marks
+  that are actually there.
+- **The rule switch rides in the cart row**, opposite the game number. A row of
+  its own cost the play shell the height it has not got on a 320x568 phone, and
+  a negative margin to buy that height put the switch on the board's own edge.
+
+### Arranging the collection (beta)
+
+- **Hold a cover to lift it**: the card leaves the grid, a placeholder keeps its
+  slot, and the numbers follow the arrangement while it is being made.
+- **The others step aside once per slot**: a card changes slot only when the
+  finger is inside another one, and every step is a transform, so the grid never
+  reflows under the finger and nothing trades places on alternate frames.
+- **Edge scroll**: holding a card near the top or bottom keeps the collection
+  scrolling, so a card can be carried further than one screen.
+- **The order is yours**: it is kept in `sixfold.hub.order.v1` and survives a
+  reload. A saved order that no longer matches the six games is ignored, so a
+  renamed game cannot blank the grid.
+
+### Edges
+
+- **The blur is back, ramped instead of uniform**: a soft pass over the outer
+  half of the band and a deep pass beneath it, solid across the system-bar
+  inset. Engines without `backdrop-filter`, perf-lite and reduced transparency
+  get the painted page colour instead of a hard edge.
+
+### Launcher art
+
+- **The adaptive foreground is full-bleed**, so the launcher's own mask makes
+  the plate instead of a plate drawn inside another one.
+- **The maskable and iOS icon is the plate edge-to-edge with the mark alone**, so
+  an installed app no longer shows a disc inside its own mask.
+
+### Also here
+
+- A standalone round now counts as a play on the badges profile record.
+- The app opens on one launch screen instead of two, with the platform splash
+  held until the hub has painted.
+- The release note and every new string are translated across all twelve
+  interface languages, including Hindi, Kannada and Arabic.
 
 ## v6.0 — 28 November 2026
 
