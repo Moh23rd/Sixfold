@@ -3,7 +3,7 @@
     {
       "path": "index.html",
       "bytes": 120860,
-      "sha256": "5e1726dd373bf9afa186bc6184cd238fe1aa31faacf7d1603e0f2a40faec09c0"
+      "sha256": "6927198b00bbba7cf7fa585f400c066224c662d516322180f6f5438604837e90"
     },
     {
       "path": "licenses.html",
@@ -27,8 +27,8 @@
     },
     {
       "path": "js/game.js",
-      "bytes": 47021,
-      "sha256": "6f5f15a4015ab4fb0b2dff87befc605a702a2c5c81c0e0ce9ae23c1f2d0fa62d"
+      "bytes": 47275,
+      "sha256": "8b7b9bbbc38d1e2ec78df771f3b743f03fd999b824de074f530257cc988115b0"
     },
     {
       "path": "js/haptics.js",
@@ -92,13 +92,13 @@
     },
     {
       "path": "js/sudoku.js",
-      "bytes": 48907,
-      "sha256": "f15b93509d657e9d6cccc9d79f63b9e13335e16668b32276a743b3c42c24aa04"
+      "bytes": 49033,
+      "sha256": "318f614b1ddb4e233a1164d26fcfa6635a5fae96c864e7b2674a7253b1e51386"
     },
     {
       "path": "js/games.js",
-      "bytes": 174054,
-      "sha256": "5bac24125454798d971a156d1ec043f8777e9cf4150f7ed047bfa670bbbe1643"
+      "bytes": 174534,
+      "sha256": "37a2bcd3b91f601de1153f56e4662abc6f70121d3640babf9da63610f520b512"
     },
     {
       "path": "js/daily.js",
@@ -107,13 +107,13 @@
     },
     {
       "path": "js/profile.js",
-      "bytes": 8767,
-      "sha256": "9f6b4810a5f426a343b3d5a28431d211426cda99ca16687a48d8f2cfca46a3b6"
+      "bytes": 9415,
+      "sha256": "745fdfc6ec329e840f1516de1ae1a0b62d0accfefa55aecc68f06b8e576e340a"
     },
     {
       "path": "js/badges.js",
-      "bytes": 8196,
-      "sha256": "95332c2d618de24fec02f8a1b4984053aa86295a9552d9dba8a86bf7936a7b47"
+      "bytes": 8280,
+      "sha256": "1cfb85e9374a1e68f1e6dc755d0dc26d9a09e3918d27ed9b5952300b46d8e5a2"
     },
     {
       "path": "js/gauntlet.js",
