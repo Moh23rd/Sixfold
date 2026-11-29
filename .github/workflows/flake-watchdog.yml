@@ -41,14 +41,18 @@ jobs:
           set -euo pipefail
           source scripts/lib/ci-issue.sh
 
+          # One call, formatted by gh's own jq: one line per field keeps the
+          # parsing below to a single `read`, and no second tool is needed.
           latest=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow flake.yml --limit 1 \
-            --json createdAt,conclusion,url,status --jq '.[0] // empty')
+            --json createdAt,conclusion,url,status \
+            --jq '.[0] | [.createdAt, (.conclusion // "no result"), .status, .url] | @tsv')
           age=-1
           url=''
           created=''
+          conclusion=''
+          run_status=''
           if [ -n "$latest" ]; then
-            url=$(jq -r '.url' <<<"$latest")
-            created=$(jq -r '.createdAt' <<<"$latest")
+            IFS=$'\t' read -r created conclusion run_status url <<<"$latest"
             age=$(( ( $(date -u +%s) - $(date -u -d "$created" +%s) ) / 3600 ))
           fi
 
@@ -65,8 +69,7 @@ jobs:
           fi
 
           if [ -n "$latest" ]; then
-            status=$(jq -r '[.status, (.conclusion // "no result")] | join(" / ")' <<<"$latest")
-            seen="The last run was ${url}, started ${created} and finished as ${status}. That is ${age}h ago, older than the ${MAX_AGE_HOURS}h this check allows."
+            seen="The last run was ${url}, started ${created} and finished as ${run_status} / ${conclusion}. That is ${age}h ago, older than the ${MAX_AGE_HOURS}h this check allows."
           else
             seen='No run of `flake.yml` is recorded at all.'
           fi
