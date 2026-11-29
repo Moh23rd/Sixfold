@@ -1,8 +1,8 @@
 name: Release APK
 
-# A version tag is the release trigger. Test runs on the merge to main, not on
-# the tag, so this workflow waits for the Test run of the same commit on main
-# before publishing anything: a red commit cannot produce a release APK.
+# A version tag is the release trigger. The Test workflow runs on the same tag;
+# this workflow waits for that run before publishing anything, so a red commit
+# cannot produce a downloadable release APK.
 on:
   push:
     tags:
@@ -28,10 +28,6 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          # Test triggers on pushes to main, so the tag itself never has a run:
-          # gate on the run for this commit that the merge to main started. The
-          # tag is cut from main, so this is the run that proved the released
-          # commit green.
           run_id=""
           for attempt in $(seq 1 24); do
             run_id=$(gh run list \
@@ -41,7 +37,7 @@ jobs:
               --event push \
               --limit 20 \
               --json databaseId,headBranch \
-              --jq 'first(.[] | select(.headBranch == "main") | .databaseId) // empty' \
+              --jq "first(.[] | select(.headBranch == \"$TAG\") | .databaseId) // empty" \
               2>/dev/null || true)
             if [ -n "$run_id" ]; then
               break
@@ -49,7 +45,7 @@ jobs:
             sleep 5
           done
           if [ -z "$run_id" ]; then
-            echo "::error title=Release gate::No Test workflow run was found for $TAG's commit on main."
+            echo "::error title=Release gate::No Test workflow run was found for tag $TAG."
             exit 1
           fi
           echo "Watching Test run $run_id for $TAG."

@@ -23,13 +23,11 @@
     try { window.dispatchEvent(new Event('merge:splash-hidden')); } catch (err) {}
   }
 
-  // Hold the OS splash until the page has painted. Hiding it on `load`
-  // uncovered the page's flat native boot surface for however long the WebView
-  // took to paint, which read as a blank flash between the launch screen and
-  // the hub. The page paints underneath the splash and marks home-ready when
-  // the hub (or the first-run guide) is ready. In the shell the page's own
-  // launch layer is a flat surface with no composition, so this splash is the
-  // only branded launch screen and the page never repeats it.
+  // Hold the OS splash until the page has finished its own hand-off. Hiding it
+  // on `load` uncovered the page's flat native boot surface for however long
+  // the WebView took to paint, which read as a blank flash between the launch
+  // screen and the hub. The page now paints underneath the splash and
+  // js/index marks home-ready when the hub (or the first-run guide) is ready.
   function hideSplash() {
     var splash = plugins.SplashScreen;
     if (!splash || !splash.hide) { splashHandoff(); return; }
@@ -44,26 +42,11 @@
       if (hidden) return;
       hidden = true;
       window.__sixfoldSplashHiddenAt = performance.now();
-      // The page's flat cover is still up when this runs: it is what hides the
-      // WebView's first frames behind the splash exit. Record that, and record
-      // whether the composition was drawn again — the two together are what a
-      // single launch means.
-      var bootLayer = document.getElementById('boot-splash');
-      var bootShown = false;
-      var compositionShown = false;
+      window.__sixfoldBootAtHide = Boolean(document.getElementById('boot-splash'));
       try {
-        bootShown = Boolean(bootLayer) && getComputedStyle(bootLayer).display !== 'none';
-        var stage = bootLayer && bootLayer.querySelector('.boot-stage');
-        compositionShown = Boolean(stage) && stage.getClientRects().length > 0;
-      } catch (err) {
-        bootShown = Boolean(bootLayer);
-      }
-      window.__sixfoldBootAtHide = bootShown;
-      window.__sixfoldBootCompositionAtHide = compositionShown;
-      try {
-        // The single exit: the picture dissolves onto a hub that has already
-        // painted, without a second screen waiting behind it.
-        ignoreRejection(splash.hide({ fadeOutDuration: 240 }));
+        // Let the launch picture dissolve while the first hub frames reach the
+        // compositor; an instant cut can expose a bare surface on a cold start.
+        ignoreRejection(splash.hide({ fadeOutDuration: 450 }));
       } catch (err) {}
       // The plugin resolves the moment it starts the platform's exit, and there
       // is no callback for the exit finishing, so the hand-off starts here.
@@ -82,13 +65,6 @@
     function requestPaint() {
       if (paintAsked) return;
       paintAsked = true;
-      // Style the bars before the paint request, not after the splash hides.
-      // SystemBars repaints the window background from the theme's
-      // windowBackground as part of the call, and doing that once the splash
-      // was already going put the launch colour on screen for the frames the
-      // hand-off needed to composite the page. Here the splash still covers
-      // it, and resurface() puts the page colour back before the exit starts.
-      syncBars();
       window.__sixfoldPaintRequestedAt = performance.now();
       var paint = plugins.LaunchPaint;
       if (!paint || !paint.request) return;
@@ -343,6 +319,7 @@
   window.addEventListener('load', function () {
     pageReady = true;
     hideSplash();
+    syncBars();
     consumeLaunchAction();
   });
   window.addEventListener('merge:appearance', syncBars);

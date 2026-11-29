@@ -108,13 +108,10 @@ and writes five checked-in sources: `assets/icon.png` (the plate as drawn),
 `assets/icon-maskable.png` (plate-coloured field with the art inside the
 maskable safe circle), `assets/icon-adaptive-background.png` (the flat plate
 colour, `#211d18`), `assets/icon-adaptive-foreground.png` (the art scaled to
-0.94, so the tiles sit inside Android's 66dp safe circle while the plate runs
-past the mask and is cropped by the launcher) and
+0.6 so the plate and tiles sit inside Android's 66dp safe circle) and
 `assets/icon-adaptive-monochrome.png` (the bright shapes alone, for Android 13+
-themed icons). The maskable layer scales the art to 0.78 because the plate runs
-to the edge of the drawing: at full bleed a circular mask slices it there, and
-the field behind it has to be filled with the plate colour. The adaptive layer
-fills its own field with the plate, so it can (and should) bleed.
+themed icons). The maskable and adaptive layers scale the art down because the
+plate runs to the edge of the drawing: at full bleed a circular mask slices it.
 Rebuild the layers and every derived size:
 
 ```sh
@@ -192,18 +189,9 @@ the default layer sizes, and rejects any locale-qualified `mipmap-*` directory
 so the launcher icon cannot start following the device language again.
 
 The adaptive foreground is the plate's art — plate, tiles, gold square and
-sparkle — drawn at 0.94. The tiles land inside the 66dp safe circle; the plate
-itself reaches past the 72dp visible circle and is cropped by the launcher mask,
-which is what makes the icon read as one full-bleed surface.
-
-It used to be drawn at 0.6 to keep the plate's *rim* inside the mask too. That
-put the whole disc inside the field, and because the plate's surface is a little
-lighter than the flat `#211d18` background layer, a launcher drew a floating,
-off-centre disc behind tiles that were suddenly small — on a squircle mask the
-rim read as a broken ring rather than an edge. The icon looked distorted at
-exactly the sizes a home screen shows it. Drawing past the mask removes the disc
-edge from the picture entirely, the same way every other adaptive icon's
-background is cropped.
+sparkle — scaled so it fits inside the 66dp safe circle; the plate colour itself
+is the background layer. A full-bleed foreground put the old outer tiles under
+circular launcher masks, which looked like a zoomed icon.
 
 ```sh
 npm run native:assets      # regenerate, repair, verify
