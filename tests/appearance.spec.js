@@ -1544,13 +1544,19 @@ test('a settled six-piece presses fully and opens its game', async ({ page }) =>
     });
     observer.observe(el, { attributes: true, attributeFilter: ['class'] });
   });
-  await page.mouse.down();
+  // One action, not a held pointer. The settled cover tilts toward the pointer,
+  // so a separate press can land on the cover between pieces, and a separate
+  // release can sit 650ms after it — long enough for the piece's press-and-hold
+  // to open the hidden game instead of the tap. A locator click re-resolves the
+  // hit target at press time and keeps the release next to the press; the
+  // observer still records the press from the instant it lands, and the class
+  // keeps its own 160ms after the pointer is gone.
+  await piece.click();
   await page.waitForFunction(() => window.__sixPress.added > 0);
   const press = await page.evaluate(() => window.__sixPress);
   expect(press.className, 'the press shows its state').toMatch(/is-six-hit/);
   expect(press.animation, 'a press never restarts the launch build').toBe('none');
   expect(press.transform, 'the press owns its whole transform').not.toBe('none');
-  await page.mouse.up();
   await page.waitForFunction(() => window.__sixPress.removed > 0);
   const hold = await page.evaluate(() => window.__sixPress.removed - window.__sixPress.added);
   expect(hold, 'the press lasts its whole transform').toBeGreaterThanOrEqual(150);
