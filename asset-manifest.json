@@ -2,13 +2,13 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 122416,
-      "sha256": "667228c07d32def08bcbb5ac065be518cefad1366d00bad3674de21e438b235a"
+      "bytes": 120860,
+      "sha256": "5e1726dd373bf9afa186bc6184cd238fe1aa31faacf7d1603e0f2a40faec09c0"
     },
     {
       "path": "licenses.html",
-      "bytes": 56975,
-      "sha256": "a162da45e7194bd612a7e801a6515a886bff95f4d7636fcd90f2df3dfb895cbe"
+      "bytes": 56977,
+      "sha256": "d232c02bdd26ddb75d8051d7d27fae179b2aae4ccc351aea0b562aa17f0310e9"
     },
     {
       "path": "LICENSE",
@@ -22,13 +22,13 @@
     },
     {
       "path": "js/theme.js",
-      "bytes": 61081,
-      "sha256": "1a1ac8a707197af4da7646599aa074a64cb52b84afdfb805c3710478bf98ea6b"
+      "bytes": 59992,
+      "sha256": "ffcce0a7fee8d5a6dbcc12347570147cb4fcd452cf284f60a5630122a6e10fec"
     },
     {
       "path": "js/game.js",
-      "bytes": 47275,
-      "sha256": "8b7b9bbbc38d1e2ec78df771f3b743f03fd999b824de074f530257cc988115b0"
+      "bytes": 47021,
+      "sha256": "6f5f15a4015ab4fb0b2dff87befc605a702a2c5c81c0e0ce9ae23c1f2d0fa62d"
     },
     {
       "path": "js/haptics.js",
@@ -57,13 +57,13 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 113427,
-      "sha256": "2cf1eca9c79bd6466caa8e69c1f70bf9bc631d4dae9d83b63900204f5da5f914"
+      "bytes": 112450,
+      "sha256": "eaeeb1d34fdfab99bad4debf035a0e42d398e06ccf81713dc87dbb9ec6ec3fea"
     },
     {
       "path": "css/home.css",
-      "bytes": 34525,
-      "sha256": "d78a0ec55589b654d8516b9223bddcd545b22f1af18a4fb9ff7ed997ed8d708f"
+      "bytes": 33234,
+      "sha256": "f375348456b2088f379833ff93518c907f940d1aad292a88d823c3f4b5665a07"
     },
     {
       "path": "css/polish.css",
@@ -82,8 +82,8 @@
     },
     {
       "path": "css/progressive-blur.css",
-      "bytes": 4822,
-      "sha256": "9691b058f3bb0e7909b8a1d6443fac72427789819438582ecc91ffe63dbe17c2"
+      "bytes": 7593,
+      "sha256": "73d1646c492e384a044f953274b6ff28f87890a722e327d0a3e68479dbd19c9a"
     },
     {
       "path": "js/settings.js",
@@ -92,13 +92,13 @@
     },
     {
       "path": "js/sudoku.js",
-      "bytes": 49033,
-      "sha256": "318f614b1ddb4e233a1164d26fcfa6635a5fae96c864e7b2674a7253b1e51386"
+      "bytes": 48907,
+      "sha256": "f15b93509d657e9d6cccc9d79f63b9e13335e16668b32276a743b3c42c24aa04"
     },
     {
       "path": "js/games.js",
-      "bytes": 192013,
-      "sha256": "602d76b2dcf47654c4f7de75062d741d0747810442f600ab9e36b4df08818ddd"
+      "bytes": 174054,
+      "sha256": "5bac24125454798d971a156d1ec043f8777e9cf4150f7ed047bfa670bbbe1643"
     },
     {
       "path": "js/daily.js",
@@ -107,13 +107,13 @@
     },
     {
       "path": "js/profile.js",
-      "bytes": 9415,
-      "sha256": "745fdfc6ec329e840f1516de1ae1a0b62d0accfefa55aecc68f06b8e576e340a"
+      "bytes": 8767,
+      "sha256": "9f6b4810a5f426a343b3d5a28431d211426cda99ca16687a48d8f2cfca46a3b6"
     },
     {
       "path": "js/badges.js",
-      "bytes": 8280,
-      "sha256": "1cfb85e9374a1e68f1e6dc755d0dc26d9a09e3918d27ed9b5952300b46d8e5a2"
+      "bytes": 8196,
+      "sha256": "95332c2d618de24fec02f8a1b4984053aa86295a9552d9dba8a86bf7936a7b47"
     },
     {
       "path": "js/gauntlet.js",
@@ -127,18 +127,18 @@
     },
     {
       "path": "i18n/i18n-locale.js",
-      "bytes": 2942,
-      "sha256": "86c5f2cdaaf3b53ff8e661c373729f94e41cd454ceb49b39da8ae34fea4111b5"
+      "bytes": 2943,
+      "sha256": "df935da0a2a0f9740a89dd47782218a647f767f869ec2e2cdf8e300137685175"
     },
     {
       "path": "i18n/i18n.js",
-      "bytes": 74494,
-      "sha256": "cf5c1d8eb1355dc9c21816ec8adb470d9e133c0c8589d4e4451a72a1197ff556"
+      "bytes": 73080,
+      "sha256": "bdc31f55c6687a63f465c47966687fdaa59e025876c8c185df9c975c939f01fd"
     },
     {
       "path": "js/native.js",
-      "bytes": 14830,
-      "sha256": "0755e0a1e1509c93d0e3ff586fa028458a16f771cac396eabb059d8beb54551c"
+      "bytes": 13502,
+      "sha256": "b63c87fa619a87315ee8f229c39ba2086f4be35a34f39953fe1c2f947eeb9682"
     },
     {
       "path": "js/wordle-loader.js",

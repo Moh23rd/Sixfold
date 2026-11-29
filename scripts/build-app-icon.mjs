@@ -44,25 +44,16 @@ const PLATE = '#211d18';
 // Themed icons are tinted by the launcher, so the silhouette is one ink; the
 // alpha channel is the shape.
 const MONO_INK = '#f7efe3';
-// Android's adaptive mask shows the inner 72dp of 108dp (radius 0.333) and its
-// safe zone is 66dp (0.306). The tiles reach 0.34 of the art's width, so the
-// art is drawn at 0.94: the mark lands inside the mask, and the plate itself
-// runs past it and is cropped by the launcher the way every other app's
-// background is.
-//
-// It used to be 0.6, chosen to keep the plate's rim inside the mask. That put
-// the whole plate inside the field as well, so a launcher drew a floating disc
-// of plate colour — its sheen a pale circle off the tiles — inside a flat
-// background of the same colour. The rim only read as a broken ring, which is
-// what the icon looked like at launcher size. Full-bleed removes the disc edge
-// from the picture: the plate is the background, and the mask crops it.
-// The maskable safe circle is 0.4, so that layer can keep the art larger.
+// The ring sits at 0.5 of the art's half-width. Android's adaptive mask shows
+// the inner 72dp of 108dp (radius 0.333) and its safe zone is 66dp (0.306), so
+// the art is scaled until the ring and the tiles are inside those circles. The
+// maskable safe circle is 0.4, so that layer can keep the art larger.
 const LAYERS = [
   { file: 'assets/icon.png', art: 1 },
   { file: 'assets/icon-maskable.png', art: 0.78, background: PLATE },
   { file: 'assets/icon-adaptive-background.png', art: 0, background: PLATE },
-  { file: 'assets/icon-adaptive-foreground.png', art: 0.94 },
-  { file: 'assets/icon-adaptive-monochrome.png', art: 0.94, monochrome: true }
+  { file: 'assets/icon-adaptive-foreground.png', art: 0.6 },
+  { file: 'assets/icon-adaptive-monochrome.png', art: 0.6, monochrome: true }
 ];
 
 const svg = fs.readFileSync(SOURCE).toString('base64');

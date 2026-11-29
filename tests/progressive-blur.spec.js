@@ -71,15 +71,7 @@ for (const testCase of CASES) {
         await expect(page.locator('.progressive-blur--bottom')).toBeHidden();
         return;
       }
-      const topBand = page.locator('.progressive-blur--top');
-      await expect(topBand).toBeVisible();
-
-      // The edge is one painted page-coloured fade, not a stack of masked
-      // backdrop filters: stacking slices re-blurred what the slice above had
-      // already blurred, and that ghosting is what read as a smudge.
-      await expect(topBand).toHaveCSS('backdrop-filter', 'none');
-      await expect(topBand).toHaveCSS('background-image', /gradient/);
-      expect(await topBand.locator('span').count()).toBe(0);
+      await expect(page.locator('.progressive-blur--top')).toBeVisible();
 
       // Let the screen's entrance animation finish before measuring resting
       // positions: a sliding screen reports its content away from the band

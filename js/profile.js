@@ -48,9 +48,8 @@
     const last = dateKey(value.last);
     const done = count(value.done);
     const replays = count(value.replays);
-    const plays = count(value.plays);
-    if (!first && !last && !done && !replays && !plays) return null;
-    return { done: done, first: first, last: last, replays: replays, plays: plays };
+    if (!first && !last && !done && !replays) return null;
+    return { done: done, first: first, last: last, replays: replays };
   }
 
   function clean(value) {
@@ -95,7 +94,7 @@
 
   function entry(game) {
     return data.games[game] || (data.games[game] = {
-      done: 0, first: null, last: null, replays: 0, plays: 0
+      done: 0, first: null, last: null, replays: 0
     });
   }
 
@@ -142,18 +141,6 @@
     }
     if (detail.credited) target.done = count(target.done) + 1;
     else target.replays = count(target.replays) + 1;
-    save();
-    return summary();
-  }
-
-  // A finished round that was not the daily set. The daily store only sees the
-  // daily round, and `recordComplete` only hears from it, so a standalone round
-  // used to leave no trace at all: a player who never opened the daily set saw
-  // "Played 0" next to their wins. This is the count they expect.
-  function recordPlay(game) {
-    if (GAMES.indexOf(game) === -1) return summary();
-    const target = entry(game);
-    target.plays = count(target.plays) + 1;
     save();
     return summary();
   }
@@ -230,14 +217,13 @@
     return {
       updated: data.updated,
       games: GAMES.map(function (game) {
-        const stored = data.games[game] || { done: 0, first: null, last: null, replays: 0, plays: 0 };
+        const stored = data.games[game] || { done: 0, first: null, last: null, replays: 0 };
         return {
           game: game,
           done: stored.done,
           first: stored.first,
           last: stored.last,
           replays: stored.replays,
-          plays: stored.plays,
           best: bestFor(game)
         };
       }),
@@ -273,7 +259,6 @@
     summary: summary,
     backfill: backfill,
     recordComplete: recordComplete,
-    recordPlay: recordPlay,
     recordGauntlet: recordGauntlet
   };
 

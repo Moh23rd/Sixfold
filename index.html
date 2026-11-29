@@ -75,16 +75,6 @@
       var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       var theme = pref === 'dark' || ((!pref || pref === 'auto') && dark) ? 'dark' : 'light';
 
-      // The page colour the last session actually painted, if it belongs to
-      // this appearance. The launch screen hands over to a page that is
-      // already the palette's colour, rather than the flat base it would flip
-      // away from once theme.js resolved the palette.
-      try {
-        var savedPage = String(localStorage.getItem('merge2048.page') || '').split(':');
-        if (savedPage[0] === theme && /^#[0-9a-f]{6}$/i.test(savedPage[1] || '')) {
-          PAGE[theme] = savedPage[1];
-        }
-      } catch (err) {}
       document.documentElement.dataset.theme = theme;
       // The launch screen is painted before the stylesheet arrives.
       // The native launch images use the neutral light/dark page colour, so the
@@ -109,7 +99,7 @@
       var link = document.createElement('link');
       link.rel = 'manifest';
       link.id = 'manifest-link';
-      link.href = (theme === 'dark' ? 'manifest-dark.webmanifest' : 'manifest.webmanifest') + '?v=6.1.0';
+      link.href = (theme === 'dark' ? 'manifest-dark.webmanifest' : 'manifest.webmanifest') + '?v=6.0.0';
       document.head.appendChild(link);
 
       // Capture Chrome's install event early enough that the Help panel can
@@ -180,15 +170,7 @@
       --boot-muted: rgba(241, 234, 224, 0.82);
       --boot-track: rgba(241, 234, 224, 0.18);
     }
-    /* The shell's launch screen is the OS splash, held until the WebView has
-       painted. This layer stays as a flat surface there — the page colour the
-       window already carries, covering the frames between that splash going
-       and the hub's own paint — but it keeps no composition: a second
-       mark-and-wordmark screen behind the first read as a second splash. */
     html.is-native #boot-splash { --boot-fade: 280ms; animation: none; }
-    html.is-native .boot-kicker,
-    html.is-native .boot-stage,
-    html.is-native .boot-foot { display: none; }
     .boot-stage {
       display: flex;
       flex-direction: column;
@@ -444,12 +426,12 @@
   </script>
   <link rel="preload" href="fonts/google-sans-flex.woff2?v=5.0.2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/styles.css?v=5.4.7" />
-  <link rel="stylesheet" href="css/games.css?v=5.3.24" />
-  <link rel="stylesheet" href="css/home.css?v=4.2.0" />
+  <link rel="stylesheet" href="css/games.css?v=5.3.19" />
+  <link rel="stylesheet" href="css/home.css?v=4.1.16" />
   <link rel="stylesheet" href="css/polish.css?v=4.0.11" />
   <link rel="stylesheet" href="css/sudoku.css?v=4.0.6" />
   <link rel="stylesheet" href="css/v5.css?v=5.6.10" />
-  <link rel="stylesheet" href="css/progressive-blur.css?v=1.5.0" />
+  <link rel="stylesheet" href="css/progressive-blur.css?v=1.4.1" />
 </head>
 <body data-screen="hub" data-fade>
   <div class="boot-splash" id="boot-splash" aria-hidden="true" data-fade>
@@ -515,17 +497,15 @@
       </header>
 
       <!-- Bump data-version and replace this list with each release. -->
-      <aside class="whats-new" id="whats-new" data-version="6.1" aria-labelledby="whats-new-title" hidden data-fade>
+      <aside class="whats-new" id="whats-new" data-version="6.0" aria-labelledby="whats-new-title" hidden data-fade>
         <details class="whats-new-details">
-          <summary class="whats-new-label" id="whats-new-title">What’s new in 6.1</summary>
+          <summary class="whats-new-label" id="whats-new-title">What’s new in 6.0</summary>
           <ul class="whats-new-list">
-            <li>Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.</li>
-            <li>Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.</li>
-            <li>Your badges page counts every round you play, not only the daily ones.</li>
-            <li>Arrange the hub: hold a cover and drag it, and the six stay where you put them.</li>
-            <li>Hub edges now fade into the page instead of blurring into a smudge.</li>
-            <li>A full-bleed Android icon, so the launcher mask no longer squashes the mark.</li>
-            <li>Two ways to play: the installable web app and the direct Android APK — both on 6.1.</li>
+            <li>One colour from your wallpaper: the palette now stays on that hue, with no stray purple or red.</li>
+            <li>Games and the first launch open cleanly, without flashing the screen behind them.</li>
+            <li>Every numbered cover tile opens its game; press and hold one for the hidden seventh.</li>
+            <li>A softer feel: smoother light and dark changes, refined haptics, and a calmer What’s New card.</li>
+            <li>Two ways to play: the installable web app and the direct Android APK — both on 6.0.</li>
           </ul>
         </details>
         <button class="whats-new-close" id="whats-new-close" type="button" aria-label="Dismiss what’s new" data-fade>×</button>
@@ -742,8 +722,6 @@
           </button>
         </div>
 
-        <p class="home-arrange-hint" data-fade>Hold a card to rearrange.</p>
-
         <aside class="install-fix" id="install-fix" aria-labelledby="install-fix-title" hidden data-fade>
           <span class="install-fix-mark" aria-hidden="true">!</span>
           <div class="install-fix-copy">
@@ -771,7 +749,7 @@
               <span class="hub-link-chevron" aria-hidden="true">›</span>
             </button>
           </div>
-          <p class="hub-version" id="app-version" aria-label="Sixfold version 6.1">v6.1</p>
+          <p class="hub-version" id="app-version" aria-label="Sixfold version 6.0">v6.0</p>
         </div>
       </div>
     </div>
@@ -1124,9 +1102,6 @@
           <button type="button" data-ttt-difficulty="perfect" aria-pressed="false">Perfect</button>
           <button type="button" data-ttt-mode="two" aria-pressed="false">2 players</button>
         </div>
-        <div class="ttt-rule" id="ttt-rule">
-          <button type="button" data-ttt-rule="endless" aria-pressed="false" title="Three marks each; your fourth pushes the oldest off the board">Infinite</button>
-        </div>
         <div class="board-stage">
           <div class="ttt-board" id="ttt-board" role="group" aria-label="Tic Tac Toe board" data-fade></div>
         </div>
@@ -1455,7 +1430,7 @@
         <p class="sheet-note" data-fade>A backup is yours: export it from Look &amp; feel whenever you want a copy.</p>
         <p class="sheet-note" data-fade>Release notes live in <a class="contact-link contact-link--inline" href="https://github.com/Moh23rd/Sixfold/releases" target="_blank" rel="noopener">GitHub Releases</a>. <span>Android builds are attached there when published.</span></p>
         <p class="sheet-note" data-fade><a class="contact-link" href="licenses.html" data-fade>Licenses &amp; source</a></p>
-        <p class="sheet-note version-note" data-fade>Version 6.1</p>
+        <p class="sheet-note version-note" data-fade>Version 6.0</p>
       </section>
     </div>
   </div>
@@ -1599,28 +1574,31 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden data-fade></div>
 
-  <!-- Decorative edge fade: content dissolves into the page colour as it
-       scrolls under the phone's transparent system bars. One painted gradient
-       per edge; see progressive-blur.css. -->
-  <div class="progressive-blur progressive-blur--top" aria-hidden="true" data-fade></div>
-  <div class="progressive-blur progressive-blur--bottom" aria-hidden="true" data-fade></div>
+  <!-- Decorative edge blur: content dissolves as it scrolls under the phone's
+       transparent system bars. Three layers per edge; see progressive-blur.css. -->
+  <div class="progressive-blur progressive-blur--top" aria-hidden="true">
+    <span data-fade></span><span data-fade></span><span data-fade></span>
+  </div>
+  <div class="progressive-blur progressive-blur--bottom" aria-hidden="true">
+    <span data-fade></span><span data-fade></span><span data-fade></span>
+  </div>
 
   <script src="js/settings.js?v=5.4.1"></script>
   <script src="js/haptics.js?v=6.0.20"></script>
   <script src="js/overscroll.js?v=6.0.5"></script>
   <script src="js/celebrate.js?v=5.0.1"></script>
   <script src="js/sharecard.js?v=5.3.5"></script>
-  <script src="js/theme.js?v=6.1.1"></script>
-  <script src="js/game.js?v=5.3.6"></script>
+  <script src="js/theme.js?v=6.0.27"></script>
+  <script src="js/game.js?v=5.3.5"></script>
   <script src="js/install.js?v=5.0.1"></script>
-  <script src="js/sudoku.js?v=5.3.6"></script>
-  <script src="js/games.js?v=5.6.0"></script>
+  <script src="js/sudoku.js?v=5.3.5"></script>
+  <script src="js/games.js?v=5.5.11"></script>
   <script src="js/daily.js?v=5.4.7"></script>
-  <script src="js/profile.js?v=1.0.1"></script>
-  <script src="js/badges.js?v=1.1.2"></script>
+  <script src="js/profile.js?v=1.0.0"></script>
+  <script src="js/badges.js?v=1.1.1"></script>
   <script src="js/gauntlet.js?v=1.0.3"></script>
   <script src="js/update.js?v=5.1.0"></script>
-  <script src="i18n/i18n-locale.js?v=6.1.2"></script>
+  <script src="i18n/i18n-locale.js?v=6.0.12"></script>
   <script>
     // Only the active language pack is on the first-visit critical path. Every
     // other catalog is cached when its language is selected.
@@ -1631,8 +1609,8 @@
       });
     })();
   </script>
-  <script src="i18n/i18n.js?v=6.1.2"></script>
-  <script src="js/native.js?v=5.3.1"></script>
+  <script src="i18n/i18n.js?v=6.0.12"></script>
+  <script src="js/native.js?v=5.2.2"></script>
   <script src="js/wordle-loader.js?v=5.3.4-wordle"></script>
   <script>
     (function () {
@@ -1686,8 +1664,7 @@
         var handoff = 0;
         try { handoff = parseFloat(window.getComputedStyle(splash).transitionDuration) * 1000; } catch (err) {}
         fade = handoff > 0 ? handoff : 420;
-        // Prepare the hub under this flat surface; native.js waits for its
-        // paint signal. The OS splash is the accent, this is the cover.
+        // Prepare the hub under this layer; native.js waits for its paint signal.
         var markNativeReady = function () {
           if (document.documentElement.getAttribute('data-motion') === 'full') {
             document.documentElement.classList.add('home-build');
@@ -1710,9 +1687,8 @@
         gone = true;
         // Let the progress rail finish and the first board paint beneath it.
         var wait = Math.max(0, minimum - (Date.now() - started));
-        // Keep this surface opaque through the platform splash exit, so the
-        // WebView never shows the window's launch colour mid-handoff.
-        if (native) wait += 360;
+        // Keep this layer opaque through the 450ms native fade.
+        if (native) wait += 450;
         window.setTimeout(function () {
           document.documentElement.classList.add('app-ready');
           // Only a launch that starts in Full owns the six-piece build. A page

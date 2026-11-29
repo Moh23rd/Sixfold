@@ -1203,30 +1203,6 @@ html[data-motion="reduced"] .water-pour-layer { display: none; }
   box-shadow: var(--card-shadow);
 }
 
-/* The board rule is its own switch: a fifth tab would squeeze the localized
-   "2 players" label off a 320px screen. */
-.ttt-rule { display: flex; justify-content: center; }
-
-.ttt-rule button {
-  min-height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  cursor: pointer;
-}
-
-.ttt-rule button[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--panel);
-}
-
 .ttt-difficulty button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -1272,9 +1248,6 @@ html[data-theme="dark"] .ttt-cell { box-shadow: inset 0 1px 0 rgba(255, 255, 255
 }
 
 .ttt-cell:disabled { cursor: default; }
-/* Infinite mode: the mark that leaves on this player's next placement. Opacity
-   only, so the board keeps its single composited layer. */
-.ttt-cell.is-leaving { opacity: 0.4; }
 
 .ttt-cell:not(:disabled):hover { background: color-mix(in srgb, var(--t64) 9%, var(--cell)); }
 .ttt-cell:not(:disabled):active { transform: scale(0.96); }
@@ -1850,12 +1823,6 @@ html[data-motion="reduced"] .play-btn { transition: none; }
   border-radius: 2px;
   background: var(--ink);
 }
-
-/* The rule switch costs 28px the fixed play shell does not have on a 320x568
-   phone: pull it back into the gap on either side of it. */
-.ttt-rule { margin: -4px 0 -6px; }
-
-.ttt-rule button { min-height: 24px; padding: 0 10px; }
 
 .ttt-board {
   width: min(100%, 360px);

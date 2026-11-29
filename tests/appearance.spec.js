@@ -1600,34 +1600,3 @@ test('a settled home tile keeps its hover and press motion', async ({ page }) =>
   expect(pressed, 'pressing a settled tile moves it').not.toBe(hovered.transform);
   await page.mouse.up();
 });
-
-test('a launch paints the palette page colour on its first frame', async ({ page }) => {
-  // A tinted palette used to open on the flat light base and flip to its own
-  // colour once theme.js ran, which read as a flash inside the launch. The
-  // colour the page last painted is remembered with its appearance, and the
-  // head applies it before the body parses.
-  await openLook(page);
-  await page.locator('[data-palette-opt="ocean"]').click();
-  await page.waitForFunction(() => !document.documentElement.classList.contains('is-theme-fading'));
-  const painted = await page.evaluate(() =>
-    getComputedStyle(document.documentElement).getPropertyValue('--page').trim().toLowerCase()
-  );
-
-  const saved = await page.evaluate(() => ({
-    theme: document.documentElement.dataset.theme,
-    value: localStorage.getItem('merge2048.page')
-  }));
-  expect(saved.value, 'the painted colour is remembered with its appearance').toBe(saved.theme + ':' + painted);
-
-  // theme.js drops the inline colour once it has painted the page, so read the
-  // first frame with that script kept out of the load: what remains is exactly
-  // what the head put there before any of the app ran.
-  await page.route('**/js/theme.js*', (route) => route.abort());
-  await page.reload();
-  const first = await page.evaluate(() =>
-    String(document.documentElement.style.backgroundColor || '').replace(/\s+/g, '').toLowerCase()
-  );
-  // The inline write serialises as rgb(), the computed --page is hex.
-  const rgb = 'rgb(' + [1, 3, 5].map((i) => parseInt(painted.slice(i, i + 2), 16)).join(',') + ')';
-  expect(first, 'the first frame is the palette page colour, not the flat base').toBe(rgb);
-});

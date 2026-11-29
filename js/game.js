@@ -805,10 +805,6 @@
   function showResultCard(snapshot, reopen, finished) {
     if (!reopen && dailyActive && window.SixfoldDaily) {
       window.SixfoldDaily.complete('merge', { score: snapshot.score }, dailyDate);
-    } else if (!reopen && window.SixfoldProfile && window.SixfoldProfile.recordPlay) {
-      // A standalone round is still a round of Merge; the daily credit is the
-      // only thing it must not claim.
-      window.SixfoldProfile.recordPlay('merge');
     }
     if (!snapshot.win && window.MergeCelebrate) {
       window.MergeCelebrate.clear(document.querySelector('.overlay-card'));

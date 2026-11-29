@@ -124,9 +124,6 @@ async function setPreferences(page, theme, locale) {
      ends        also record when that class goes away, as `endedAt`
      animation   instead: the animation whose start is the moment
      scope       animation only: only starts inside this element count
-     attribute   instead: the attribute whose write is the moment, for a paint
-                 that is a style write rather than a class (the hub's stretch
-                 transform, which is set inside the touch handler)
      keep        fields sampled at that first occurrence, as
                  { name, pick, from, class }
                  pick: 'class', 'hasClass', 'animation', 'transform', 'running'
@@ -177,24 +174,6 @@ function transientRecorder() {
         if (event.animationName !== spec.animation) return;
         if (spec.scope && !event.target.closest(spec.scope)) return;
         hit(event.target);
-      });
-      return;
-    }
-
-    if (spec.attribute) {
-      // A style write is the paint: the stretch handlers set the transform
-      // synchronously inside the touch event, so the mutation is the frame the
-      // gesture produced, and it is gone by the time a later reading looks.
-      new MutationObserver((mutations) => {
-        const target = document.querySelector(spec.selector);
-        if (!target) return;
-        for (const mutation of mutations) {
-          if (mutation.target === target) hit(target);
-        }
-      }).observe(document, {
-        attributes: true,
-        attributeFilter: [spec.attribute],
-        subtree: true
       });
       return;
     }

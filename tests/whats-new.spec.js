@@ -9,16 +9,14 @@ const {
 } = require('./helpers');
 
 const WHATS_NEW_ITEMS = [
-  'Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.',
-  'Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.',
-  'Your badges page counts every round you play, not only the daily ones.',
-  'Arrange the hub: hold a cover and drag it, and the six stay where you put them.',
-  'Hub edges now fade into the page instead of blurring into a smudge.',
-  'A full-bleed Android icon, so the launcher mask no longer squashes the mark.',
-  'Two ways to play: the installable web app and the direct Android APK — both on 6.1.'
+  'One colour from your wallpaper: the palette now stays on that hue, with no stray purple or red.',
+  'Games and the first launch open cleanly, without flashing the screen behind them.',
+  'Every numbered cover tile opens its game; press and hold one for the hidden seventh.',
+  'A softer feel: smoother light and dark changes, refined haptics, and a calmer What’s New card.',
+  'Two ways to play: the installable web app and the direct Android APK — both on 6.0.'
 ];
 
-test.describe('What’s New 6.1', () => {
+test.describe('What’s New 6.0', () => {
   for (const locale of LOCALES) {
     test(LANGUAGE_NAMES[locale] + ' translations and 320px layout', async ({ page }) => {
       await page.addInitScript(({ locale }) => {
@@ -31,24 +29,18 @@ test.describe('What’s New 6.1', () => {
       const panel = page.locator('#whats-new');
       await expect(panel).toBeVisible();
       const rendered = await panel.locator('.whats-new-list li').evaluateAll((items) => items.map((item) => item.textContent.trim()));
-      // The panel is rendered through the locale's numeral pass, so a version
-      // like 6.1 reads ६.१ in Hindi and ٦.١ in Arabic. Compare what the panel
-      // actually draws, not the raw catalog string.
-      const expected = await page.evaluate(
-        (keys) => keys.map((key) => window.SixfoldI18n.number(window.SixfoldI18n.t(key))),
-        WHATS_NEW_ITEMS
-      );
+      const expected = await page.evaluate((keys) => keys.map((key) => window.SixfoldI18n.t(key)), WHATS_NEW_ITEMS);
       expect(rendered).toEqual(expected);
 
       const heading = (await panel.locator('.whats-new-label').textContent()).trim();
       const expectedHeading = await page.evaluate(() => {
         const i18n = window.SixfoldI18n;
-        return i18n.number(i18n.t('What’s new in 6.1'));
+        return i18n.number(i18n.t('What’s new in 6.0'));
       });
       expect(heading).toBe(expectedHeading);
 
       if (locale !== 'en') {
-        expect(heading, locale + ' heading').not.toBe('What’s new in 6.1');
+        expect(heading, locale + ' heading').not.toBe('What’s new in 6.0');
         expected.forEach((text, index) => {
           expect(text, locale + ' item ' + (index + 1)).not.toBe(WHATS_NEW_ITEMS[index]);
         });
