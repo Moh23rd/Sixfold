@@ -83,6 +83,8 @@
     "Warm": "गर्म",
     "What’s new in 6.0": "6.0 में नया",
     "What’s new in 6.1": "6.1 में नया",
+    "Hub edges now fade into the page instead of blurring into a smudge.": "होम के किनारे अब धुंधले नहीं, पेज के रंग में मिल जाते हैं।",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "होम को व्यवस्थित करें: कार्ड दबाकर खींचें, छहों वहीं रहेंगे जहाँ आप रखेंगे।",
     "Hold a card to rearrange.": "क्रम बदलने के लिए कार्ड दबाए रखें।",
     "Infinite": "अनंत",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "अनंत टिक टैक टो: हर तरफ़ तीन निशान — चौथा लगाने पर सबसे पुराना निशान बोर्ड से हट जाता है।",

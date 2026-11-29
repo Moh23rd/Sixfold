@@ -83,6 +83,8 @@
     "Warm": "دافئ",
     "What’s new in 6.0": "الجديد في 6.0",
     "What’s new in 6.1": "الجديد في 6.1",
+    "Hub edges now fade into the page instead of blurring into a smudge.": "تتلاشى حواف الصفحة الرئيسية الآن في لون الصفحة بدل أن تصبح ضبابية.",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "رتّب الصفحة الرئيسية: اضغط مطولًا على بطاقة واسحبها، وستبقى الست حيث تضعها.",
     "Hold a card to rearrange.": "اضغط مطولًا على بطاقة لإعادة ترتيبها.",
     "Infinite": "لانهائي",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "إكس-أو اللانهائية: ثلاث علامات لكل لاعب — والرابعة تُخرج الأقدم من اللوحة.",

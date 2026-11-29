@@ -83,6 +83,8 @@
     "Warm": "따뜻한",
     "What’s new in 6.0": "6.0의 새로운 기능",
     "What’s new in 6.1": "6.1의 새로운 기능",
+    "Hub edges now fade into the page instead of blurring into a smudge.": "홈 가장자리는 이제 번지지 않고 페이지 색으로 사라집니다.",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "홈 정리: 카드를 길게 눌러 끌면 여섯 장이 놓은 자리에 그대로 남습니다.",
     "Hold a card to rearrange.": "카드를 길게 눌러 순서를 바꾸세요.",
     "Infinite": "무한",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "무한 틱택토: 양쪽 모두 세 개까지 — 네 번째를 두면 가장 오래된 표시가 보드에서 빠집니다.",

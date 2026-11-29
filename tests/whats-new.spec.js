@@ -12,6 +12,8 @@ const WHATS_NEW_ITEMS = [
   'Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.',
   'Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.',
   'Your badges page counts every round you play, not only the daily ones.',
+  'Arrange the hub: hold a cover and drag it, and the six stay where you put them.',
+  'Hub edges now fade into the page instead of blurring into a smudge.',
   'A full-bleed Android icon, so the launcher mask no longer squashes the mark.',
   'Two ways to play: the installable web app and the direct Android APK — both on 6.1.'
 ];

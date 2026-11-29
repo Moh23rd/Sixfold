@@ -9,7 +9,8 @@ Internal build: **6.1.0**
 6.1 is the Tic Tac Toe release. The computer stops playing one script at every
 level, and Infinite turns the board into a round that can outlast it: three
 marks each, and your fourth pushes the oldest one off. The badges page starts
-counting the rounds you actually play, and the Android icon fills its plate.
+counting the rounds you actually play, the hub can be arranged by hand, the
+system-bar edges fade instead of smearing, and the Android icon fills its plate.
 
 Everything below is local. No accounts, ads, tracking or server; saves, daily
 history and backups upgrade in place.
@@ -44,6 +45,30 @@ history and backups upgrade in place.
 - **Play counts**: every game records a round played, not only a daily or a
   replay, and the badges row sums the three. A fresh install shows "Played 0"
   instead of a missing number.
+
+### The hub is yours to arrange
+
+- **Hold a cover to move it**: a 420ms hold lifts it off the page, and the five
+  around it step aside with transforms while you drag. A finger that slides
+  before the hold finishes scrolls the hub instead, so the two gestures never
+  fight.
+- **The numbers follow the cards**: a cover moved to the first slot reads 01.
+  The arrangement is stored on the device, and a saved list that no longer
+  matches the six games is ignored rather than hiding one.
+- **A tap is still a tap**: releasing a card that was picked up never opens its
+  game, and a plain tap opens it exactly as before. Alt with an arrow key moves
+  a focused cover for anyone playing without a pointer.
+
+### The edges fade instead of smearing
+
+- **One painted fade, no stacked blur**: the band under the status and
+  navigation bars is the page colour fading out over sixteen pixels. The old
+  three masked `backdrop-filter` slices re-blurred what the slice above had
+  already blurred, which doubled card shadows and turned heavy headings into
+  grey ghosts; it was also the most expensive paint on the page.
+- **Same geometry, every theme**: both bands still stop inside the resting
+  gutter, and because they read the page colour they follow light, dark and
+  every palette without a second rule.
 
 ### The Android shell
 
