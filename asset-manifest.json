@@ -2,13 +2,13 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 121228,
-      "sha256": "53e4911dfe1325a892fad4dec577a76efda51d3bcc825e2977b63752664cbf5e"
+      "bytes": 122416,
+      "sha256": "667228c07d32def08bcbb5ac065be518cefad1366d00bad3674de21e438b235a"
     },
     {
       "path": "licenses.html",
       "bytes": 56975,
-      "sha256": "3afa146381496579878cf4412550351462feef0e8383c5611d45fff11b4c55ff"
+      "sha256": "a162da45e7194bd612a7e801a6515a886bff95f4d7636fcd90f2df3dfb895cbe"
     },
     {
       "path": "LICENSE",
@@ -22,8 +22,8 @@
     },
     {
       "path": "js/theme.js",
-      "bytes": 59992,
-      "sha256": "ffcce0a7fee8d5a6dbcc12347570147cb4fcd452cf284f60a5630122a6e10fec"
+      "bytes": 61081,
+      "sha256": "1a1ac8a707197af4da7646599aa074a64cb52b84afdfb805c3710478bf98ea6b"
     },
     {
       "path": "js/game.js",
@@ -137,8 +137,8 @@
     },
     {
       "path": "js/native.js",
-      "bytes": 13502,
-      "sha256": "b63c87fa619a87315ee8f229c39ba2086f4be35a34f39953fe1c2f947eeb9682"
+      "bytes": 14830,
+      "sha256": "0755e0a1e1509c93d0e3ff586fa028458a16f771cac396eabb059d8beb54551c"
     },
     {
       "path": "js/wordle-loader.js",

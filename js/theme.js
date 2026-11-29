@@ -355,6 +355,14 @@
       || tintSurface(root.dataset.theme === 'dark' ? PAGE_BASE.dark : PAGE_BASE.light, activePalette());
   }
 
+  // The colour the page actually painted, kept with the appearance it belongs
+  // to. The next launch reads it in the head, before any script has resolved a
+  // palette, so the first frame is the page colour instead of the flat
+  // light/dark base — otherwise a tinted palette opened on the base colour and
+  // flipped to its own once theme.js ran, which read as a flash in the middle
+  // of the launch.
+  const LAUNCH_PAGE_KEY = 'merge2048.page';
+
   // The window surface behind the WebView is only seen at the edges while a
   // system animation runs, so it has to follow the page and not the phone's
   // day/night setting. One report per distinct colour: the appearance paths
@@ -387,6 +395,18 @@
   // The phone's status bar / address bar follows the page, palette included.
   function paintBrowserChrome() {
     const bg = chromeColour();
+    // The document's own background is this colour too, and it is written here
+    // rather than left to the stylesheet alone: the inline value is what the
+    // head painted before this script ran, so keeping it in step means the
+    // page never shows the stylesheet's flat base between a launch and the
+    // palette resolving — and a switch cannot leave it on the old colour,
+    // because every appearance and palette change comes through here.
+    root.style.backgroundColor = bg;
+    try {
+      localStorage.setItem(LAUNCH_PAGE_KEY, root.dataset.theme + ':' + bg);
+    } catch (err) {
+      /* storage full or blocked — the next launch falls back to the base */
+    }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta && meta.getAttribute('content') !== bg) meta.setAttribute('content', bg);
     // Scrollbars, form controls and the phone's own surfaces follow this too.
@@ -1356,11 +1376,10 @@
   // The cache is what the page last saw; ask the phone once the page is up, so
   // a wallpaper changed since then is picked up without a visible re-entry.
   if (state.palette === 'wallpaper' && wallpaperPlugin()) readWallpaper(false);
-  // The head paints the page colour inline so a hard reload (a return from the
-  // legal page) never flashes white before styles.css arrives. From here the
-  // stylesheet owns that colour: an inline value would survive a theme switch
-  // and leave the document on the old page colour underneath new content.
-  root.style.removeProperty('background-color');
+  // The head paints the page colour inline so a launch or a hard reload (a
+  // return from the legal page) never shows the stylesheet's base colour while
+  // the palette resolves. paintBrowserChrome keeps that inline value in step
+  // with --page, so it cannot survive a theme switch as the old colour.
 
   // Display controls on the other game screens use the same theme state and
   // persistence as Merge's footer toggle, without duplicating the theme logic.

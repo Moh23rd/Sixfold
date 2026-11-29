@@ -72,6 +72,11 @@ history and backups upgrade in place.
 
 ### The Android shell
 
+- **One launch screen**: the OS splash is the whole launch, held until the
+  WebView has painted; inside the shell the page's layer is only a flat cover,
+  with no mark-and-wordmark composition behind the splash, and it is painted in
+  the palette's page colour from the first frame, so a cold start neither shows
+  the launch twice nor flashes the neutral base before the palette resolves.
 - **A full-bleed adaptive icon**: the foreground and monochrome layers are drawn
   at 0.94 instead of 0.6, so the launcher's mask crops a full plate instead of
   shrinking the mark into a small square.
