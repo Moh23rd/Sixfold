@@ -937,6 +937,8 @@
     const time = state.elapsed;
     if (dailyKey && window.SixfoldDaily) {
       window.SixfoldDaily.complete('sudoku', { time: time, hints: state.hints, mistakes: state.mistakes || 0 }, dailyKey);
+    } else if (window.SixfoldProfile && window.SixfoldProfile.recordPlay) {
+      window.SixfoldProfile.recordPlay('sudoku');
     }
     const previous = bestFor(difficulty);
     stats.played += 1;
