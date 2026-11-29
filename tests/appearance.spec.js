@@ -1170,6 +1170,24 @@ test('returning from a game does not replay the hub entrance', async ({ page }) 
    behind each other, so a browser restarts their shell animation on every
    re-entry; the first visit is the launch moment, and a return is a cut. */
 test('a game screen keeps its shell entrance to the first visit', async ({ page }) => {
+  // The lift is 320ms and runs once, when the screen is shown, so a click plus
+  // its protocol round-trip can outlast it and read a finished animation. Record
+  // the lift where it starts: animationstart runs while the shell is animating,
+  // and the callback keeps the screen's flags from that instant.
+  await page.addInitScript(() => {
+    window.__shellLift = { starts: 0, settled: null, running: null };
+    document.addEventListener('animationstart', (event) => {
+      if (event.animationName !== 'sixfoldShellIn') return;
+      const screen = event.target.closest('.play-screen');
+      if (!screen || screen.id !== 'water') return;
+      window.__shellLift.starts += 1;
+      if (window.__shellLift.settled !== null) return;
+      window.__shellLift.settled = screen.classList.contains('shell-settled');
+      window.__shellLift.running = event.target.getAnimations().some((animation) =>
+        animation.playState === 'running' && Boolean(animation.animationName)
+      );
+    });
+  });
   await page.goto('/');
   await page.waitForFunction(() => document.documentElement.classList.contains('home-ready'));
   await page.waitForFunction(() => !document.getElementById('boot-splash'));
@@ -1185,7 +1203,8 @@ test('a game screen keeps its shell entrance to the first visit', async ({ page 
   });
 
   await page.locator('.home-game[data-game="water"]').click();
-  const first = await shell();
+  await page.waitForFunction(() => window.__shellLift.starts > 0);
+  const first = await page.evaluate(() => window.__shellLift);
   expect(first.settled, 'the first visit is not settled yet').toBe(false);
   expect(first.running, 'the first visit plays the shell lift').toBe(true);
 
