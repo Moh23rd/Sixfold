@@ -18,7 +18,7 @@ const HAPTICS_JS = '6.0.20';
 const SHARE_CARD = '5.3.5';
 const STYLE_ASSET = '5.4.7';
 const FONT_ASSET = '5.0.2';
-const THEME_JS = '6.0.27';
+const THEME_JS = '6.1.1';
 const OVERSCROLL_JS = '6.0.5';
 const GAME_CODE = '5.3.6';
 const WORDLE_CODE = '5.3.4-wordle';
@@ -111,7 +111,7 @@ const SHELL = [
   // active catalog; i18n.js warms that catalog after the worker controls it.
   './i18n/i18n-locale.js?v=' + I18N_CODE,
   './i18n/i18n.js?v=' + I18N_CODE,
-  './js/native.js?v=5.2.2',
+  './js/native.js?v=5.3.1',
   './js/wordle-loader.js?v=' + WORDLE_CODE,
   // The hidden word game is loaded on demand, but it still belongs in the
   // offline shell so unlocking it works with no connection. The active locale
