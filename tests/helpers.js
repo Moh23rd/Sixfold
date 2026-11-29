@@ -102,6 +102,122 @@ async function setPreferences(page, theme, locale) {
   }, { theme, locale });
 }
 
+/* Transient states last less than one protocol round-trip: a 160 ms press, a
+   320 ms leave, a 240 ms stagger, a 3 s pause. Polling for one after the action
+   is a race the test loses on a loaded runner, and widening the timeout only
+   swaps that race for a slower one. These record the state where it is
+   created — the observer's callback runs while the class is on, and
+   animationstart runs while the animation plays — so the assertion below reads
+   the instant that mattered, never a sample taken afterwards.
+
+     recordTransient(page, name, spec)        start watching now
+     recordTransientOnBoot(page, name, spec)  watch from the next navigation's
+                                              first script, for a state that can
+                                              appear during boot before the
+                                              test's first round-trip
+     readTransient(page, name)                the record, or null
+     waitForTransient(page, name, { above })  resolve once count > above
+
+   spec:
+     selector    element whose class marks the moment (class kind)
+     class       the class whose appearance is the moment
+     ends        also record when that class goes away, as `endedAt`
+     animation   instead: the animation whose start is the moment
+     scope       animation only: only starts inside this element count
+     keep        fields sampled at that first occurrence, as
+                 { name, pick, from, class }
+                 pick: 'class', 'hasClass', 'animation', 'transform', 'running'
+                 from: 'target' (the watched element), 'html', or a selector
+
+   A record is { count, at, endedAt, fields }: the fields are sampled once,
+   while the state is live, so they describe the instant and not whatever a
+   later read would find. */
+function transientRecorder() {
+  if (window.__transient) return;
+  window.__transient = {};
+
+  function elementOf(from, target) {
+    if (!from || from === 'target') return target;
+    if (from === 'html') return document.documentElement;
+    return document.querySelector(from);
+  }
+
+  function sample(element, field) {
+    if (!element) return null;
+    switch (field.pick) {
+      case 'class': return element.className;
+      case 'hasClass': return element.classList.contains(field.class);
+      case 'animation': return getComputedStyle(element).animationName;
+      case 'transform': return getComputedStyle(element).transform;
+      case 'running': return element.getAnimations().some((animation) =>
+        animation.playState === 'running' && Boolean(animation.animationName)
+      );
+      default: throw new Error('unknown transient field pick: ' + field.pick);
+    }
+  }
+
+  window.__transientArm = function (name, spec) {
+    const record = { count: 0, at: null, endedAt: null, fields: {} };
+    window.__transient[name] = record;
+
+    function hit(target) {
+      record.count += 1;
+      if (record.at !== null) return;
+      record.at = performance.now();
+      (spec.keep || []).forEach((field) => {
+        record.fields[field.name] = sample(elementOf(field.from, target), field);
+      });
+    }
+
+    if (spec.animation) {
+      document.addEventListener('animationstart', (event) => {
+        if (event.animationName !== spec.animation) return;
+        if (spec.scope && !event.target.closest(spec.scope)) return;
+        hit(event.target);
+      });
+      return;
+    }
+
+    // Watch from the document so a class that lands on an element built later
+    // (the pause is armed on boot, its button is not) is still seen at the
+    // mutation that adds it.
+    let on = false;
+    new MutationObserver(() => {
+      const target = document.querySelector(spec.selector);
+      if (!target) return;
+      const now = target.classList.contains(spec.class);
+      if (now && !on) hit(target);
+      if (!now && on && spec.ends) record.endedAt = performance.now();
+      on = now;
+    }).observe(document, { attributes: true, attributeFilter: ['class'], subtree: true });
+  };
+}
+
+async function recordTransient(page, name, spec) {
+  await page.evaluate(transientRecorder);
+  await page.evaluate(({ name, spec }) => window.__transientArm(name, spec), { name, spec });
+}
+
+async function recordTransientOnBoot(page, name, spec) {
+  await page.addInitScript(transientRecorder);
+  await page.addInitScript(({ name, spec }) => window.__transientArm(name, spec), { name, spec });
+}
+
+async function readTransient(page, name) {
+  return page.evaluate((name) => (window.__transient && window.__transient[name]) || null, name);
+}
+
+async function waitForTransient(page, name, options = {}) {
+  const above = options.above || 0;
+  await page.waitForFunction(
+    ({ name, above }) => {
+      const record = window.__transient && window.__transient[name];
+      return Boolean(record) && record.count > above;
+    },
+    { name, above }
+  );
+}
+
 /* The hidden seventh game opens from a press-and-hold on the cover mark. A
    Playwright click is too short for that, and the welcome sheet can be over
    the hub, so drive the real pointer events directly. */
@@ -130,6 +246,10 @@ module.exports = {
   LANGUAGE_NAMES,
   LOCALES,
   waitForEntrance,
+  recordTransient,
+  recordTransientOnBoot,
+  readTransient,
+  waitForTransient,
   expectNoClippedText,
   openLanguagePicker,
   chooseLocale,

@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
-const { LANGUAGE_NAMES, LOCALES, expectNoClippedText } = require('./helpers');
+const {
+  LANGUAGE_NAMES,
+  LOCALES,
+  expectNoClippedText,
+  recordTransient,
+  readTransient,
+  waitForTransient
+} = require('./helpers');
 
 const WHATS_NEW_ITEMS = [
   'One colour from your wallpaper: the palette now stays on that hue, with no stray purple or red.',
@@ -133,27 +140,24 @@ test('the list reveal replays after the note is closed and opened again', async 
 
   // The reveal is 240ms and runs once per opening, so a poll for a running
   // animation can start after it has finished and then never recover. Count the
-  // starts where they land: animationstart runs while the stagger is on, and the
-  // callback keeps whether the opening details had armed it from that instant.
-  await page.evaluate(() => {
-    window.__reveal = { starts: 0, armed: 0 };
-    document.addEventListener('animationstart', (event) => {
-      if (event.animationName !== 'whats-new-item') return;
-      window.__reveal.starts += 1;
-      if (event.target.closest('.whats-new-details.is-opening')) window.__reveal.armed += 1;
-    });
+  // starts where they land: animationstart runs while the stagger is on, and
+  // only a start inside the opening details is one the opening armed.
+  await recordTransient(page, 'reveal', {
+    animation: 'whats-new-item',
+    scope: '.whats-new-details.is-opening'
   });
-  const reveals = () => page.evaluate(() => window.__reveal.armed);
+  const reveals = async () => (await readTransient(page, 'reveal')).count;
 
   await details.locator('summary').click();
   await expect(details).toHaveAttribute('open', '');
-  await expect.poll(reveals, { message: 'the first opening staggers the list' }).toBeGreaterThan(0);
+  await waitForTransient(page, 'reveal');
   const firstOpen = await reveals();
+  expect(firstOpen, 'the first opening staggers the list').toBeGreaterThan(0);
 
   await details.locator('summary').click();
   await expect(details).not.toHaveAttribute('open', '');
   await details.locator('summary').click();
   await expect(details).toHaveAttribute('open', '');
-  await expect.poll(reveals, { message: 'the second opening staggers the list again' })
-    .toBeGreaterThan(firstOpen);
+  await waitForTransient(page, 'reveal', { above: firstOpen });
+  expect(await reveals(), 'the second opening staggers the list again').toBeGreaterThan(firstOpen);
 });
