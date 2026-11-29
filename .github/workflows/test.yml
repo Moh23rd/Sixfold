@@ -29,6 +29,20 @@ permissions:
   contents: read
   actions: read
 
+# A pull request's older run is obsolete the moment a new commit lands: the same
+# matrix starts again for the new commit while up to five Playwright rows and
+# the serialized emulator rows hold runners for a result nobody will read. Only
+# the superseded pull-request run is cancelled, because:
+#
+# - a push to main is the run that proves main green, and the next merge must not
+#   cancel it;
+# - a merge-queue entry is its own synthetic ref and is tested exactly once.
+#
+# The group is per pull request, so two pull requests never cancel each other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest

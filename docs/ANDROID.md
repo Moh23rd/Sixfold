@@ -490,6 +490,13 @@ The required `check` job waits for both the Playwright matrix and the Android
 APK job, plus the native and emulator jobs, so an APK failure cannot be hidden
 by a green test shard.
 
+A pull request's superseded runs are cancelled. Every commit starts the same
+matrix again, and until the new one finished the old run kept its shards — and
+the serialized emulator rows, minutes each — busy producing a result the newer
+commit had already replaced. The cancel is scoped to `pull_request`: a push to
+`main` is the run that proves `main` green, and a merge-queue entry is its own
+ref tested once.
+
 A red row has to name what failed on the page a reviewer sees. A job's log and
 its uploaded artifacts both need repository admin rights, so the run summary is
 the channel that stays readable: every Playwright row writes its JSON report
