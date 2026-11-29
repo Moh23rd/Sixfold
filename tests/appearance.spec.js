@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { holdCover } = require('./helpers');
+const { holdCover, recordTransient, recordTransientOnBoot, readTransient, waitForTransient } = require('./helpers');
 
 const SAVED_GAME_OVER = {
   size: 4,
@@ -507,26 +507,22 @@ test('closing the sheet hands the motion back to the sheet', async ({ page }) =>
   expect((await switchAndRead(page, '[data-theme-opt="dark"]')).fading).toBe(true);
 
   // The leave owns the next 320ms, which a loaded runner's click plus
-  // round-trip can outlast. Record the handover where it lands: the observer's
-  // callback runs while is-closing is on the sheet, so it keeps both flags from
-  // that instant for the assertions below.
-  await page.evaluate(() => {
-    window.__sheetClose = { added: 0, className: '', fading: null };
-    const sheet = document.getElementById('sheet');
-    new MutationObserver(() => {
-      if (window.__sheetClose.added || !sheet.classList.contains('is-closing')) return;
-      window.__sheetClose.added = performance.now();
-      window.__sheetClose.className = sheet.className;
-      window.__sheetClose.fading = document.documentElement.classList.contains('is-theme-fading');
-    }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+  // round-trip can outlast, so record the handover where it lands.
+  await recordTransient(page, 'sheetClose', {
+    selector: '#sheet',
+    class: 'is-closing',
+    keep: [
+      { name: 'className', pick: 'class' },
+      { name: 'fading', pick: 'hasClass', from: 'html', class: 'is-theme-fading' }
+    ]
   });
 
   await page.locator('#sheet-done').click();
-  await page.waitForFunction(() => window.__sheetClose.added > 0);
-  const closing = await page.evaluate(() => window.__sheetClose);
+  await waitForTransient(page, 'sheetClose');
+  const closing = await readTransient(page, 'sheetClose');
 
-  expect(closing.fading, 'the leave animation is not left behind a fade').toBe(false);
-  expect(closing.className, 'the sheet takes its leave').toMatch(/is-closing/);
+  expect(closing.fields.fading, 'the leave animation is not left behind a fade').toBe(false);
+  expect(closing.fields.className, 'the sheet takes its leave').toMatch(/is-closing/);
 });
 
 test('the surface report is the page colour under high contrast', async ({ page }) => {
@@ -1092,25 +1088,20 @@ for (const game of COMPACT_RESULTS) {
 test('the auto-next clock freezes behind a sheet and resumes after it', async ({ page }) => {
   await page.addInitScript((saved) => {
     localStorage.setItem('merge-games.water.state.v3', JSON.stringify(saved));
-    // The pause is three seconds long and the boot that arms it can finish
-    // before this test's first protocol round-trip lands, so a poll for the
-    // class can start after the pause is over and find nothing. Record the
-    // pause where it is armed: the observer's callback runs while the class is
-    // on, and keeps the class list from that instant for the assertion below.
-    window.__waterPause = { added: 0, className: '' };
-    new MutationObserver(() => {
-      if (window.__waterPause.added) return;
-      const button = document.getElementById('water-next');
-      if (!button || !button.classList.contains('is-counting')) return;
-      window.__waterPause.added = performance.now();
-      window.__waterPause.className = button.className;
-    }).observe(document, { attributes: true, attributeFilter: ['class'], subtree: true });
   }, SOLVED_WATER);
+  // The pause is three seconds long and the boot that arms it can finish before
+  // this test's first protocol round-trip lands, so watch from the page's first
+  // script and record the class where it is armed.
+  await recordTransientOnBoot(page, 'waterPause', {
+    selector: '#water-next',
+    class: 'is-counting',
+    keep: [{ name: 'className', pick: 'class' }]
+  });
   await page.goto('/#water');
   await page.waitForSelector('#water-tubes .water-tube');
-  await page.waitForFunction(() => window.__waterPause.added > 0);
-  const pause = await page.evaluate(() => window.__waterPause);
-  expect(pause.className, 'the pause is running').toMatch(/is-counting/);
+  await waitForTransient(page, 'waterPause');
+  const pause = await readTransient(page, 'waterPause');
+  expect(pause.fields.className, 'the pause is running').toMatch(/is-counting/);
   await expect(page.locator('#water-win')).toBeVisible();
 
   const left = () => page.evaluate(() => Number(
@@ -1201,20 +1192,14 @@ test('a game screen keeps its shell entrance to the first visit', async ({ page 
   // The lift is 320ms and runs once, when the screen is shown, so a click plus
   // its protocol round-trip can outlast it and read a finished animation. Record
   // the lift where it starts: animationstart runs while the shell is animating,
-  // and the callback keeps the screen's flags from that instant.
-  await page.addInitScript(() => {
-    window.__shellLift = { starts: 0, settled: null, running: null };
-    document.addEventListener('animationstart', (event) => {
-      if (event.animationName !== 'sixfoldShellIn') return;
-      const screen = event.target.closest('.play-screen');
-      if (!screen || screen.id !== 'water') return;
-      window.__shellLift.starts += 1;
-      if (window.__shellLift.settled !== null) return;
-      window.__shellLift.settled = screen.classList.contains('shell-settled');
-      window.__shellLift.running = event.target.getAnimations().some((animation) =>
-        animation.playState === 'running' && Boolean(animation.animationName)
-      );
-    });
+  // and the record keeps the screen's flags from that instant.
+  await recordTransientOnBoot(page, 'shellLift', {
+    animation: 'sixfoldShellIn',
+    scope: '#water',
+    keep: [
+      { name: 'settled', pick: 'hasClass', from: '#water', class: 'shell-settled' },
+      { name: 'running', pick: 'running' }
+    ]
   });
   await page.goto('/');
   await page.waitForFunction(() => document.documentElement.classList.contains('home-ready'));
@@ -1231,10 +1216,10 @@ test('a game screen keeps its shell entrance to the first visit', async ({ page 
   });
 
   await page.locator('.home-game[data-game="water"]').click();
-  await page.waitForFunction(() => window.__shellLift.starts > 0);
-  const first = await page.evaluate(() => window.__shellLift);
-  expect(first.settled, 'the first visit is not settled yet').toBe(false);
-  expect(first.running, 'the first visit plays the shell lift').toBe(true);
+  await waitForTransient(page, 'shellLift');
+  const first = await readTransient(page, 'shellLift');
+  expect(first.fields.settled, 'the first visit is not settled yet').toBe(false);
+  expect(first.fields.running, 'the first visit plays the shell lift').toBe(true);
 
   await page.locator('#water .games-home').click();
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'hub');
@@ -1542,26 +1527,17 @@ test('a settled six-piece presses fully and opens its game', async ({ page }) =>
   await piece.hover();
   // The press is added once, on pointerdown, and lives for 160ms; a poll of the
   // class can outlast it and find nothing while the mouse is still down. Record
-  // the press where it lands: the observer's "added" callback runs while the
-  // class is on, so it keeps the class list and the computed style from that
-  // instant for the assertions below.
-  await piece.evaluate((el) => {
-    window.__sixPress = { added: 0, removed: 0, className: '', animation: null, transform: null };
-    const observer = new MutationObserver(() => {
-      const on = el.classList.contains('is-six-hit');
-      if (on && !window.__sixPress.added) {
-        const style = getComputedStyle(el);
-        window.__sixPress.added = performance.now();
-        window.__sixPress.className = el.className;
-        window.__sixPress.animation = style.animationName;
-        window.__sixPress.transform = style.transform;
-      }
-      if (!on && window.__sixPress.added && !window.__sixPress.removed) {
-        window.__sixPress.removed = performance.now();
-        observer.disconnect();
-      }
-    });
-    observer.observe(el, { attributes: true, attributeFilter: ['class'] });
+  // the press where it lands, and its release, so the whole transform is
+  // measured from the instant the class appeared.
+  await recordTransient(page, 'sixPress', {
+    selector: '.home-six-piece',
+    class: 'is-six-hit',
+    ends: true,
+    keep: [
+      { name: 'className', pick: 'class' },
+      { name: 'animation', pick: 'animation' },
+      { name: 'transform', pick: 'transform' }
+    ]
   });
   // One action, not a held pointer. The settled cover tilts toward the pointer,
   // so a separate press can land on the cover between pieces, and a separate
@@ -1571,13 +1547,14 @@ test('a settled six-piece presses fully and opens its game', async ({ page }) =>
   // observer still records the press from the instant it lands, and the class
   // keeps its own 160ms after the pointer is gone.
   await piece.click();
-  await page.waitForFunction(() => window.__sixPress.added > 0);
-  const press = await page.evaluate(() => window.__sixPress);
-  expect(press.className, 'the press shows its state').toMatch(/is-six-hit/);
-  expect(press.animation, 'a press never restarts the launch build').toBe('none');
-  expect(press.transform, 'the press owns its whole transform').not.toBe('none');
-  await page.waitForFunction(() => window.__sixPress.removed > 0);
-  const hold = await page.evaluate(() => window.__sixPress.removed - window.__sixPress.added);
+  await waitForTransient(page, 'sixPress');
+  const press = await readTransient(page, 'sixPress');
+  expect(press.fields.className, 'the press shows its state').toMatch(/is-six-hit/);
+  expect(press.fields.animation, 'a press never restarts the launch build').toBe('none');
+  expect(press.fields.transform, 'the press owns its whole transform').not.toBe('none');
+  await page.waitForFunction((name) => window.__transient[name].endedAt !== null, 'sixPress');
+  const held = await readTransient(page, 'sixPress');
+  const hold = held.endedAt - held.at;
   expect(hold, 'the press lasts its whole transform').toBeGreaterThanOrEqual(150);
   await expect(page.locator('body'), 'the first cover piece opens Merge').toHaveAttribute('data-screen', 'merge');
 });
