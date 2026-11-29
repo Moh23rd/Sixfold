@@ -170,12 +170,19 @@ test.describe('real touch', () => {
   }
 
   test('a finger drags a cover into another slot and the arrangement keeps', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__pointerTypes = [];
+      document.addEventListener('pointerdown', (event) => window.__pointerTypes.push(event.pointerType), true);
+    });
     await openHub(page);
     expect((await readOrder(page)).order).toEqual(ORDER);
 
     // Merge, first cover, goes after Tic Tac Toe — the same move as the mouse
     // test, so both pointers have to agree on the result.
     await touchDrag(page, 0, 2);
+    // A finger, not a mouse in a costume: the drag has to have arrived as a
+    // touch pointer for this to say anything about phones.
+    expect(await page.evaluate(() => window.__pointerTypes)).toContain('touch');
     await expect.poll(async () => (await readOrder(page)).order)
       .toEqual(['sudoku', 'ttt', 'merge', 'mines', 'water', 'fruit']);
     const moved = await readOrder(page);
