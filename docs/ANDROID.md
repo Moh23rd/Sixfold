@@ -525,6 +525,17 @@ still answer. The timing line the row logs names how many probes went
 unanswered. Each job downloads the signed APK from the Android
 job instead of rebuilding it, so all API levels install the same artifact.
 
+A row's boot phase is the part of the smoke a hosted runner can lose before
+anything about the app is known, so the smoke retries it: a boot whose guest
+never appears, or never reaches the boot broadcast, gets another attempt, and
+the cold half of the boot — the emulator and system-image downloads and the AVD
+creation, `boot_download` in `scripts/android-emulator-smoke.sh` — is repeated
+once. A row whose cache missed pays a 1.2 GiB download before it can boot
+anything, and a dropped connection there used to end the row with a manual
+re-run as the only remedy. Only setup repeats: the assertions run once per
+boot, a failed check still ends the row, and a lost guest or a removed app is
+retried exactly as before.
+
 The rows do not all boot the same image. API 34 and 36 run the AOSP `default`
 image, which has no Play services: the GMS fonts provider that used to die
 under the app and take it off the screen does not exist there, so that flake
