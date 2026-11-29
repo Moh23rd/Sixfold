@@ -292,13 +292,19 @@ the correctly coloured system splash with the wrong one. The theme's
 generated per density (see `docs/ASSETS.md`); the 108dp adaptive icon would be
 upscaled 2.67× on every screen.
 
-The page's own launch layer is a hand-off there, not a second splash. The OS
-splash already shows the mark, wordmark and rail, so `js/native.js` signals
-`merge:splash-hidden` when it starts the platform's exit, and the layer drops
-its composition and keeps only its surface: the colour the window and the
-WebView already carry. It fades for 280 ms, about the length of that exit, and
-the hub's six-piece cascade starts when the layer is removed, so none of the
-build plays behind a splash. The browser and installed-PWA timings are
+That splash is the shell's only launch screen. `index.html` marks the shell on
+`documentElement` in the head, before the body is parsed, and inside the shell
+the page's own launch layer drops its composition: no kicker, no mark, no
+wordmark, only the flat page colour it is about to show. It is a cover, not a
+second splash — it holds through the platform's exit so the WebView's first
+frames never read as a blank gap, and the composition is never drawn twice. The
+cover is painted in the palette's own page colour, remembered from the last
+paint (`merge2048.page`, written by `js/theme.js`) and read in the head before
+the body parses, so a cold start does not flash the neutral base colour before
+the palette resolves. The hub still builds underneath: `js/native.js` waits for
+`home-ready` and for `WebView.VisualStateCallback`, then starts the platform's
+exit (240 ms) and signals `merge:splash-hidden`, so the picture dissolves onto a
+hub that has already painted. The browser and installed-PWA timings are
 unchanged: there the layer is the only launch screen, and it keeps its hold so
 the progress rail finishes before the lift.
 

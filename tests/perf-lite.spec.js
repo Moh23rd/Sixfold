@@ -26,18 +26,27 @@ test('a phone with little memory gets the light paint path', async ({ page }) =>
   await withDevice(page, { memory: 2, cores: 8 });
   await page.goto('/');
 
-  const state = await page.evaluate(() => ({
-    lite: document.documentElement.classList.contains('perf-lite'),
-    slices: Array.from(document.querySelectorAll('.progressive-blur--top > span'))
-      .map((span) => getComputedStyle(span).display),
-    bandHeight: document.querySelector('.progressive-blur--top').getBoundingClientRect().height,
-    ticker: getComputedStyle(document.querySelector('.home-ticker-track')).animationName
-  }));
+  const state = await page.evaluate(() => {
+    const band = document.querySelector('.progressive-blur--top');
+    const style = getComputedStyle(band);
+    return {
+      lite: document.documentElement.classList.contains('perf-lite'),
+      children: band.children.length,
+      slices: Array.from(band.children).map((slice) => getComputedStyle(slice).display),
+      blur: style.webkitBackdropFilter || style.backdropFilter,
+      background: style.backgroundImage,
+      bandHeight: band.getBoundingClientRect().height,
+      ticker: getComputedStyle(document.querySelector('.home-ticker-track')).animationName
+    };
+  });
 
   expect(state.lite).toBe(true);
-  // The band keeps its geometry but is painted as one surface instead of
-  // three masked backdrop filters.
-  expect(state.slices).toEqual(['none', 'none', 'none']);
+  // The band keeps its geometry but is one painted gradient: no backdrop
+  // filter to composite on a phone that cannot afford it.
+  expect(state.children).toBe(2);
+  expect(state.slices.every((display) => display === 'none')).toBe(true);
+  expect(state.blur === 'none' || state.blur === '').toBe(true);
+  expect(state.background).toContain('gradient');
   expect(state.bandHeight).toBeGreaterThan(0);
   expect(state.ticker).toBe('none');
 });
@@ -47,17 +56,27 @@ test('a capable phone keeps the blurred band', async ({ page }) => {
   await page.goto('/');
 
   const state = await page.evaluate(() => {
-    const slice = document.querySelector('.progressive-blur--top > span');
+    const band = document.querySelector('.progressive-blur--top');
+    const style = getComputedStyle(band);
+    const soft = band.children[0];
     return {
       lite: document.documentElement.classList.contains('perf-lite'),
-      display: getComputedStyle(slice).display,
-      blur: getComputedStyle(slice).webkitBackdropFilter || getComputedStyle(slice).backdropFilter
+      display: style.display,
+      background: style.backgroundImage,
+      slices: Array.from(band.children).map((slice) =>
+        getComputedStyle(slice).webkitBackdropFilter || getComputedStyle(slice).backdropFilter
+      ),
+      softDisplay: soft ? getComputedStyle(soft).display : 'none'
     };
   });
 
   expect(state.lite).toBe(false);
   expect(state.display).not.toBe('none');
-  expect(state.blur).toContain('blur');
+  // A capable phone keeps the real blur: two masked backdrop-filter slices and
+  // no painted gradient behind them.
+  expect(state.slices).toEqual(['blur(2px)', 'blur(9px)']);
+  expect(state.softDisplay).not.toBe('none');
+  expect(state.background === 'none' || state.background === '').toBe(true);
 });
 
 test('a four-core desktop keeps the full paint path', async ({ page }) => {

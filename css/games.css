@@ -1203,6 +1203,40 @@ html[data-motion="reduced"] .water-pour-layer { display: none; }
   box-shadow: var(--card-shadow);
 }
 
+/* The board rule is its own switch: a fifth tab would squeeze the localized
+   "2 players" label off a 320px screen. */
+/* The rule switch sits at the far end of the cart row, opposite the game's
+   number and kind. It is a row of its own on nothing: a second row under the
+   difficulty tabs cost the fixed play shell the height it has not got on a
+   320x568 phone, and pulled back with a negative margin it landed on the
+   board's own rounded edge. */
+.ttt-rule {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.ttt-rule button {
+  min-height: 25px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.ttt-rule button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+
 .ttt-difficulty button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -1248,6 +1282,9 @@ html[data-theme="dark"] .ttt-cell { box-shadow: inset 0 1px 0 rgba(255, 255, 255
 }
 
 .ttt-cell:disabled { cursor: default; }
+/* Infinite mode: the mark that leaves on this player's next placement. Opacity
+   only, so the board keeps its single composited layer. */
+.ttt-cell.is-leaving { opacity: 0.4; }
 
 .ttt-cell:not(:disabled):hover { background: color-mix(in srgb, var(--t64) 9%, var(--cell)); }
 .ttt-cell:not(:disabled):active { transform: scale(0.96); }
@@ -3445,6 +3482,7 @@ html[data-motion="reduced"] .coach.coach-in { animation: none; }
 /* At 380px and below the footer and tools share one compact row. This keeps
    the cluster short enough for 360x640 and 320x568 screens. */
 @media (orientation: portrait) and (max-width: 380px) {
+
   .play-body > .play-foot {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 4px;

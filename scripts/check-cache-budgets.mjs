@@ -15,9 +15,16 @@ const ROOT = process.cwd();
 const KIB = 1024;
 const TOTAL_BUDGET = 1600 * KIB;
 const CLASS_BUDGETS = {
-  documents: 208 * KIB,
+  // 210 KiB: the Tic Tac Toe mode row gained its Infinite toggle, which is a
+  // button and a tooltip on index.html — the documents class sits at 208.2 KiB.
+  documents: 210 * KIB,
   css: 360 * KIB,
-  js: 640 * KIB,
+  // 664 KiB: arranging the collection adds the touch-and-hold drag to
+  // js/games.js — the lift, the FLIP the five cards step aside with, the
+  // persisted order and the keyboard path. With Infinite Tic Tac Toe the class
+  // now sits at 653.4 KiB; the next game-sized addition should still have to
+  // justify itself.
+  js: 664 * KIB,
   i18n: 100 * KIB,
   // 88 KiB: the launcher mark is gradient artwork (a lit plate with six tiles
   // and a ring), not the flat two-colour numeral it replaced, so the PNG and

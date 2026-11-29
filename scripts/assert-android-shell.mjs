@@ -8,8 +8,9 @@
    talks to the app's own WebView over the DevTools protocol — which Capacitor
    enables for debug builds — to assert what a player would actually get:
 
-     1. the WebView reached `home-ready`, i.e. the launch layer finished and the
-        hub built;
+     1. the WebView reached `home-ready`, i.e. the hub built behind the one
+        launch screen, with the page holding a flat cover (no second
+        composition) while the OS splash exits;
      2. the hub rendered;
      3. a card opens its game, which proves the game screens mount and lay out;
      4. the Haptics plugin is present in the bridge's plugin map;
@@ -963,14 +964,19 @@ async function homeReady() {
    from WebView.VisualStateCallback.onComplete; native.js stamps the hide it
    performs after seeing the painted flag. The APK smoke therefore proves the
    real callback ran and that the OS splash did not hide before it, rather than
-   trusting a browser test to set a flag at home-ready. */
+   trusting a browser test to set a flag at home-ready. It also proves the
+   shell launched on one screen: native.js reports whether the page's own
+   launch cover was up when the OS splash went, and whether the page drew the
+   launch composition a second time — that pair is the double splash this row
+   exists to catch. */
 async function launchPaint() {
   try {
     const state = await evaluate(
       "(() => ({ painted: window.__sixfoldPainted === true," +
         " requestedAt: window.__sixfoldPaintRequestedAt," +
         " paintAt: window.__sixfoldPaintAt, hiddenAt: window.__sixfoldSplashHiddenAt," +
-        " bootAtHide: window.__sixfoldBootAtHide === true }))()"
+        " bootAtHide: window.__sixfoldBootAtHide === true," +
+        " compositionAtHide: window.__sixfoldBootCompositionAtHide === true }))()"
     );
     if (!state || state.painted !== true) return null;
     if (!Number.isFinite(state.requestedAt)) return null;
@@ -998,6 +1004,7 @@ async function launchState() {
         " requestedAt: window.__sixfoldPaintRequestedAt," +
         " paintAt: window.__sixfoldPaintAt, hiddenAt: window.__sixfoldSplashHiddenAt," +
         " bootAtHide: window.__sixfoldBootAtHide === true," +
+        " compositionAtHide: window.__sixfoldBootCompositionAtHide === true," +
         " homeReady: Boolean(document.documentElement && document.documentElement.classList.contains('home-ready'))," +
         " ready: document.readyState, splash: Boolean(document.getElementById('boot-splash'))," +
         " visibility: document.visibilityState }))()"
@@ -1076,7 +1083,9 @@ async function startAndProveLaunch(action = '') {
       } else if (ready.value.paintAt > ready.value.hiddenAt) {
         problem = 'the OS splash hid before the Android paint callback';
       } else if (!ready.value.bootAtHide) {
-        problem = 'the page launch layer was gone when the OS splash hid';
+        problem = 'the page launch cover was gone when the OS splash hid';
+      } else if (ready.value.compositionAtHide) {
+        problem = 'the page drew the launch composition a second time under the OS splash';
       }
     }
   } catch (error) {
@@ -1106,7 +1115,7 @@ async function startAndProveLaunch(action = '') {
         ` ${describeDeath(report, trace)} [${problem}]`
     );
   }
-  log('the Android paint callback reached the page before the splash hid');
+  log('the Android paint callback reached the page before the splash hid, and no page launch layer was drawn');
 }
 
 /* Leaves whatever game or sheet is open for the hub through the page's own
@@ -1175,8 +1184,8 @@ async function openAboutForLegal() {
   );
 }
 
-/* What the page says about itself after a return: whether the launch layer was
-   built, whether the hub came back settled, and whether any hub entrance is
+/* What the page says about itself after a return: whether a launch layer was
+   visible, whether the hub came back settled, and whether any hub entrance is
    still running. The selector list is the one the page-level launch-cover test
    watches, so the two surfaces judge the same animations. */
 function returnState(timeoutMs = 20000) {
@@ -1190,7 +1199,8 @@ function returnState(timeoutMs = 20000) {
       ' });' +
       ' return { path: location.pathname,' +
       '   returning: window.__sixfoldReturning === true,' +
-      "   splash: Boolean(document.getElementById('boot-splash'))," +
+      "   splash: (function () { const el = document.getElementById('boot-splash');" +
+      "     return Boolean(el) && getComputedStyle(el).display !== 'none'; })()," +
       "   ready: root.classList.contains('home-ready')," +
       "   settled: root.classList.contains('hub-settled')," +
       "   screen: document.body ? document.body.dataset.screen : ''," +
@@ -1282,9 +1292,10 @@ async function assertLegalReturn(kind) {
   }
   if (state.screen !== 'hub') fail(`the return from the legal page landed on ${state.screen}, not the hub (${via})`);
 
-  // The splash has to be cleared as well, not only skipped: a return that sets
-  // the marker and still builds the launch layer would sit over the hub. Give
-  // the parse a bounded window to remove it.
+  // The layer has to be cleared as well, not only skipped: a return that sets
+  // the marker and still shows a launch layer would sit over the hub. Inside
+  // the shell the layer is display:none, so this reads visibility and passes
+  // at once; a browser return removes the element, which passes too.
   const cleared = await waitFor(
     'the launch layer to be cleared on the return',
     async () => ((await returnState(LEGAL_RETURN_PROBE_TIMEOUT)).splash ? null : true),

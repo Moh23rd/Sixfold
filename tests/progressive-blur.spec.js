@@ -71,7 +71,33 @@ for (const testCase of CASES) {
         await expect(page.locator('.progressive-blur--bottom')).toBeHidden();
         return;
       }
-      await expect(page.locator('.progressive-blur--top')).toBeVisible();
+      const topBand = page.locator('.progressive-blur--top');
+      await expect(topBand).toBeVisible();
+
+      // A real blur, in two masked backdrop-filter slices: a 2px feather and a
+      // 9px core that is solid behind the bar. The band itself paints nothing,
+      // so an engine without backdrop-filter falls through to the painted
+      // page-colour edge and never shows a half-applied ramp.
+      await expect(topBand).toHaveCSS('backdrop-filter', 'none');
+      expect(await topBand.locator('span').count()).toBe(2);
+      const slices = await topBand.locator('span').evaluateAll((elements) =>
+        elements.map((element) => {
+          const style = getComputedStyle(element);
+          return {
+            blur: style.webkitBackdropFilter || style.backdropFilter,
+            mask: style.maskImage || style.webkitMaskImage,
+            height: element.getBoundingClientRect().height
+          };
+        })
+      );
+      expect(slices[0].blur).toBe('blur(2px)');
+      expect(slices[1].blur).toBe('blur(9px)');
+      slices.forEach((slice) => {
+        expect(slice.mask).toContain('linear-gradient');
+        expect(slice.height).toBeGreaterThan(0);
+      });
+      // The core covers the whole band, the feather a little over half of it.
+      expect(slices[1].height).toBeGreaterThanOrEqual(slices[0].height);
 
       // Let the screen's entrance animation finish before measuring resting
       // positions: a sliding screen reports its content away from the band

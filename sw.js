@@ -18,24 +18,24 @@ const HAPTICS_JS = '6.0.20';
 const SHARE_CARD = '5.3.5';
 const STYLE_ASSET = '5.4.7';
 const FONT_ASSET = '5.0.2';
-const THEME_JS = '6.0.27';
+const THEME_JS = '6.1.1';
 const OVERSCROLL_JS = '6.0.5';
-const GAME_CODE = '5.3.5';
+const GAME_CODE = '5.3.6';
 const WORDLE_CODE = '5.3.4-wordle';
-const SUDOKU_GAME_CODE = '5.3.5';
+const SUDOKU_GAME_CODE = '5.3.6';
 const LOCALE_FONT = '5.1.4';
-const GAMES_CSS = '5.3.19';
+const GAMES_CSS = '5.3.26';
 const POLISH_CSS = '4.0.11';
-const GAMES_JS = '5.5.11';
+const GAMES_JS = '5.6.1';
 const SUDOKU_CSS = '4.0.6';
 const V5_CSS = '5.6.10';
-const BLUR_CSS = '1.4.1';
-const HOME_CSS = '4.1.16';
+const BLUR_CSS = '1.6.0';
+const HOME_CSS = '4.2.0';
 const DAILY_CODE = '5.4.7';
-const PROFILE_CODE = '1.0.0';
-const BADGES_CODE = '1.1.1';
+const PROFILE_CODE = '1.0.1';
+const BADGES_CODE = '1.1.2';
 const GAUNTLET_CODE = '1.0.3';
-const I18N_CODE = '6.0.12';
+const I18N_CODE = '6.1.1';
 
 // Runtime assets are deliberately small. The shell is protected separately,
 // so this budget caps everything the app can add after install.
@@ -111,7 +111,7 @@ const SHELL = [
   // active catalog; i18n.js warms that catalog after the worker controls it.
   './i18n/i18n-locale.js?v=' + I18N_CODE,
   './i18n/i18n.js?v=' + I18N_CODE,
-  './js/native.js?v=5.2.2',
+  './js/native.js?v=5.3.1',
   './js/wordle-loader.js?v=' + WORDLE_CODE,
   // The hidden word game is loaded on demand, but it still belongs in the
   // offline shell so unlocking it works with no connection. The active locale
@@ -119,7 +119,7 @@ const SHELL = [
   './js/wordle-words.js?v=' + WORDLE_CODE,
   './i18n/wordle-i18n.js?v=' + WORDLE_CODE,
   './js/wordle.js?v=' + WORDLE_CODE,
-  './icons/icon-180.png?v=6.0.3',
+  './icons/icon-180.png?v=6.0.4',
   './icons/icon-192.png?v=6.0.3',
   // The boot splash draws the mark at up to 152 CSS px; its own 456px WebP
   // keeps that crisp at 3x for about 8 KiB.
