@@ -1,0 +1,88 @@
+name: Flake hunt
+
+# The specs below assert transients — a 160 ms press, a 240 ms stagger, a 3 s
+# pause — and a race in one of them shows up as a rare red row on an unrelated
+# pull request weeks later, not as an assertion somebody can read. This repeats
+# them on a schedule, so a flake surfaces within a day of landing while the
+# commit that caused it is still the obvious suspect.
+#
+# It is deliberately not part of the required check: repeating a suite costs
+# several times one pass, and a red run here means "look at this test", not
+# "main is broken". Run it by hand with the files or the repeat count you want
+# while working on a flake.
+on:
+  schedule:
+    # 04:17 UTC: off the hour, where most scheduled workflows queue.
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      repeat_each:
+        description: 'Runs per test (default 3)'
+        required: false
+        type: string
+      files:
+        description: 'Specs to repeat, space separated (default: the two groups below)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    name: Repeat ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Every fix from the race audit lives in these two files: the sheet
+          # leave, the water pause, the six-piece press, the What's New reveal
+          # and the shell lift.
+          - group: transients
+            files: tests/appearance.spec.js tests/whats-new.spec.js
+          # The interaction-heavy specs, where a sleep or a poll is the pattern
+          # the audit replaced.
+          - group: interactions
+            files: tests/haptics.spec.js tests/stretch.spec.js tests/wordle.spec.js tests/hub-hero.spec.js
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Repeat every test
+        env:
+          REPEAT_EACH: ${{ inputs.repeat_each }}
+          FILES: ${{ inputs.files }}
+          GROUP_FILES: ${{ matrix.files }}
+        run: |
+          set -euo pipefail
+          repeat="${REPEAT_EACH:-3}"
+          case "$repeat" in
+            ''|*[!0-9]*)
+              echo "::error::repeat_each must be a whole number, got '$repeat'"
+              exit 1
+              ;;
+          esac
+          # The project reporters are what the job summary below reads, so the
+          # configuration is left in charge of them.
+          files="${FILES:-$GROUP_FILES}"
+          echo "Repeating $files $repeat time(s) each."
+          npx playwright test $files --repeat-each="$repeat"
+      - name: Name the failing specs in the job summary
+        if: failure()
+        env:
+          PLAYWRIGHT_JSON: test-results/playwright-report.json
+        run: node scripts/playwright-failure-summary.mjs "$PLAYWRIGHT_JSON"
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flake-report-${{ matrix.group }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
