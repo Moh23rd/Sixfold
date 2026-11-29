@@ -1,7 +1,7 @@
 {
   "name": "sixfold",
-  "version": "6.0.0",
-  "release": "6.0",
+  "version": "6.1.0",
+  "release": "6.1",
   "private": true,
   "license": "GPL-3.0-only",
   "description": "Sixfold — an offline pocket arcade of six games.",
