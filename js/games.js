@@ -2132,6 +2132,7 @@
     const againBtn = $('ttt-again');
     const newBtn = $('ttt-new');
     const difficultyEl = $('ttt-difficulty');
+    const ruleEl = $('ttt-rule');
     const winsEl = $('ttt-wins');
     const drawsEl = $('ttt-draws');
     const lossesEl = $('ttt-losses');
@@ -2146,6 +2147,13 @@
     const TWO_STATS_KEY = 'merge-games.ttt.two.v2';
     const DIFFICULTY_KEY = 'merge-games.ttt.difficulty.v2';
     const MODE_KEY = 'merge-games.ttt.mode.v1';
+    // Infinite Tic Tac Toe: the three-piece rule. Each side keeps at most three
+    // marks on the 3x3 board; placing a fourth takes that side's oldest mark
+    // off first, so a round is never a draw and can run as long as the players
+    // let it. The square the mark leaves is never a legal target, because the
+    // mark is still on the board when its owner chooses the move.
+    const RULE_KEY = 'merge-games.ttt.infinite.v1';
+    const KEEP = 3;
     const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
     const AI_STYLES = {
       easy: { note: 'Easy computer: loose and forgiving.', status: 'Loose and forgiving.' },
@@ -2156,6 +2164,7 @@
     const savedTwoStats = load(TWO_STATS_KEY, null);
     const savedDifficulty = load(DIFFICULTY_KEY, null);
     const savedMode = load(MODE_KEY, null);
+    const savedRule = load(RULE_KEY, null);
     let stats = {
       wins: savedStats && Number.isInteger(savedStats.wins) ? savedStats.wins : 0,
       draws: savedStats && Number.isInteger(savedStats.draws) ? savedStats.draws : 0,
@@ -2174,8 +2183,11 @@
     let dailySeed = '';
     let normalMode = mode;
     let normalDifficulty = difficulty;
+    let endless = Boolean(savedRule && savedRule.endless === true);
+    let normalEndless = endless;
     let aiRandom = Math.random;
     let board = Array(9).fill('');
+    let history = { X: [], O: [] };
     let turn = 'X';
     let over = false;
     let winner = '';
@@ -2198,6 +2210,10 @@
 
     function saveMode() {
       save(MODE_KEY, { mode: mode });
+    }
+
+    function saveRule() {
+      save(RULE_KEY, { endless: endless });
     }
 
     function status(message) {
@@ -2231,9 +2247,11 @@
         ? 'Two players · one phone'
         : 'You are X · ' + difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
       if (subEl) subEl.textContent = mode === 'two' ? 'Take turns. X starts.' : 'Beat the computer to three in a row.';
-      if (noteEl) noteEl.textContent = mode === 'two'
-        ? 'X and O take turns. Tap a level to play the computer.'
-        : AI_STYLES[difficulty].note;
+      if (noteEl) noteEl.textContent = endless
+        ? 'Infinite: three marks each. Your fourth pushes your oldest off the board — no draws.'
+        : mode === 'two'
+          ? 'X and O take turns. Tap a level to play the computer.'
+          : AI_STYLES[difficulty].note;
       if (difficultyEl) {
         Array.from(difficultyEl.querySelectorAll('[data-ttt-difficulty]')).forEach(function (button) {
           button.setAttribute('aria-pressed', mode === 'computer' && button.dataset.tttDifficulty === difficulty ? 'true' : 'false');
@@ -2243,13 +2261,21 @@
           button.setAttribute('aria-pressed', button.dataset.tttMode === mode ? 'true' : 'false');
         });
       }
+      if (ruleEl) {
+        const ruleButton = ruleEl.querySelector('[data-ttt-rule]');
+        if (ruleButton) ruleButton.setAttribute('aria-pressed', endless ? 'true' : 'false');
+      }
       cells.forEach(function (cell, index) {
         const mark = board[index];
         cell.textContent = mark;
         cell.disabled = Boolean(mark) || over || thinking;
+        // The mark that this side's next placement will push off the board.
+        const leaving = endless && mark && history[mark].length >= KEEP &&
+          history[mark][0] === index;
         cell.className = 'ttt-cell' +
           (mark === 'X' ? ' is-x' : mark === 'O' ? ' is-o' : '') +
-          (winLine && winLine.indexOf(index) !== -1 ? ' is-win' : '');
+          (winLine && winLine.indexOf(index) !== -1 ? ' is-win' : '') +
+          (leaving ? ' is-leaving' : '');
         const row = Math.floor(index / 3) + 1;
         const col = (index % 3) + 1;
         cell.setAttribute('aria-label', 'Row ' + row + ', column ' + col + ', ' + (mark || 'empty'));
@@ -2341,6 +2367,12 @@
     function applyMove(index, mark) {
       if (board[index] || over) return;
       board[index] = mark;
+      if (endless) {
+        // Place, then pop: the mark that leaves is the oldest of the previous
+        // three, so it can never be the square just played.
+        history[mark].push(index);
+        if (history[mark].length > KEEP) board[history[mark].shift()] = '';
+      }
       // Each square that lands gets the same short tick as a keypress in the
       // other games. The computer's reply stays silent: it is not a move the
       // player made.
@@ -2464,8 +2496,11 @@
        None of them is a fixed script: easy and sharp draw their quiet moves
        from the weighted pool, and even the forced levels vary where the board
        offers more than one equally sound answer. */
-    function chooseFor(state, level, random) {
-      if (level === 'perfect') {
+    function chooseFor(state, level, random, vanish) {
+      // The square this move pushes off the board in infinite mode, else null.
+      const leaving = Number.isInteger(vanish) ? vanish : null;
+
+      if (level === 'perfect' && leaving === null) {
         // Perfect play can still vary: pick at random between equally optimal
         // moves, so the board does not follow the same script every round.
         let bestScore = -Infinity;
@@ -2485,32 +2520,49 @@
         return bestMoves.length ? bestMoves[Math.floor(random() * bestMoves.length)] : null;
       }
 
-      const win = winningMove(state.slice(), 'O');
+      // A win is only a win on the board the turn leaves behind: in infinite
+      // mode the oldest mark leaves after this move, so a line through it is
+      // not a line.
+      const wins = [];
+      for (let i = 0; i < 9; i += 1) {
+        if (state[i]) continue;
+        const next = state.slice();
+        next[i] = 'O';
+        if (leaving !== null) next[leaving] = '';
+        const result = findWinner(next);
+        if (result && result.mark === 'O') wins.push(i);
+      }
       const block = winningMove(state.slice(), 'X');
 
-      if (level === 'sharp') {
-        if (win !== null) return win;
-        if (block !== null) return block;
-        // A human-like lapse, so a round does not always read as a script.
-        if (random() < 0.12) return randomMove(state, random);
-                  const forks = forkMoves(state.slice());
-        if (forks.length) return forks[Math.floor(random() * forks.length)];
+      if (level === 'easy') {
+        // The skipped win and the missed block are the whole difficulty: it sees
+        // both, and takes them only some of the time.
+        if (wins.length && random() < 0.8) return wins[Math.floor(random() * wins.length)];
+        if (block !== null && random() < 0.45) return block;
+        if (random() < 0.2 && leaving === null) {
+          const forks = forkMoves(state.slice());
+          if (forks.length) return forks[Math.floor(random() * forks.length)];
+        }
         return weightedMove(state, random);
       }
 
-      // Easy. The skipped win and the missed block are the whole difficulty:
-      // it sees both, and takes them only some of the time.
-      if (win !== null && random() < 0.8) return win;
-      if (block !== null && random() < 0.45) return block;
-      if (random() < 0.2) {
-                  const forks = forkMoves(state.slice());
-        if (forks.length) return forks[Math.floor(random() * forks.length)];
-      }
+      if (wins.length) return wins[Math.floor(random() * wins.length)];
+      if (block !== null) return block;
+      // A human-like lapse, so a round does not always read as a script.
+      if (leaving === null && random() < 0.12) return randomMove(state, random);
+      const forks = leaving === null ? forkMoves(state.slice()) : [];
+      if (forks.length) return forks[Math.floor(random() * forks.length)];
       return weightedMove(state, random);
     }
 
     function chooseMove() {
-      return chooseFor(board, difficulty, aiRandom);
+      // Infinite mode has no terminal positions — the tree cycles — so minimax
+      // has nothing to solve and "perfect" plays the sharp policy there. The
+      // vanish is passed either way, so no level aims at a line whose mark is
+      // about to leave the board.
+      const level = endless && difficulty === 'perfect' ? 'sharp' : difficulty;
+      const vanish = endless && history.O.length >= KEEP ? history.O[0] : null;
+      return chooseFor(board, level, aiRandom, vanish);
     }
 
     // The level policies are pure given a board and a random source, so the
@@ -2539,6 +2591,7 @@
         aiRandom = window.SixfoldDaily.seededRandom(dailySeed + '|round');
       }
       board = Array(9).fill('');
+      history = { X: [], O: [] };
       turn = 'X';
       over = false;
       winner = '';
@@ -2590,6 +2643,23 @@
         status('New round. ' + AI_STYLES[difficulty].status);
       });
     }
+    if (ruleEl) {
+      ruleEl.addEventListener('click', function (event) {
+        if (!event.target.closest('[data-ttt-rule]')) return;
+        // The daily round is a fixed classic puzzle; the rule belongs to the
+        // rounds the player starts.
+        if (dailyActive) {
+          status('The daily round is classic.');
+          return;
+        }
+        endless = !endless;
+        saveRule();
+        newRound();
+        status(endless
+          ? 'Infinite. Three marks each; the fourth pushes the oldest off.'
+          : 'Classic. Three in a row on the full board.');
+      });
+    }
     againBtn.addEventListener('click', newRound);
     newBtn.addEventListener('click', newRound);
 
@@ -2622,7 +2692,9 @@
       if (!dailyActive) {
         normalMode = mode;
         normalDifficulty = difficulty;
+        normalEndless = endless;
       }
+      endless = false;
       dailyActive = true;
       dailyDate = dateKey || '';
       dailySeed = seed;
@@ -2641,6 +2713,7 @@
       aiRandom = Math.random;
       mode = normalMode;
       difficulty = normalDifficulty;
+      endless = normalEndless;
       newRound();
     }
 

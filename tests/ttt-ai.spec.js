@@ -189,6 +189,43 @@ test('sharp takes every win, blocks every threat, and builds a fork', async ({ p
   expect(forks, 'sharp takes the fork when one is there').toBeGreaterThan(0.75);
 });
 
+/* The three-piece rule, driven through the board in two-player mode so the
+   sequence is fixed: X 0,1,3 then 5; O 2,4,7. No side ever completes a line,
+   so the round can only end on the rule. */
+test('infinite mode keeps three marks a side and pushes the oldest out', async ({ page }) => {
+  await ready(page);
+  await page.locator('.home-game[data-game="ttt"]').click();
+  await expect(page.locator('#ttt')).toBeVisible();
+
+  await page.locator('#ttt-difficulty [data-ttt-mode="two"]').click();
+  const rule = page.locator('#ttt-rule [data-ttt-rule="endless"]');
+  await rule.click();
+  await expect(rule).toHaveAttribute('aria-pressed', 'true');
+
+  const board = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll('#ttt-board .ttt-cell')).map((cell) => cell.textContent.trim())
+    );
+
+  for (const square of [0, 2, 1, 4, 3, 7]) {
+    await page.locator('#ttt-board .ttt-cell').nth(square).click();
+  }
+
+  // X has three marks before the fourth placement, and the oldest is marked as
+  // the one that will leave.
+  expect((await board()).filter((mark) => mark === 'X').length).toBe(3);
+  await expect(page.locator('#ttt-board .ttt-cell').nth(0)).toHaveClass(/is-leaving/);
+
+  await page.locator('#ttt-board .ttt-cell').nth(5).click();
+
+  const after = await board();
+  expect(after[0], 'the oldest X is pushed out').toBe('');
+  expect(after[5]).toBe('X');
+  expect(after.filter((mark) => mark === 'X').length, 'X still holds three').toBe(3);
+  expect(after.filter((mark) => mark === 'O').length, 'O still holds three').toBe(3);
+  await expect(page.locator('#ttt-result'), 'the round is still live, not drawn').toBeHidden();
+});
+
 test('no level answers the same position with the same script every round', async ({ page }) => {
   await ready(page);
 
