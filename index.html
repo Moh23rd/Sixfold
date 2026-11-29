@@ -431,7 +431,7 @@
   <link rel="stylesheet" href="css/polish.css?v=4.0.11" />
   <link rel="stylesheet" href="css/sudoku.css?v=4.0.6" />
   <link rel="stylesheet" href="css/v5.css?v=5.6.10" />
-  <link rel="stylesheet" href="css/progressive-blur.css?v=1.4.1" />
+  <link rel="stylesheet" href="css/progressive-blur.css?v=1.5.0" />
 </head>
 <body data-screen="hub" data-fade>
   <div class="boot-splash" id="boot-splash" aria-hidden="true" data-fade>
@@ -1577,14 +1577,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden data-fade></div>
 
-  <!-- Decorative edge blur: content dissolves as it scrolls under the phone's
-       transparent system bars. Three layers per edge; see progressive-blur.css. -->
-  <div class="progressive-blur progressive-blur--top" aria-hidden="true">
-    <span data-fade></span><span data-fade></span><span data-fade></span>
-  </div>
-  <div class="progressive-blur progressive-blur--bottom" aria-hidden="true">
-    <span data-fade></span><span data-fade></span><span data-fade></span>
-  </div>
+  <!-- Decorative edge fade: content dissolves into the page colour as it
+       scrolls under the phone's transparent system bars. One painted gradient
+       per edge; see progressive-blur.css. -->
+  <div class="progressive-blur progressive-blur--top" aria-hidden="true" data-fade></div>
+  <div class="progressive-blur progressive-blur--bottom" aria-hidden="true" data-fade></div>
 
   <script src="js/settings.js?v=5.4.1"></script>
   <script src="js/haptics.js?v=6.0.20"></script>
