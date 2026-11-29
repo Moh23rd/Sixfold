@@ -506,14 +506,27 @@ test('closing the sheet hands the motion back to the sheet', async ({ page }) =>
   await openLook(page);
   expect((await switchAndRead(page, '[data-theme-opt="dark"]')).fading).toBe(true);
 
+  // The leave owns the next 320ms, which a loaded runner's click plus
+  // round-trip can outlast. Record the handover where it lands: the observer's
+  // callback runs while is-closing is on the sheet, so it keeps both flags from
+  // that instant for the assertions below.
+  await page.evaluate(() => {
+    window.__sheetClose = { added: 0, className: '', fading: null };
+    const sheet = document.getElementById('sheet');
+    new MutationObserver(() => {
+      if (window.__sheetClose.added || !sheet.classList.contains('is-closing')) return;
+      window.__sheetClose.added = performance.now();
+      window.__sheetClose.className = sheet.className;
+      window.__sheetClose.fading = document.documentElement.classList.contains('is-theme-fading');
+    }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+  });
+
   await page.locator('#sheet-done').click();
-  const closing = await page.evaluate(() => ({
-    fading: document.documentElement.classList.contains('is-theme-fading'),
-    closing: document.getElementById('sheet').classList.contains('is-closing')
-  }));
+  await page.waitForFunction(() => window.__sheetClose.added > 0);
+  const closing = await page.evaluate(() => window.__sheetClose);
 
   expect(closing.fading, 'the leave animation is not left behind a fade').toBe(false);
-  expect(closing.closing).toBe(true);
+  expect(closing.className, 'the sheet takes its leave').toMatch(/is-closing/);
 });
 
 test('the surface report is the page colour under high contrast', async ({ page }) => {
