@@ -1092,11 +1092,26 @@ for (const game of COMPACT_RESULTS) {
 test('the auto-next clock freezes behind a sheet and resumes after it', async ({ page }) => {
   await page.addInitScript((saved) => {
     localStorage.setItem('merge-games.water.state.v3', JSON.stringify(saved));
+    // The pause is three seconds long and the boot that arms it can finish
+    // before this test's first protocol round-trip lands, so a poll for the
+    // class can start after the pause is over and find nothing. Record the
+    // pause where it is armed: the observer's callback runs while the class is
+    // on, and keeps the class list from that instant for the assertion below.
+    window.__waterPause = { added: 0, className: '' };
+    new MutationObserver(() => {
+      if (window.__waterPause.added) return;
+      const button = document.getElementById('water-next');
+      if (!button || !button.classList.contains('is-counting')) return;
+      window.__waterPause.added = performance.now();
+      window.__waterPause.className = button.className;
+    }).observe(document, { attributes: true, attributeFilter: ['class'], subtree: true });
   }, SOLVED_WATER);
   await page.goto('/#water');
   await page.waitForSelector('#water-tubes .water-tube');
+  await page.waitForFunction(() => window.__waterPause.added > 0);
+  const pause = await page.evaluate(() => window.__waterPause);
+  expect(pause.className, 'the pause is running').toMatch(/is-counting/);
   await expect(page.locator('#water-win')).toBeVisible();
-  await expect(page.locator('#water-next'), 'the pause is running').toHaveClass(/is-counting/);
 
   const left = () => page.evaluate(() => Number(
     getComputedStyle(document.getElementById('water-next')).getPropertyValue('--auto-next-left')
