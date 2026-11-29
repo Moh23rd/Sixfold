@@ -139,7 +139,12 @@ jobs:
     needs: [plan, repeat]
     # Only a repeat that ran and failed is a flake. A rejected `repeat_each` or
     # a cancelled run stops in the plan job and must not open an issue.
-    if: needs.repeat.result == 'failure'
+    #
+    # `failure()` is not redundant with the comparison: a job whose `needs`
+    # failed is skipped unless its condition names a status function, so the
+    # comparison alone silently skipped this job on the first red run of the
+    # planned shape while `clear` (whose needs succeeded) ran fine.
+    if: failure() && needs.repeat.result == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
