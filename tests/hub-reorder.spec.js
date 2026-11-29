@@ -25,38 +25,39 @@ function readOrder(page) {
   }));
 }
 
-// Drag a cover to the slot at toIndex. Every wait is on the state the gesture
-// produces — the lift, the moved card, the settled grid — never on a clock.
-// The destination is re-read between bursts: the cards step aside as the order
-// settles, so a single burst aimed at the first box stops short of the slot.
+// Drag a cover to the slot at toIndex. The destination is a slot, not a card:
+// once the drag starts, the card that used to own that slot steps aside, so
+// chasing it would chase a moving target. Read the slot before the lift, walk
+// the pointer into it, and let the release land the card there. Every wait is
+// on the state the gesture produces — the lift, the dropped card — never on a
+// clock.
 async function holdAndDrag(page, fromIndex, toIndex) {
   const covers = page.locator('.home-grid .home-game');
   const from = await covers.nth(fromIndex).boundingBox();
-  const game = await covers.nth(fromIndex).getAttribute('data-game');
-  const pointer = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  const slot = await covers.nth(toIndex).boundingBox();
+  const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  const end = { x: slot.x + slot.width / 2, y: slot.y + slot.height / 2 };
 
-  await page.mouse.move(pointer.x, pointer.y);
+  await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await expect(page.locator('.home-game.is-lifted')).toHaveCount(1);
 
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const order = (await readOrder(page)).order;
-    if (order.indexOf(game) === toIndex) break;
-    const target = await covers.nth(toIndex).boundingBox();
-    const end = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
-    for (let step = 1; step <= 8; step += 1) {
-      pointer.x = pointer.x + (end.x - pointer.x) / (9 - step);
-      pointer.y = pointer.y + (end.y - pointer.y) / (9 - step);
-      await page.mouse.move(pointer.x, pointer.y);
-    }
-    // Two painted frames let the re-order land before the next read.
-    await page.evaluate(() => new Promise((done) => {
-      requestAnimationFrame(() => requestAnimationFrame(done));
-    }));
+  for (let step = 1; step <= 10; step += 1) {
+    await page.mouse.move(
+      start.x + ((end.x - start.x) * step) / 10,
+      start.y + ((end.y - start.y) * step) / 10
+    );
   }
+  // Two painted frames let the placeholder reach the slot before the drop.
+  await page.evaluate(() => new Promise((done) => {
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  }));
 
   await page.mouse.up();
   await expect(page.locator('.home-game.is-lifted')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (
+    Array.from(document.querySelectorAll('.home-grid .home-game')).filter((cover) => cover.style.transform).length
+  ))).toBe(0);
 }
 
 test('holding a cover and dragging it arranges the collection, and the layout keeps it', async ({ page }) => {
@@ -80,6 +81,69 @@ test('holding a cover and dragging it arranges the collection, and the layout ke
   await expect(page.locator('#boot-splash')).toBeHidden();
   await expect.poll(async () => (await readOrder(page)).order).toEqual(moved.order);
   expect((await readOrder(page)).numbers).toEqual(moved.numbers);
+});
+
+test('the held card tracks the pointer on a fixed layer while a placeholder holds its slot', async ({ page }) => {
+  await openHub(page);
+  const covers = page.locator('.home-grid .home-game');
+  const from = await covers.nth(0).boundingBox();
+  const next = await covers.nth(2).boundingBox();
+  await page.mouse.move(from.x + 40, from.y + 60);
+  await page.mouse.down();
+  await expect(page.locator('.home-game.is-lifted')).toHaveCount(1);
+  await expect(page.locator('.home-game-ghost')).toHaveCount(1);
+
+  const lifted = await page.evaluate(() => {
+    const card = document.querySelector('.home-game.is-lifted');
+    return { position: getComputedStyle(card).position, transform: card.style.transform };
+  });
+  expect(lifted.position, 'the held card leaves the grid flow').toBe('fixed');
+  expect(lifted.transform, 'the held card is placed with a transform').toContain('translate3d');
+
+  await page.mouse.move(next.x + 40, next.y + 60);
+  await page.evaluate(() => new Promise((done) => {
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  }));
+  const ghostAt = await page.evaluate(() => {
+    const grid = document.querySelector('.home-grid');
+    const held = document.querySelector('.home-game.is-lifted');
+    const slots = Array.prototype.filter.call(grid.children, (el) => el !== held);
+    return slots.indexOf(document.querySelector('.home-game-ghost'));
+  });
+  // Slot 2, counting only the children that own a slot: the held card is fixed
+  // and out of the grid.
+  expect(ghostAt, 'the placeholder follows the finger into the next slot').toBe(2);
+  await page.mouse.up();
+  await expect(page.locator('.home-game-ghost')).toHaveCount(0);
+});
+
+test('dragging the same cover twice in a row does not drift the others', async ({ page }) => {
+  await openHub(page);
+  await holdAndDrag(page, 0, 5);
+  await expect.poll(async () => (await readOrder(page)).order)
+    .toEqual(['sudoku', 'ttt', 'mines', 'water', 'fruit', 'merge']);
+
+  // Back to the first slot in one gesture, then read the layout the reader sees.
+  await holdAndDrag(page, 5, 0);
+  await expect.poll(async () => (await readOrder(page)).order).toEqual(ORDER);
+  const boxes = await page.evaluate(() => Array.from(document.querySelectorAll('.home-grid .home-game'))
+    .map((cover) => Math.round(cover.getBoundingClientRect().top)));
+  expect(boxes).toEqual([...boxes].sort((a, b) => a - b));
+  expect((await readOrder(page)).stored).toBe(JSON.stringify(ORDER));
+});
+
+test('holding a card at the bottom edge scrolls the collection under it', async ({ page }) => {
+  await openHub(page);
+  const cover = page.locator('.home-grid .home-game[data-game="merge"]');
+  const box = await cover.boundingBox();
+  await page.mouse.move(box.x + 40, box.y + 60);
+  await page.mouse.down();
+  await expect(page.locator('.home-game.is-lifted')).toHaveCount(1);
+  const before = await page.evaluate(() => document.getElementById('hub').scrollTop);
+  await page.mouse.move(box.x + 40, 834, { steps: 4 });
+  await expect.poll(() => page.evaluate(() => document.getElementById('hub').scrollTop)).toBeGreaterThan(before);
+  await page.mouse.up();
+  await expect(page.locator('.home-game.is-lifted')).toHaveCount(0);
 });
 
 test('a drag never opens the game it ends on', async ({ page }) => {

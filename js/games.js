@@ -962,14 +962,19 @@
   // Only the card that is out of place is moved, never all six: re-inserting a
   // card restarts its entrance animation, and a drag would make the collection
   // flicker back to its loading state.
+  function paintNumber(id, index) {
+    const cover = coverFor(id);
+    const num = cover && cover.querySelector('.home-game-num');
+    if (num) num.textContent = (index < 9 ? '0' : '') + (index + 1);
+  }
+
   function paintOrder(order) {
     order.forEach(function (id, index) {
       const cover = coverFor(id);
       if (!cover) return;
       const at = grid.children[index];
       if (at !== cover) grid.insertBefore(cover, at || null);
-      const num = cover.querySelector('.home-game-num');
-      if (num) num.textContent = (index < 9 ? '0' : '') + (index + 1);
+      paintNumber(id, index);
     });
   }
 
@@ -978,6 +983,14 @@
     if (savedOrder) paintOrder(savedOrder);
   }
 
+  /* ---------- arranging the collection ---------- */
+  // A held card is lifted out of the grid: it becomes a fixed-position copy
+  // that follows the pointer, and a placeholder takes its slot, so the grid
+  // never reflows around the finger. The other five cards are FLIPped from
+  // where they are painted to the slot they step into, which keeps a fast drag
+  // from measuring its own half-finished animations and drifting. Only
+  // transforms run; the placeholder is the one thing that changes layout, and
+  // it moves at most once per slot.
   if (grid && covers.length > 1) {
     let hold = null;
 
@@ -985,154 +998,295 @@
       save(HUB_ORDER_KEY, currentOrder());
     }
 
-    // The card's untransformed box. Reading it means dropping the transform
-    // for one style pass; the grid has scrolled under it and reflowed around
-    // it, so an earlier measurement would put the card off the finger.
-    function baseRect() {
-      const cover = hold.cover;
-      const transform = cover.style.transform;
-      cover.style.transform = 'none';
-      const box = cover.getBoundingClientRect();
-      cover.style.transform = transform;
+    // The box a card sits in with its transform taken off: layout, not paint.
+    function layoutBox(el) {
+      const transform = el.style.transform;
+      if (!transform) return el.getBoundingClientRect();
+      el.style.transform = 'none';
+      const box = el.getBoundingClientRect();
+      el.style.transform = transform;
       return box;
     }
 
-    function place() {
-      if (!hold) return;
-      hold.cover.style.transform =
-        'translate3d(' + (hold.x - hold.grabX - hold.base.left) + 'px,' +
-        (hold.y - hold.grabY - hold.base.top) + 'px,0) scale(1.02)';
-    }
-
-    // A phone delivers several pointermove events per painted frame, and each
-    // one measured six cards and could re-order them. Coalescing the work into
-    // one frame keeps the card under the finger and the neighbours' FLIP to a
-    // single layout read per paint, which is what a drag at 120Hz needs.
-    function follow() {
-      if (!hold || hold.frame) return;
-      hold.frame = window.requestAnimationFrame(function () {
-        if (!hold) return;
-        hold.frame = 0;
-        place();
-        slotAt();
+    // Everything that owns a slot: the five resting cards plus the placeholder.
+    // The lifted card is fixed, so it is not one of them.
+    function slotChildren() {
+      return Array.prototype.filter.call(grid.children, function (el) {
+        return el !== hold.cover;
       });
     }
 
-    function settle() {
-      if (!hold) return;
-      window.clearTimeout(hold.timer);
-      window.clearTimeout(hold.settle);
-      if (hold.frame) window.cancelAnimationFrame(hold.frame);
-      window.removeEventListener('touchmove', hold.blockScroll);
-      document.removeEventListener('pointermove', hold.move);
-      document.removeEventListener('pointerup', hold.end);
-      document.removeEventListener('pointercancel', hold.end);
-      const cover = hold.cover;
-      const moved = hold.moved;
-      const lifted = hold.lifted;
-      const calm = calmMotion();
-      cover.classList.remove('is-lifted');
-      // The card eases the last few pixels into its slot instead of snapping
-      // there from wherever the finger let go.
-      cover.style.transition = calm ? 'none' : 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
-      cover.style.transform = '';
-      window.setTimeout(function () {
-        cover.style.transition = '';
-        cover.style.willChange = '';
-      }, 260);
-      hold = null;
-      if (moved) {
-        persist();
-      }
-      // A card that was picked up is not a card that was pressed: releasing it
-      // must not open the game underneath the finger.
-      if (moved || lifted) suppressHubClick = Date.now() + 400;
+    function slotBoxes() {
+      return slotChildren().map(function (el) { return layoutBox(el); });
     }
 
-    // Sibling cards are moved with FLIP: measure, reorder, put each one back
-    // where it was with a transform, then release it. Only transforms run, so
-    // reordering never animates a layout property.
-    function applyOrder(order) {
-      const before = new Map();
-      covers.forEach(function (cover) { before.set(cover, cover.getBoundingClientRect()); });
-      paintOrder(order);
+    function slotIndex() {
+      return slotChildren().indexOf(hold.ghost);
+    }
+
+    // The arrangement the reader is looking at: the placeholder stands in for
+    // the held card, so its slot is the slot the card will land in.
+    function slotOrder() {
+      return slotChildren().map(function (el) {
+        return el === hold.ghost ? hold.cover.dataset.game : el.dataset.game;
+      });
+    }
+
+    // Numbers follow the cards, not the slots: a card that reads 03 keeps
+    // reading 03 when it is the third cover, and it does so while the finger is
+    // still moving it.
+    function paintSlotNumbers() {
+      slotOrder().forEach(paintNumber);
+    }
+
+    function place() {
+      const x = hold.x - hold.offsetX - hold.start.left;
+      const y = hold.y - hold.offsetY - hold.start.top;
+      hold.cover.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) scale(1.02)';
+    }
+
+    // The slot the pointer is inside wins; in the gaps between cards the
+    // nearest centre does. A card only changes slot once the finger is inside
+    // another one, so two slots cannot trade it back and forth on alternate
+    // frames — the flicker that made the old drag feel broken.
+    function slotAtPointer() {
+      const boxes = hold.slots;
+      for (let i = 0; i < boxes.length; i += 1) {
+        const box = boxes[i];
+        if (hold.x >= box.left && hold.x <= box.right && hold.y >= box.top && hold.y <= box.bottom) {
+          return i;
+        }
+      }
+      let nearest = -1;
+      let closest = Infinity;
+      for (let i = 0; i < boxes.length; i += 1) {
+        const box = boxes[i];
+        const dx = hold.x - (box.left + box.width / 2);
+        const dy = hold.y - (box.top + box.height / 2);
+        const distance = dx * dx + dy * dy;
+        if (distance < closest) {
+          closest = distance;
+          nearest = i;
+        }
+      }
+      return nearest;
+    }
+
+    function clearCard(cover) {
+      cover.style.transition = '';
+      cover.style.willChange = '';
+    }
+
+    // One release per painted frame, however many slots the finger crossed
+    // since the last one: every card queued here eases from the offset it was
+    // just given.
+    function releaseQueued() {
+      const queued = hold.pending;
+      hold.pending = [];
+      hold.release = 0;
+      queued.forEach(function (cover) {
+        cover.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+        cover.style.transform = '';
+        window.setTimeout(function () {
+          if (cover.style.transform) return;
+          clearCard(cover);
+        }, 260);
+      });
+    }
+
+    function queueRelease(cover) {
+      hold.pending.push(cover);
+      if (hold.release) return;
+      hold.release = window.requestAnimationFrame(function () {
+        if (hold) releaseQueued();
+      });
+    }
+
+    // Move the placeholder, then bring every card from where it is painted to
+    // the slot it just gained.
+    function moveSlotTo(index) {
+      const cards = slotChildren().filter(function (el) { return el !== hold.ghost; });
+      const painted = new Map();
+      cards.forEach(function (cover) { painted.set(cover, cover.getBoundingClientRect()); });
+      grid.insertBefore(hold.ghost, cards[index] || null);
+      hold.slots = slotBoxes();
+      paintSlotNumbers();
       const calm = calmMotion();
-      hold.base = baseRect();
-      covers.forEach(function (cover) {
-        if (cover === hold.cover) return;
-        const was = before.get(cover);
-        const now = cover.getBoundingClientRect();
+      cards.forEach(function (cover) {
+        const was = painted.get(cover);
+        const now = layoutBox(cover);
         const dx = was.left - now.left;
         const dy = was.top - now.top;
         if (!dx && !dy) return;
         cover.style.transition = 'none';
         cover.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
-        if (calm) { cover.style.transition = ''; cover.style.transform = ''; return; }
         cover.style.willChange = 'transform';
-        requestAnimationFrame(function () {
-          cover.style.transition = 'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+        if (calm) {
           cover.style.transform = '';
-        });
-        window.setTimeout(function () {
-          if (cover.classList.contains('is-lifted')) return;
-          cover.style.transition = '';
-          cover.style.willChange = '';
-        }, 260);
+          clearCard(cover);
+          return;
+        }
+        queueRelease(cover);
       });
+    }
+
+    // The lifted card is fixed, so the collection slides underneath it: the
+    // slot boxes have to be re-read whenever the scroller moves, and the hub
+    // (not the page) is what scrolls here.
+    function scroller() {
+      if (hub && hub.scrollHeight > hub.clientHeight + 1) return hub;
+      return document.scrollingElement || document.documentElement;
+    }
+
+    function scrolledBy() {
+      const el = scroller();
+      return el === document.scrollingElement || el === document.documentElement
+        ? (window.pageYOffset || 0)
+        : el.scrollTop;
+    }
+
+    function scrollStep(dy) {
+      const el = scroller();
+      if (el === document.scrollingElement || el === document.documentElement) window.scrollBy(0, dy);
+      else el.scrollTop += dy;
+    }
+
+    // Hold a card near an edge and the collection keeps scrolling, so a card
+    // can be carried further than one screen without letting go.
+    function edgeScroll() {
+      const edge = 88;
+      const height = window.innerHeight;
+      if (hold.y < edge) {
+        scrollStep(-Math.max(3, Math.ceil((edge - hold.y) / 5)));
+        return true;
+      }
+      if (hold.y > height - edge) {
+        scrollStep(Math.max(3, Math.ceil((hold.y - (height - edge)) / 5)));
+        return true;
+      }
+      return false;
+    }
+
+    function dragFrame() {
+      if (!hold || !hold.lifted) return;
+      hold.frame = window.requestAnimationFrame(dragFrame);
+      const scrolled = edgeScroll();
+      if (scrolled || scrolledBy() !== hold.scroll) {
+        hold.scroll = scrolledBy();
+        hold.slots = slotBoxes();
+      }
       place();
+      const index = slotAtPointer();
+      if (index !== -1 && index !== slotIndex()) moveSlotTo(index);
     }
 
-    // The slot the finger has reached: the nearest neighbour's centre decides,
-    // and the leading half of that card decides which side of it the lifted
-    // card lands on.
-    function slotAt() {
-      const order = currentOrder();
-      const from = order.indexOf(hold.cover.dataset.game);
-      let closest = null;
-      let closestDistance = Infinity;
-      let before = false;
-      covers.forEach(function (cover) {
-        if (cover === hold.cover) return;
-        const box = cover.getBoundingClientRect();
-        const cx = box.left + box.width / 2;
-        const cy = box.top + box.height / 2;
-        const distance = Math.pow(hold.x - cx, 2) + Math.pow(hold.y - cy, 2);
-        if (distance >= closestDistance) return;
-        closestDistance = distance;
-        closest = cover;
-        // Decided on the neighbour's leading third, so a finger resting in the
-        // middle of a card takes that card's own slot rather than the one
-        // before it.
-        before = hold.columns > 1
-          ? hold.x < box.left + box.width * 0.4
-          : hold.y < box.top + box.height * 0.4;
-      });
-      if (!closest) return;
-      let index = order.indexOf(closest.dataset.game) + (before ? 0 : 1);
-      if (index > from) index -= 1;
-      if (index === from) return;
-      order.splice(from, 1);
-      order.splice(index, 0, hold.cover.dataset.game);
-      applyOrder(order);
-    }
-
-    function lift(event) {
+    function lift() {
       const cover = hold.cover;
-      const box = cover.getBoundingClientRect();
-      const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean);
-      hold.columns = columns.length || 1;
       // The entrance stagger belongs to the launch; arranging the collection
       // happens after it, and moving a card must not replay it.
       document.documentElement.classList.add('hub-settled');
-      hold.base = box;
-      hold.grabX = hold.startX - box.left;
-      hold.grabY = hold.startY - box.top;
-      hold.moved = false;
+      const box = cover.getBoundingClientRect();
+      hold.start = box;
+      hold.offsetX = hold.startX - box.left;
+      hold.offsetY = hold.startY - box.top;
+      hold.scroll = scrolledBy();
+      hold.pending = [];
+
+      const ghost = document.createElement('div');
+      ghost.className = 'home-game-ghost';
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.style.width = box.width + 'px';
+      ghost.style.height = box.height + 'px';
+      grid.insertBefore(ghost, cover);
+      hold.ghost = ghost;
+
       cover.classList.add('is-lifted');
+      cover.style.width = box.width + 'px';
+      cover.style.height = box.height + 'px';
+      cover.style.left = box.left + 'px';
+      cover.style.top = box.top + 'px';
+      cover.style.margin = '0';
       cover.style.transition = 'none';
       cover.style.willChange = 'transform';
-      if (window.MergeHaptics && window.MergeHaptics.tap) window.MergeHaptics.tap();
+      hold.slots = slotBoxes();
       place();
+      if (window.MergeHaptics && window.MergeHaptics.tap) window.MergeHaptics.tap();
+      hold.frame = window.requestAnimationFrame(dragFrame);
+    }
+
+    function settle() {
+      if (!hold) return;
+      window.clearTimeout(hold.timer);
+      if (hold.frame) window.cancelAnimationFrame(hold.frame);
+      if (hold.release) window.cancelAnimationFrame(hold.release);
+      if (hold.blockScroll) window.removeEventListener('touchmove', hold.blockScroll);
+      document.removeEventListener('pointermove', hold.move);
+      document.removeEventListener('pointerup', hold.end);
+      document.removeEventListener('pointercancel', hold.end);
+      const cover = hold.cover;
+      const lifted = hold.lifted;
+      const moved = hold.moved;
+      const ghost = hold.ghost;
+      const queued = hold.pending.slice();
+      const calm = calmMotion();
+      hold = null;
+
+      // The untransformed cards were still stepping aside when the finger let
+      // go. Let them finish their step instead of cancelling it mid-paint.
+      queued.forEach(function (other) {
+        if (!other.style.transform) { clearCard(other); return; }
+        other.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+        other.style.transform = '';
+        window.setTimeout(function () {
+          if (other.style.transform) return;
+          clearCard(other);
+        }, 260);
+      });
+
+      // Nothing was lifted: that gesture was the page scrolling, not a card.
+      if (!lifted || !ghost) return;
+
+      // The card takes the placeholder's place, then eases the last few pixels
+      // from wherever the finger let go into that slot. The offset is a
+      // transform, so the drop never animates layout.
+      const floating = cover.getBoundingClientRect();
+      grid.insertBefore(cover, ghost);
+      if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+      cover.style.position = '';
+      cover.style.left = '';
+      cover.style.top = '';
+      cover.style.width = '';
+      cover.style.height = '';
+      cover.style.margin = '';
+      cover.style.transition = 'none';
+      cover.style.transform = '';
+      cover.classList.remove('is-lifted');
+      const landing = cover.getBoundingClientRect();
+      const dx = floating.left - landing.left;
+      const dy = floating.top - landing.top;
+      if (!calm && (dx > 0.5 || dx < -0.5 || dy > 0.5 || dy < -0.5)) {
+        cover.classList.add('is-settling');
+        cover.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+        cover.style.willChange = 'transform';
+        window.requestAnimationFrame(function () {
+          cover.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+          cover.style.transform = '';
+          window.setTimeout(function () {
+            if (cover.style.transform) return;
+            clearCard(cover);
+            cover.classList.remove('is-settling');
+          }, 260);
+        });
+      } else {
+        cover.classList.remove('is-settling');
+        clearCard(cover);
+        cover.style.transition = '';
+      }
+
+      if (moved) persist();
+      // A card that was picked up is not a card that was pressed: releasing it
+      // must not open the game underneath the finger.
+      suppressHubClick = Date.now() + 400;
     }
 
     function onPointerDown(event) {
@@ -1145,14 +1299,18 @@
         startY: event.clientY,
         x: event.clientX,
         y: event.clientY,
-        grabX: 0,
-        grabY: 0,
-        columns: 1,
+        offsetX: 0,
+        offsetY: 0,
+        start: null,
+        slots: [],
+        scroll: 0,
+        ghost: null,
+        pending: [],
         moved: false,
         lifted: false,
         timer: 0,
         frame: 0,
-        settle: 0,
+        release: 0,
         blockScroll: null,
         move: null,
         end: null
@@ -1177,12 +1335,6 @@
           return;
         }
         hold.moved = true;
-        const edge = 96;
-        let scrolled = false;
-        if (hold.y < edge && hub.scrollTop > 0) { hub.scrollTop -= 16; scrolled = true; }
-        else if (hold.y > window.innerHeight - edge) { hub.scrollTop += 16; scrolled = true; }
-        if (scrolled) hold.base = baseRect();
-        follow();
       };
 
       hold.end = function () {
