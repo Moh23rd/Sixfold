@@ -9,6 +9,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A merge queue builds and tests the already-merged result of the queued
+  # entries on a synthetic branch, and reports on `merge_group`. Without this
+  # trigger the required `check` never reports there, so every queued merge
+  # waits until it is dropped.
+  merge_group:
   workflow_dispatch:
     inputs:
       rebaseline_reason:
