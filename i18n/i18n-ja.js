@@ -83,6 +83,8 @@
     "Warm": "ウォーム",
     "What’s new in 6.0": "6.0 の新機能",
     "What’s new in 6.1": "6.1 の新機能",
+    "Hub edges now fade into the page instead of blurring into a smudge.": "ホームの端は、にじまずページの色へ溶け込みます。",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "ホームを並べ替え：カードを長押ししてドラッグすると、6枚は置いた場所に残ります。",
     "Hold a card to rearrange.": "カードを長押しして並べ替えます。",
     "Infinite": "無限",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "無限ティックタコ：各3つまで。4つ目を置くと一番古い印が盤から外れます。",

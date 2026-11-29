@@ -83,6 +83,8 @@
     "Warm": "ಬೆಚ್ಚನೆ",
     "What’s new in 6.0": "6.0ರಲ್ಲಿ ಹೊಸದು",
     "What’s new in 6.1": "6.1ರಲ್ಲಿ ಹೊಸದು",
+    "Hub edges now fade into the page instead of blurring into a smudge.": "ಮುಖಪುಟದ ಅಂಚುಗಳು ಈಗ ಮಸುಕಾಗುವ ಬದಲು ಪುಟದ ಬಣ್ಣಕ್ಕೆ ಕರಗುತ್ತವೆ.",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "ಮುಖಪುಟ ಜೋಡಿಸಿ: ಕಾರ್ಡ್ ಒತ್ತಿ ಹಿಡಿದು ಎಳೆಯಿರಿ, ಆರು ನೀವಿಟ್ಟಲ್ಲೇ ಉಳಿಯುತ್ತವೆ.",
     "Hold a card to rearrange.": "ಕ್ರಮ ಬದಲಿಸಲು ಕಾರ್ಡ್ ಒತ್ತಿ ಹಿಡಿಯಿರಿ.",
     "Infinite": "ಅನಂತ",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "ಅನಂತ ಟಿಕ್ ಟ್ಯಾಕ್ ಟೋ: ಪ್ರತಿ ಬದಿಗೂ ಮೂರು ಗುರುತುಗಳು — ನಾಲ್ಕನೆಯದನ್ನು ಇಟ್ಟಾಗ ಹಳೆಯ ಗುರುತು ಬೋರ್ಡ್‌ನಿಂದ ಹೊರಟುಹೋಗುತ್ತದೆ.",

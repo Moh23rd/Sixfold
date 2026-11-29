@@ -83,6 +83,8 @@
     "Warm": "Quente",
     "What’s new in 6.0": "Novidades da versão 6.0",
     "What’s new in 6.1": "Novidades da versão 6.1",
+    "Hub edges now fade into the page instead of blurring into a smudge.": "As bordas do início agora se dissolvem na página em vez de borrar.",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "Organize o início: segure uma capa e arraste; as seis ficam onde você deixar.",
     "Hold a card to rearrange.": "Segure um cartão para reorganizar.",
     "Infinite": "Infinito",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "Jogo da velha infinito: três marcas de cada lado — a quarta empurra a mais antiga para fora do tabuleiro.",
