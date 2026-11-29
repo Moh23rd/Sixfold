@@ -123,12 +123,15 @@ test('dragging the same cover twice in a row does not drift the others', async (
   await expect.poll(async () => (await readOrder(page)).order)
     .toEqual(['sudoku', 'ttt', 'mines', 'water', 'fruit', 'merge']);
 
-  // Back to the first slot in one gesture, then read the layout the reader sees.
+  // Back to the first slot in one gesture, then read where the cards sit. This
+  // is the layout, not the painted box: a neighbour finishing its 220ms step
+  // aside is still offset, and that is motion, not drift.
   await holdAndDrag(page, 5, 0);
   await expect.poll(async () => (await readOrder(page)).order).toEqual(ORDER);
   const boxes = await page.evaluate(() => Array.from(document.querySelectorAll('.home-grid .home-game'))
-    .map((cover) => Math.round(cover.getBoundingClientRect().top)));
-  expect(boxes).toEqual([...boxes].sort((a, b) => a - b));
+    .map((cover) => cover.offsetTop));
+  expect(boxes, 'the cards sit in reading order').toEqual([...boxes].sort((a, b) => a - b));
+  expect(new Set(boxes).size, 'three rows of two').toBe(3);
   expect((await readOrder(page)).stored).toBe(JSON.stringify(ORDER));
 });
 
