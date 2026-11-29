@@ -9,7 +9,6 @@
     "tests/language-follow.spec.js": 1,
     "tests/progressive-blur.spec.js": 1,
     "tests/smoke.spec.js": 2,
-    "tests/stretch.spec.js": 22,
     "tests/whats-new.spec.js": 1,
     "tests/wordle.spec.js": 1
   }
