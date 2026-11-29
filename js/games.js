@@ -2132,6 +2132,7 @@
     const againBtn = $('ttt-again');
     const newBtn = $('ttt-new');
     const difficultyEl = $('ttt-difficulty');
+    const ruleEl = $('ttt-rule');
     const winsEl = $('ttt-wins');
     const drawsEl = $('ttt-draws');
     const lossesEl = $('ttt-losses');
@@ -2259,9 +2260,10 @@
         Array.from(difficultyEl.querySelectorAll('[data-ttt-mode]')).forEach(function (button) {
           button.setAttribute('aria-pressed', button.dataset.tttMode === mode ? 'true' : 'false');
         });
-        Array.from(difficultyEl.querySelectorAll('[data-ttt-rule]')).forEach(function (button) {
-          button.setAttribute('aria-pressed', endless ? 'true' : 'false');
-        });
+      }
+      if (ruleEl) {
+        const ruleButton = ruleEl.querySelector('[data-ttt-rule]');
+        if (ruleButton) ruleButton.setAttribute('aria-pressed', endless ? 'true' : 'false');
       }
       cells.forEach(function (cell, index) {
         const mark = board[index];
@@ -2621,22 +2623,6 @@
 
     if (difficultyEl) {
       difficultyEl.addEventListener('click', function (event) {
-        const rule = event.target.closest('[data-ttt-rule]');
-        if (rule) {
-          // The daily round is a fixed classic puzzle; the rule belongs to the
-          // rounds the player starts.
-          if (dailyActive) {
-            status('The daily round is classic.');
-            return;
-          }
-          endless = !endless;
-          saveRule();
-          newRound();
-          status(endless
-            ? 'Infinite. Three marks each; the fourth pushes the oldest off.'
-            : 'Classic. Three in a row on the full board.');
-          return;
-        }
         const twoPlayer = event.target.closest('[data-ttt-mode="two"]');
         if (twoPlayer) {
           mode = 'two';
@@ -2655,6 +2641,23 @@
         saveDifficulty();
         newRound();
         status('New round. ' + AI_STYLES[difficulty].status);
+      });
+    }
+    if (ruleEl) {
+      ruleEl.addEventListener('click', function (event) {
+        if (!event.target.closest('[data-ttt-rule]')) return;
+        // The daily round is a fixed classic puzzle; the rule belongs to the
+        // rounds the player starts.
+        if (dailyActive) {
+          status('The daily round is classic.');
+          return;
+        }
+        endless = !endless;
+        saveRule();
+        newRound();
+        status(endless
+          ? 'Infinite. Three marks each; the fourth pushes the oldest off.'
+          : 'Classic. Three in a row on the full board.');
       });
     }
     againBtn.addEventListener('click', newRound);

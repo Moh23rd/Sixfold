@@ -198,7 +198,7 @@ test('infinite mode keeps three marks a side and pushes the oldest out', async (
   await expect(page.locator('#ttt')).toBeVisible();
 
   await page.locator('#ttt-difficulty [data-ttt-mode="two"]').click();
-  const rule = page.locator('#ttt-difficulty [data-ttt-rule="endless"]');
+  const rule = page.locator('#ttt-rule [data-ttt-rule="endless"]');
   await rule.click();
   await expect(rule).toHaveAttribute('aria-pressed', 'true');
 
