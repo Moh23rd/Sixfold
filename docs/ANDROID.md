@@ -510,10 +510,17 @@ left, rewrites one open issue labelled `flake-hunt` with the failing spec names
 and the table of tests and first errors, and comments that run's summary on it;
 both rows failing in the same run edit the same issue, and a run that died
 before Playwright wrote a report says so instead of leaving the issue stale.
-A green run is the evidence that the issue has gone stale, so it comments its
-own result on that issue and closes it; a later red run opens a new one. A
-manual dispatch that names specs replaces the scheduled groups rather than
-being added to each of them, so it repeats exactly the files it asked for.
+A green run that repeated the whole scheduled set is the evidence that the
+issue has gone stale, so it comments its own result on that issue and closes
+it; a later red run opens a new one. A dispatch that repeats only some specs
+leaves the issue alone, since a green `whats-new.spec.js` says nothing about an
+issue filed for `stretch.spec.js`.
+A manual dispatch that names specs replaces the scheduled groups rather than
+being added to each of them, so it repeats exactly the files it asked for. The
+repeat count is capped at 20, and each row's job timeout is computed from that
+row's own test count (`--list`, about 3 s per repeated test plus setup)
+instead of a fixed 45 minutes, so a heavy ask gets either the room it needs or
+a refusal in the plan job before a runner is spent.
 The other silence is a night the hunt never ran at all, which looks exactly
 like a clean night: a `Flake watchdog` workflow runs at 07:07 UTC, and when no
 `flake.yml` run is newer than 23 hours it opens or updates one
