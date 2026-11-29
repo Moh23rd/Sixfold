@@ -119,14 +119,17 @@ test('the held card tracks the pointer on a fixed layer while a placeholder hold
 
 test('dragging the same cover twice in a row does not drift the others', async ({ page }) => {
   await openHub(page);
-  await holdAndDrag(page, 0, 5);
+  // A row down and back. A drag that ends on the bottom edge is the edge-scroll
+  // test's job: there the hub scrolls under the finger by design, so the slot
+  // that lands is the one under it now, not the one measured before the lift.
+  await holdAndDrag(page, 0, 3);
   await expect.poll(async () => (await readOrder(page)).order)
-    .toEqual(['sudoku', 'ttt', 'mines', 'water', 'fruit', 'merge']);
+    .toEqual(['sudoku', 'ttt', 'mines', 'merge', 'water', 'fruit']);
 
   // Back to the first slot in one gesture, then read where the cards sit. This
   // is the layout, not the painted box: a neighbour finishing its 220ms step
   // aside is still offset, and that is motion, not drift.
-  await holdAndDrag(page, 5, 0);
+  await holdAndDrag(page, 3, 0);
   await expect.poll(async () => (await readOrder(page)).order).toEqual(ORDER);
   const boxes = await page.evaluate(() => Array.from(document.querySelectorAll('.home-grid .home-game'))
     .map((cover) => cover.offsetTop));
