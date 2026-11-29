@@ -144,7 +144,10 @@ html:has(.overlay:not([hidden])) .progressive-blur {
        edge, then all of it a few pixels later — and a ramp that finishes at the
        bar edge leaves 9px of blur collapsing over 12px, which a reader sees as
        the content being cut. These stops ease in from nothing, hold most of
-       the band below a third strength and only firm up under the bar. */
+       the band below a third strength and only firm up under the bar. The
+       last stop lands just inside the screen edge rather than on it: a pixel
+       of partial mask over pure page colour rounds a step off the bar, and
+       the shell measures the bar against that colour exactly. */
     -webkit-mask-image: linear-gradient(
       var(--pb-direction),
       rgba(0, 0, 0, 0) 0%,
@@ -153,6 +156,7 @@ html:has(.overlay:not([hidden])) .progressive-blur {
       rgba(0, 0, 0, 0.28) 53%,
       rgba(0, 0, 0, 0.52) 72%,
       rgba(0, 0, 0, 0.78) 88%,
+      #000 94%,
       #000 100%
     );
     mask-image: linear-gradient(
@@ -163,6 +167,7 @@ html:has(.overlay:not([hidden])) .progressive-blur {
       rgba(0, 0, 0, 0.28) 53%,
       rgba(0, 0, 0, 0.52) 72%,
       rgba(0, 0, 0, 0.78) 88%,
+      #000 94%,
       #000 100%
     );
     -webkit-mask-repeat: no-repeat;
