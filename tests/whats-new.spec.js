@@ -131,20 +131,29 @@ test('the list reveal replays after the note is closed and opened again', async 
   const details = panel.locator('.whats-new-details');
   await expect(panel).toBeVisible();
 
-  const revealRunning = () => page.evaluate(() => {
-    const item = document.querySelector('.whats-new-details.is-opening .whats-new-list li');
-    return Boolean(item && item.getAnimations().some((animation) =>
-      animation.playState === 'running' && animation.animationName === 'whats-new-item'
-    ));
+  // The reveal is 240ms and runs once per opening, so a poll for a running
+  // animation can start after it has finished and then never recover. Count the
+  // starts where they land: animationstart runs while the stagger is on, and the
+  // callback keeps whether the opening details had armed it from that instant.
+  await page.evaluate(() => {
+    window.__reveal = { starts: 0, armed: 0 };
+    document.addEventListener('animationstart', (event) => {
+      if (event.animationName !== 'whats-new-item') return;
+      window.__reveal.starts += 1;
+      if (event.target.closest('.whats-new-details.is-opening')) window.__reveal.armed += 1;
+    });
   });
+  const reveals = () => page.evaluate(() => window.__reveal.armed);
 
   await details.locator('summary').click();
   await expect(details).toHaveAttribute('open', '');
-  await expect.poll(revealRunning, { message: 'the first opening staggers the list' }).toBe(true);
+  await expect.poll(reveals, { message: 'the first opening staggers the list' }).toBeGreaterThan(0);
+  const firstOpen = await reveals();
 
   await details.locator('summary').click();
   await expect(details).not.toHaveAttribute('open', '');
   await details.locator('summary').click();
   await expect(details).toHaveAttribute('open', '');
-  await expect.poll(revealRunning, { message: 'the second opening staggers the list again' }).toBe(true);
+  await expect.poll(reveals, { message: 'the second opening staggers the list again' })
+    .toBeGreaterThan(firstOpen);
 });
