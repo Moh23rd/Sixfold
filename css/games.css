@@ -1851,6 +1851,12 @@ html[data-motion="reduced"] .play-btn { transition: none; }
   background: var(--ink);
 }
 
+/* The rule switch costs 28px the fixed play shell does not have on a 320x568
+   phone: pull it back into the gap on either side of it. */
+.ttt-rule { margin: -4px 0 -6px; }
+
+.ttt-rule button { min-height: 24px; padding: 0 10px; }
+
 .ttt-board {
   width: min(100%, 360px);
   gap: 0;
