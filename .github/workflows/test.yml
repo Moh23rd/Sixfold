@@ -1,7 +1,13 @@
 name: Test
 
 on:
+  # Every PR commit is already tested through `pull_request`. A bare `push:`
+  # also tested the same commit on its branch, so a PR spent a second full
+  # matrix run on each push and two runs reported the one commit. The push
+  # trigger is only for the merge to main, where it is the run that proves
+  # main green (and the ancestor pull requests compare their footprints with).
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
