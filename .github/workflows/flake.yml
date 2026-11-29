@@ -8,13 +8,18 @@ name: Flake hunt
 #
 # A red run is filed, not just recorded: one job after the matrix updates a
 # single open issue with the failing spec names, so the flake waits in the
-# tracker instead of on a scheduled run's page. The other silence — a night the
-# hunt never ran — is covered by the Flake watchdog workflow.
+# tracker instead of on a scheduled run's page, and a green run that repeated
+# the whole scheduled set comments its own result on that issue and closes it.
+# The other silence — a night the hunt never ran — is covered by the Flake
+# watchdog workflow.
 #
 # It is deliberately not part of the required check: repeating a suite costs
 # several times one pass, and a red run here means "look at this test", not
 # "main is broken". Run it by hand with the files or the repeat count you want
-# while working on a flake.
+# while working on a flake; the files you name replace the scheduled groups, so
+# a dispatch repeats exactly what it asked for. Repeats are capped and each
+# row's timeout is computed from its own test count, so a heavy ask is either
+# given the room it needs or refused before a runner is spent.
 on:
   schedule:
     # 04:17 UTC: off the hour, where most scheduled workflows queue.
@@ -22,11 +27,11 @@ on:
   workflow_dispatch:
     inputs:
       repeat_each:
-        description: 'Runs per test (default 3)'
+        description: 'Runs per test (default 3, at most 20)'
         required: false
         type: string
       files:
-        description: 'Specs to repeat, space separated (default: the two groups below)'
+        description: 'Specs to repeat, space separated (set, they replace the scheduled groups)'
         required: false
         type: string
 
@@ -34,23 +39,145 @@ permissions:
   contents: read
 
 jobs:
+  # The rows, their repeat count and their timeouts are decided here.
+  #
+  # Rows: a dispatch that names its own specs has to replace the scheduled ones.
+  # While the files were merged into every row instead, both runners repeated
+  # the same specs: a dispatch cost twice the runner time and reported nothing
+  # the first row had not already said.
+  #
+  # Time: a fixed 45 minutes silently killed a repeat that needed more (930
+  # tests took 37.2 min at 15×). The timeout is now derived per row from the
+  # row's own test count, and an ask that cannot fit is refused here — before a
+  # runner is spent on a job that would be killed mid-suite.
+  plan:
+    name: Plan the repeat
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      repeat: ${{ steps.plan.outputs.repeat }}
+      full: ${{ steps.plan.outputs.full }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # `--list` needs the Playwright CLI but never a browser, and it is the only
+      # trustworthy count: the specs add tests in loops and tables, so counting
+      # `test(` lines would be wrong in both directions.
+      - run: npm ci
+      - name: Choose the rows, their repeat and their time
+        id: plan
+        env:
+          FILES: ${{ inputs.files }}
+          REPEAT_EACH: ${{ inputs.repeat_each }}
+        run: |
+          set -euo pipefail
+          python3 - "$FILES" "${REPEAT_EACH:-3}" <<'PY'
+          import glob, json, math, os, re, subprocess, sys
+
+          # Measured, not guessed: 930 tests took 37.2 min of a 45-minute job at
+          # 15× on a hosted runner (~2.4 s per repeated test). 3 s leaves room
+          # for a loaded runner, and the setup floor covers checkout, `npm ci`
+          # and the browser install before the first test.
+          PER_TEST_SECONDS = 3
+          SETUP_SECONDS = 150
+          # Repeats cost runner minutes linearly and the schedule runs daily, so
+          # an accidental 200 is hours of a runner for a signal three repeats
+          # already gives for most races.
+          MAX_REPEAT = 20
+          MAX_JOB_MINUTES = 90
+
+          scheduled = [
+              # Every fix from the race audit lives in these two files: the sheet
+              # leave, the water pause, the six-piece press, the What's New reveal
+              # and the shell lift.
+              {"group": "transients", "files": "tests/appearance.spec.js tests/whats-new.spec.js"},
+              # The interaction-heavy specs, where a sleep or a poll is the
+              # pattern the audit replaced.
+              {"group": "interactions", "files": "tests/haptics.spec.js tests/stretch.spec.js tests/wordle.spec.js tests/hub-hero.spec.js"},
+          ]
+
+          def fail(message):
+              print(f"::error::{message}")
+              sys.exit(1)
+
+          def expand(files):
+              # The repeat step runs the files through the shell, so a glob has to
+              # expand here the same way; a glob that matches nothing stays
+              # literal so `--list` fails and names it.
+              names = []
+              for name in files.split():
+                  names.extend(sorted(glob.glob(name)) or [name])
+              return names
+
+          raw_files = sys.argv[1].strip()
+          raw_repeat = (sys.argv[2].strip() or "3")
+          if not raw_repeat.isdigit():
+              fail(f"repeat_each must be a whole number, got '{raw_repeat}'")
+          repeat = int(raw_repeat)
+          if repeat < 1:
+              fail("repeat_each must be at least 1")
+          if repeat > MAX_REPEAT:
+              fail(f"repeat_each is {repeat}, and this workflow repeats at most {MAX_REPEAT} times: a repeat is linear runner time and three already catches most races.")
+
+          rows = [{"group": "dispatch", "files": raw_files}] if raw_files else scheduled
+          scheduled_files = {name for row in scheduled for name in expand(row["files"])}
+
+          for row in rows:
+              args = expand(row["files"])
+              if not args:
+                  fail("no specs were named")
+              listed = subprocess.run(
+                  ["npx", "playwright", "test", *args, "--list"],
+                  capture_output=True, text=True
+              )
+              match = re.search(r"Total:\s+(\d+)\s+tests?", listed.stdout)
+              if not match:
+                  detail = [line for line in (listed.stderr or listed.stdout).splitlines() if line.strip()]
+                  fail(f"could not count the tests in '{row['files']}': {detail[-1] if detail else 'no output'}")
+              tests = int(match.group(1))
+              # `--list` exits 0 and reports zero tests for a path that matches
+              # nothing, so a typo would otherwise buy a runner for five minutes
+              # of repeating nothing.
+              if tests == 0:
+                  fail(f"'{row['files']}' matched no tests; check the paths.")
+              seconds = SETUP_SECONDS + tests * repeat * PER_TEST_SECONDS
+              minutes = math.ceil(seconds / 60)
+              if minutes > MAX_JOB_MINUTES:
+                  fits = max(1, (MAX_JOB_MINUTES * 60 - SETUP_SECONDS) // (tests * PER_TEST_SECONDS))
+                  fail(f"{tests} tests at {repeat} repeats need about {minutes} min, and this workflow allows at most {MAX_JOB_MINUTES}. Use repeat_each {fits} or fewer for these specs.")
+              row["tests"] = tests
+              row["timeout"] = max(5, minutes)
+              print(f"{row['group']}: {tests} tests x {repeat} -> timeout {row['timeout']} min")
+
+          # Only a run that repeated every scheduled spec is evidence about an
+          # issue filed for any of them; a one-spec dispatch says nothing about
+          # the other five.
+          full = {name for row in rows for name in expand(row["files"])} >= scheduled_files
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"repeat={repeat}\n")
+              out.write(f"full={'true' if full else 'false'}\n")
+              out.write(f"matrix={json.dumps(rows)}\n")
+          print(f"Whole scheduled set repeated: {full}")
+          PY
+
   repeat:
     name: Repeat ${{ matrix.group }}
+    needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
+      # `include:`, not `matrix:`, because the plan job publishes a list of rows:
+      # `matrix:` itself has to evaluate to an object, and a bare array there
+      # fails the run before any row is created (which is how the first dispatch
+      # of this shape died).
       matrix:
-        include:
-          # Every fix from the race audit lives in these two files: the sheet
-          # leave, the water pause, the six-piece press, the What's New reveal
-          # and the shell lift.
-          - group: transients
-            files: tests/appearance.spec.js tests/whats-new.spec.js
-          # The interaction-heavy specs, where a sleep or a poll is the pattern
-          # the audit replaced.
-          - group: interactions
-            files: tests/haptics.spec.js tests/stretch.spec.js tests/wordle.spec.js tests/hub-hero.spec.js
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -61,23 +188,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Repeat every test
         env:
-          REPEAT_EACH: ${{ inputs.repeat_each }}
-          FILES: ${{ inputs.files }}
-          GROUP_FILES: ${{ matrix.files }}
+          REPEAT: ${{ needs.plan.outputs.repeat }}
+          FILES: ${{ matrix.files }}
         run: |
           set -euo pipefail
-          repeat="${REPEAT_EACH:-3}"
-          case "$repeat" in
-            ''|*[!0-9]*)
-              echo "::error::repeat_each must be a whole number, got '$repeat'"
-              exit 1
-              ;;
-          esac
           # The project reporters are what the job summary below reads, so the
           # configuration is left in charge of them.
-          files="${FILES:-$GROUP_FILES}"
-          echo "Repeating $files $repeat time(s) each."
-          npx playwright test $files --repeat-each="$repeat"
+          echo "Repeating $FILES $REPEAT time(s) each in ${{ matrix.timeout }} min."
+          npx playwright test $FILES --repeat-each="$REPEAT"
       - name: Name the failing specs in the job summary
         if: failure()
         env:
@@ -98,8 +216,15 @@ jobs:
   # once, reads whatever reports survived, and updates the single issue.
   report:
     name: File the failure
-    needs: repeat
-    if: failure()
+    needs: [plan, repeat]
+    # Only a repeat that ran and failed is a flake. A rejected `repeat_each` or
+    # a cancelled run stops in the plan job and must not open an issue.
+    #
+    # `failure()` is not redundant with the comparison: a job whose `needs`
+    # failed is skipped unless its condition names a status function, so the
+    # comparison alone silently skipped this job on the first red run of the
+    # planned shape while `clear` (whose needs succeeded) ran fine.
+    if: failure() && needs.repeat.result == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -111,9 +236,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # A row that died in `npm ci` or in the 45-minute timeout uploaded no
-      # report, and that is exactly the run the issue has to describe, so a
-      # download that finds nothing is not an error here.
+      # A row that died in `npm ci` or in its timeout uploaded no report, and
+      # that is exactly the run the issue has to describe, so a download that
+      # finds nothing is not an error here.
       - name: Collect the failed rows' reports
         continue-on-error: true
         uses: actions/download-artifact@v8
@@ -123,7 +248,7 @@ jobs:
       - name: Open or update the flake issue
         env:
           GH_TOKEN: ${{ github.token }}
-          REPEAT: ${{ inputs.repeat_each || '3' }}
+          REPEAT: ${{ needs.plan.outputs.repeat }}
         run: |
           set -euo pipefail
           source scripts/lib/ci-issue.sh
@@ -135,4 +260,53 @@ jobs:
             echo '## Flake issue'
             echo ''
             echo "Issue #${number} now names this run's failing specs."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # A green run is the evidence that the issue has gone stale: the spec failed
+  # while repeated and now does not. Closing it on the first green night keeps
+  # one tracker entry per problem instead of one that outlives the fix; a later
+  # red run opens a new issue with the run that saw it.
+  #
+  # Only a run that repeated the whole scheduled set qualifies: a green dispatch
+  # of `whats-new.spec.js` says nothing about an issue filed for
+  # `stretch.spec.js`, and closing on it would throw away the only record of
+  # that failure.
+  clear:
+    name: Close the flake issue
+    needs: [plan, repeat]
+    if: needs.repeat.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Comment the green run and close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPEAT: ${{ needs.plan.outputs.repeat }}
+          FULL: ${{ needs.plan.outputs.full }}
+        run: |
+          set -euo pipefail
+          if [ "$FULL" != 'true' ]; then
+            {
+              echo '## Flake issue'
+              echo ''
+              echo 'This run repeated only part of the scheduled set, so it is not evidence about an issue filed for another spec. Left open.'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          source scripts/lib/ci-issue.sh
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          closed=$(ci_issue_close flake-hunt \
+            "A repeated run of the whole scheduled set came back green: ${run_url}, ×${REPEAT} per test. Closing this issue; a later red run opens a new one.")
+          {
+            echo '## Flake issue'
+            echo ''
+            if [ -n "$closed" ]; then
+              echo "Closed #${closed}: a green repeated run of the whole scheduled set is the evidence the spec stopped failing."
+            else
+              echo 'No open `flake-hunt` issue to close.'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
