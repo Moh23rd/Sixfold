@@ -1,6 +1,70 @@
 # Changelog
 
-> Public release label: **v6.0**.
+> Public release label: **v6.1**.
+
+## v6.1 — 29 November 2026
+
+Internal build: **6.1.0**
+
+6.1 is the Tic Tac Toe release. The computer stops playing one script at every
+level, and Infinite turns the board into a round that can outlast it: three
+marks each, and your fourth pushes the oldest one off. The badges page starts
+counting the rounds you actually play, and the Android icon fills its plate.
+
+Everything below is local. No accounts, ads, tracking or server; saves, daily
+history and backups upgrade in place.
+
+### Tic Tac Toe plays back
+
+- **Easy is a game, not a formality**: it used to take a win 22% of the time and
+  otherwise pick uniformly at random, so it never blocked once. It now sees a
+  win and a block and takes them most and some of the time, and its quiet moves
+  weigh the centre and corners instead of wandering.
+- **Sharp builds instead of reciting**: win, block, then fork, with a
+  human-like lapse onto a random square one move in eight. The fixed
+  centre-then-corner order anyone could predict after two rounds is gone.
+- **Perfect still never loses** over 120 seeded games, but chooses at random
+  between equally optimal moves instead of repeating one line.
+- **Infinite Tic Tac Toe**: the three-mark rule. Each side keeps at most three
+  marks on the 3×3 board, and a fourth placement takes that side's oldest mark
+  off first — so a round has no draws and can run as long as both players
+  manage it. The rule toggle sits with the mode buttons, persists between
+  launches, and applies to computer and two-player rounds; the daily round
+  stays classic.
+- **The leaving mark is visible**: the mark that will leave on that side's next
+  placement is drawn at 40% opacity, so the cost of a move shows before it is
+  made. The computer is told the same square, so no level aims at a line whose
+  mark is about to disappear.
+- **Infinite mode drops minimax for "perfect"**: with the three-mark rule the
+  game tree cycles and has no terminal positions to solve, so the top level
+  plays its sharp policy there rather than a search that cannot converge.
+
+### The badges page counts rounds
+
+- **Play counts**: every game records a round played, not only a daily or a
+  replay, and the badges row sums the three. A fresh install shows "Played 0"
+  instead of a missing number.
+
+### The Android shell
+
+- **A full-bleed adaptive icon**: the foreground and monochrome layers are drawn
+  at 0.94 instead of 0.6, so the launcher's mask crops a full plate instead of
+  shrinking the mark into a small square.
+
+### Release engineering
+
+- **Levels are tested where they are decided**: `window.SixfoldTttAi` exposes
+  the same policy the game calls, with the random source injected, so the specs
+  pin what each level promises — easy wins and blocks at measurable rates, sharp
+  always takes a win and a block and builds the fork, perfect never loses over
+  120 seeded games, and 30 rounds of any level produce more than eight distinct
+  sequences.
+- **Infinite mode has a rule test**: a fixed two-player sequence that never
+  completes a line proves the fourth mark empties the oldest square, both sides
+  keep three marks, and the round stays live.
+- **The release guard grew with the note**: the What's New card, its catalogs
+  and the release labels move together, and the pinned epochs for `games.js`,
+  `games.css` and the locale catalog were bumped with the code they serve.
 
 ## v6.0 — 28 November 2026
 

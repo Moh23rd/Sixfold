@@ -2,7 +2,7 @@
 
 ![Sixfold — six games. No filler.](og-image.png)
 
-**v6.0** · the Daily Gauntlet, a local profile and a native Android shell.
+**v6.1** · Tic Tac Toe that plays back, Infinite mode, and play counts on the badges page.
 
 Six calm puzzle games in one installable, offline web app. No accounts, no ads,
 no tracking — and the interface runs in twelve languages.
