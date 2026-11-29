@@ -6,6 +6,11 @@ name: Flake hunt
 # them on a schedule, so a flake surfaces within a day of landing while the
 # commit that caused it is still the obvious suspect.
 #
+# A red run is filed, not just recorded: one job after the matrix updates a
+# single open issue with the failing spec names, so the flake waits in the
+# tracker instead of on a scheduled run's page. The other silence — a night the
+# hunt never ran — is covered by the Flake watchdog workflow.
+#
 # It is deliberately not part of the required check: repeating a suite costs
 # several times one pass, and a red run here means "look at this test", not
 # "main is broken". Run it by hand with the files or the repeat count you want
@@ -86,3 +91,48 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # One writer for the tracker. Both rows fail in the same minute, and a step in
+  # each row that opened the issue would race: two issues, or one issue edited
+  # twice with the second row's specs overwriting the first's. This job runs
+  # once, reads whatever reports survived, and updates the single issue.
+  report:
+    name: File the failure
+    needs: repeat
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # A row that died in `npm ci` or in the 45-minute timeout uploaded no
+      # report, and that is exactly the run the issue has to describe, so a
+      # download that finds nothing is not an error here.
+      - name: Collect the failed rows' reports
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: flake-report-*
+          path: flake-reports
+      - name: Open or update the flake issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPEAT: ${{ inputs.repeat_each || '3' }}
+        run: |
+          set -euo pipefail
+          source scripts/lib/ci-issue.sh
+          node scripts/flake-issue.mjs --body issue-body.md --comment issue-comment.md flake-reports
+          ci_issue_ensure_label flake-hunt 'A spec failed in the repeated flake hunt' B60205
+          number=$(ci_issue_upsert flake-hunt 'Flake hunt: a repeated spec failed' issue-body.md)
+          gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file issue-comment.md >/dev/null
+          {
+            echo '## Flake issue'
+            echo ''
+            echo "Issue #${number} now names this run's failing specs."
+          } >> "$GITHUB_STEP_SUMMARY"

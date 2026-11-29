@@ -503,6 +503,19 @@ missing report, an emulator row that failed before the smoke wrote its note
 adds nothing to the summary at all (its failing setup step already names
 itself), and neither step runs on a green row.
 
+The repeated `Flake hunt` workflow runs the transient and interaction specs on a
+schedule, and its failures go to the tracker rather than only to its own run
+page. A single job after the matrix collects whatever reports the red rows
+left, rewrites one open issue labelled `flake-hunt` with the failing spec names
+and the table of tests and first errors, and comments that run's summary on it;
+both rows failing in the same run edit the same issue, and a run that died
+before Playwright wrote a report says so instead of leaving the issue stale.
+The other silence is a night the hunt never ran at all, which looks exactly
+like a clean night: a `Flake watchdog` workflow runs at 07:07 UTC, and when no
+`flake.yml` run is newer than 23 hours it opens or updates one
+`flake-watchdog` issue and fails, then comments and closes that issue once a
+run appears again. Neither is part of the required check.
+
 The emulator job now runs the installed APK through API **24, 26, 33, 34 and 36**,
 one matrix entry per level, on `ubuntu-24.04`. The guest uses the `swangle`
 renderer so `screencap` does not crash the host SwiftShader GLES thread. API 24
