@@ -83,6 +83,7 @@
     "Warm": "暖色",
     "What’s new in 6.0": "6.0 新功能",
     "What’s new in 6.1": "6.1 新功能",
+    "Hold a card to rearrange.": "长按卡片即可重新排序。",
     "Infinite": "无限",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "无限井字棋：双方各三枚棋子——落第四枚时最旧的一枚离场。",
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "会回应的井字棋难度：简单会堵，锐利会做双杀，完美会在好棋之间变化。",

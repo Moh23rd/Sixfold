@@ -658,8 +658,24 @@ html.perf-lite .home-ticker-track { animation: none; transform: none; }
   margin-top: 16px;
 }
 
+/* One short line under the collection: the arrangement is invisible until
+   someone holds a card, so it has to say so once. */
+.home-arrange-hint {
+  margin: 10px 2px 0;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  text-align: right;
+}
+
 .home-game {
   --game-accent: var(--six-1);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -693,6 +709,35 @@ html.perf-lite .home-ticker-track { animation: none; transform: none; }
 .home-game:active {
   transform: translateY(0);
   box-shadow: 0 2px 0 var(--home-hard);
+}
+
+/* Touch-and-hold arrangement: the lifted card leaves the paper and follows the
+   finger, and the five behind it step aside with transforms. The inline
+   transform on the lifted card wins over hover and press. */
+.home-game.is-lifted,
+.home-game.is-lifted:hover,
+.home-game.is-lifted:active {
+  position: relative;
+  z-index: 5;
+  cursor: grabbing;
+  border-color: var(--ink);
+  box-shadow:
+    0 20px 34px -14px rgba(0, 0, 0, 0.38),
+    0 3px 0 var(--home-hard);
+  animation: none;
+  transition: none;
+}
+
+/* The covers are a touch translucent so the page shows through them; off the
+   grid that same transparency reads as a broken card over its neighbours, so
+   the lifted one gets the page painted behind it first. */
+.home-game.is-lifted::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--page);
 }
 
 .home-game:focus-visible {

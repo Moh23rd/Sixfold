@@ -83,6 +83,7 @@
     "Warm": "دافئ",
     "What’s new in 6.0": "الجديد في 6.0",
     "What’s new in 6.1": "الجديد في 6.1",
+    "Hold a card to rearrange.": "اضغط مطولًا على بطاقة لإعادة ترتيبها.",
     "Infinite": "لانهائي",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "إكس-أو اللانهائية: ثلاث علامات لكل لاعب — والرابعة تُخرج الأقدم من اللوحة.",
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "مستويات إكس-أو التي تردّ: السهل يسدّ، والحاد يبني تهديدين، والمثالي ينوّع حركاته الجيدة.",

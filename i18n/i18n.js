@@ -103,6 +103,7 @@
     'Warm': 'Cálido',
     'What’s new in 6.0': 'Novedades de 6.0',
     'What’s new in 6.1': 'Novedades de 6.1',
+    'Hold a card to rearrange.': 'Mantén una tarjeta para reordenar.',
     'Infinite': 'Infinito',
     'Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.': 'Tres en raya infinito: tres fichas por lado — la cuarta empuja la más antigua fuera del tablero.',
     'Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.': 'Niveles de tres en raya que responden: fácil bloquea, afilado crea horquillas, perfecto varía sus buenas jugadas.',

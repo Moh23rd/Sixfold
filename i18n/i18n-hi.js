@@ -83,6 +83,7 @@
     "Warm": "गर्म",
     "What’s new in 6.0": "6.0 में नया",
     "What’s new in 6.1": "6.1 में नया",
+    "Hold a card to rearrange.": "क्रम बदलने के लिए कार्ड दबाए रखें।",
     "Infinite": "अनंत",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "अनंत टिक टैक टो: हर तरफ़ तीन निशान — चौथा लगाने पर सबसे पुराना निशान बोर्ड से हट जाता है।",
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "जवाब देने वाले टिक टैक टो स्तर: आसान रोकता है, तेज़ काँटा बनाता है, बेहतरीन अपने अच्छे दाँव बदलता है।",

@@ -78,6 +78,7 @@
     "Warm": "Chaleureux",
     "What’s new in 6.0": "Nouveautés de 6.0",
     "What’s new in 6.1": "Nouveautés de 6.1",
+    "Hold a card to rearrange.": "Maintenez une carte pour réorganiser.",
     "Infinite": "Infini",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "Morpion infini : trois pions chacun — le quatrième pousse le plus ancien hors du plateau.",
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "Des niveaux de morpion qui répondent : facile bloque, affûté crée des fourches, parfait varie ses bons coups.",

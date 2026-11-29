@@ -83,6 +83,7 @@
     "Warm": "따뜻한",
     "What’s new in 6.0": "6.0의 새로운 기능",
     "What’s new in 6.1": "6.1의 새로운 기능",
+    "Hold a card to rearrange.": "카드를 길게 눌러 순서를 바꾸세요.",
     "Infinite": "무한",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "무한 틱택토: 양쪽 모두 세 개까지 — 네 번째를 두면 가장 오래된 표시가 보드에서 빠집니다.",
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "되받아치는 틱택토 난이도: 쉬움은 막고, 날카로움은 포크를 만들고, 완벽은 좋은 수를 바꿉니다.",

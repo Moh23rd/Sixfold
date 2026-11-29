@@ -83,6 +83,7 @@
     "Warm": "ಬೆಚ್ಚನೆ",
     "What’s new in 6.0": "6.0ರಲ್ಲಿ ಹೊಸದು",
     "What’s new in 6.1": "6.1ರಲ್ಲಿ ಹೊಸದು",
+    "Hold a card to rearrange.": "ಕ್ರಮ ಬದಲಿಸಲು ಕಾರ್ಡ್ ಒತ್ತಿ ಹಿಡಿಯಿರಿ.",
     "Infinite": "ಅನಂತ",
     "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "ಅನಂತ ಟಿಕ್ ಟ್ಯಾಕ್ ಟೋ: ಪ್ರತಿ ಬದಿಗೂ ಮೂರು ಗುರುತುಗಳು — ನಾಲ್ಕನೆಯದನ್ನು ಇಟ್ಟಾಗ ಹಳೆಯ ಗುರುತು ಬೋರ್ಡ್‌ನಿಂದ ಹೊರಟುಹೋಗುತ್ತದೆ.",
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "ಪ್ರತಿಕ್ರಿಯಿಸುವ ಟಿಕ್ ಟ್ಯಾಕ್ ಟೋ ಹಂತಗಳು: ಸುಲಭ ತಡೆಯುತ್ತದೆ, ಚುರುಕು ಫೋರ್ಕ್ ಕಟ್ಟುತ್ತದೆ, ಪರಿಪೂರ್ಣ ತನ್ನ ಉತ್ತಮ ನಡೆಗಳನ್ನು ಬದಲಿಸುತ್ತದೆ.",
