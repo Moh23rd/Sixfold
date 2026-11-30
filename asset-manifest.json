@@ -2,8 +2,8 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 122689,
-      "sha256": "f8809f7f2b3c459cb5a9bca84e310916970f4121da830d621baeb71eddebdb46"
+      "bytes": 122737,
+      "sha256": "42d5e8d7b117df8fdc667d348572e55c7fd9da6acf9a88ec4241900f4696cd9a"
     },
     {
       "path": "licenses.html",
@@ -82,8 +82,8 @@
     },
     {
       "path": "css/progressive-blur.css",
-      "bytes": 9298,
-      "sha256": "6068a84af8f6f31c2792829abb73ed96bf18552417cb5ae20dd9fb038f175a60"
+      "bytes": 7593,
+      "sha256": "73d1646c492e384a044f953274b6ff28f87890a722e327d0a3e68479dbd19c9a"
     },
     {
       "path": "js/settings.js",
@@ -97,8 +97,8 @@
     },
     {
       "path": "js/games.js",
-      "bytes": 197701,
-      "sha256": "a89ea0e05f977916c6e8ca983b3f5e3b2d0ede32c22f84226a64abffcc4ff7e5"
+      "bytes": 200490,
+      "sha256": "6272c1e54ecc75291a4c6051ef94cebb5c7690d1d8256c72794fe4ed5be8b7a3"
     },
     {
       "path": "js/daily.js",

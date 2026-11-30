@@ -1223,6 +1223,10 @@
       document.removeEventListener('pointermove', hold.move);
       document.removeEventListener('pointerup', hold.end);
       document.removeEventListener('pointercancel', hold.end);
+      document.removeEventListener('keydown', hold.escape);
+      window.removeEventListener('blur', hold.interrupted);
+      document.removeEventListener('visibilitychange', hold.interrupted);
+      window.removeEventListener('pagehide', hold.interrupted);
       const cover = hold.cover;
       const lifted = hold.lifted;
       const moved = hold.moved;
@@ -1243,15 +1247,28 @@
         }, 260);
       });
 
-      // Nothing was lifted: that gesture was the page scrolling, not a card.
-      if (!lifted || !ghost) return;
+      // A gesture can end without its pointer: the app is backgrounded mid-drag,
+      // the system takes the touch for a gesture, or the page is hidden. The
+      // card is put back either way — a released card must never keep the fixed
+      // layer, and a placeholder must never outlive the drag that made it.
+      if (!lifted && !cover.classList.contains('is-lifted') && !ghost) return;
 
       // The card takes the placeholder's place, then eases the last few pixels
       // from wherever the finger let go into that slot. The offset is a
       // transform, so the drop never animates layout.
       const floating = cover.getBoundingClientRect();
-      grid.insertBefore(cover, ghost);
-      if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+      // The placeholder can be gone already: a repaint that rebuilt the grid, a
+      // second settle, or a gesture interrupted before the lift finished. The
+      // card still has to land in the slot it is standing in, so fall back to
+      // its recorded position and to the end of the grid.
+      if (ghost && ghost.parentNode === grid) grid.insertBefore(cover, ghost);
+      else if (cover.parentNode !== grid) grid.appendChild(cover);
+      if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+      // A placeholder from an earlier gesture that never settled would hold a
+      // slot for a card nobody is holding; the grid is swept once per release.
+      Array.prototype.slice.call(grid.querySelectorAll('.home-game-ghost')).forEach(function (stray) {
+        if (stray !== ghost) stray.parentNode.removeChild(stray);
+      });
       cover.style.position = '';
       cover.style.left = '';
       cover.style.top = '';
@@ -1323,6 +1340,10 @@
 
       hold.move = function (moveEvent) {
         if (!hold || moveEvent.pointerId !== hold.pointerId) return;
+        // A second finger arriving is not this card's gesture; it is the start
+        // of something else, and letting the card ride it is how a drag ends up
+        // stuck on a pointer that has already lifted.
+        if (moveEvent.pointerType === 'touch' && moveEvent.isPrimary === false) { settle(); return; }
         hold.x = moveEvent.clientX;
         hold.y = moveEvent.clientY;
         if (!hold.lifted) {
@@ -1337,8 +1358,25 @@
         hold.moved = true;
       };
 
-      hold.end = function () {
+      // Only the pointer that lifted the card can put it down. A release from
+      // anywhere else — another finger, a stylus, a synthetic event — used to
+      // end the drag under the finger that was still moving it.
+      hold.end = function (endEvent) {
+        if (endEvent && endEvent.pointerId !== undefined && endEvent.pointerId !== hold.pointerId) return;
         settle();
+      };
+
+      // ...and if that pointer never comes back, the app leaving the foreground
+      // or the page being hidden has to put the card down. A lost window focus
+      // is the app switch, a notification shade, a permission prompt; the page
+      // being hidden is the WebView going to the background for real.
+      hold.interrupted = function (event) {
+        if (event && event.type === 'visibilitychange' && document.visibilityState !== 'hidden') return;
+        settle();
+      };
+
+      hold.escape = function (keyEvent) {
+        if (keyEvent.key === 'Escape') settle();
       };
 
       // While a card is off the grid the page must not scroll under it, and
@@ -1350,6 +1388,10 @@
       document.addEventListener('pointermove', hold.move);
       document.addEventListener('pointerup', hold.end);
       document.addEventListener('pointercancel', hold.end);
+      document.addEventListener('keydown', hold.escape);
+      window.addEventListener('blur', hold.interrupted);
+      document.addEventListener('visibilitychange', hold.interrupted);
+      window.addEventListener('pagehide', hold.interrupted);
     }
 
     // Keyboard parity: a focused cover moves with Alt and an arrow key.

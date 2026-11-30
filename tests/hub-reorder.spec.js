@@ -210,6 +210,59 @@ test.describe('real touch', () => {
   });
 });
 
+// A drag can end without its pointer arriving: the app is backgrounded, the
+// system takes the touch for a gesture, or the reader presses Escape. The card
+// has to come back every time — a stuck card reads as a game that disappeared,
+// with its placeholder left holding the slot.
+test.describe('interrupted gestures', () => {
+  async function lift(page, index = 0) {
+    const box = await page.locator('.home-grid .home-game').nth(index).boundingBox();
+    await page.mouse.move(box.x + 40, box.y + 50);
+    await page.mouse.down();
+    await expect(page.locator('.home-game.is-lifted')).toHaveCount(1);
+    await expect(page.locator('.home-game-ghost')).toHaveCount(1);
+  }
+
+  async function expectNothingHeld(page) {
+    await expect(page.locator('.home-game.is-lifted')).toHaveCount(0);
+    await expect(page.locator('.home-game-ghost')).toHaveCount(0);
+    await expect(page.locator('.home-grid .home-game')).toHaveCount(6);
+    const stuck = await page.evaluate(() => Array.from(document.querySelectorAll('.home-grid .home-game'))
+      .filter((cover) => cover.style.position === 'fixed' || cover.style.transform).length);
+    expect(stuck, 'no card keeps the fixed layer after a release').toBe(0);
+  }
+
+  test('leaving the foreground mid-drag puts the card back', async ({ page }) => {
+    await openHub(page);
+    await lift(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expectNothingHeld(page);
+    await page.mouse.up();
+    expect((await readOrder(page)).order).toEqual(ORDER);
+  });
+
+  test('a release from another pointer does not drop the held card', async ({ page }) => {
+    await openHub(page);
+    await lift(page);
+    await page.evaluate(() => {
+      document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 99, bubbles: true }));
+    });
+    // The finger is still down, so the card is still up.
+    await expect(page.locator('.home-game.is-lifted')).toHaveCount(1);
+    await page.mouse.up();
+    await expectNothingHeld(page);
+  });
+
+  test('Escape cancels the drag and leaves the order alone', async ({ page }) => {
+    await openHub(page);
+    await lift(page, 2);
+    await page.keyboard.press('Escape');
+    await expectNothingHeld(page);
+    await page.mouse.up();
+    expect((await readOrder(page)).order).toEqual(ORDER);
+  });
+});
+
 test('holding a card at the bottom edge scrolls the collection under it', async ({ page }) => {
   await openHub(page);
   const cover = page.locator('.home-grid .home-game[data-game="merge"]');
