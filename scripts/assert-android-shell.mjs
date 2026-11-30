@@ -1490,42 +1490,52 @@ async function assertLegalReturn(kind) {
   await until('the legal page to load', async () => ((await legalPageOpen()) ? true : null), 30000, 300);
   log(`opened the legal page from About (${via})`);
 
+  // How many back presses the app itself heard, proved below. Held in the
+  // function's scope so a failed return can say whether the press ever arrived.
+  let backPressesHeard = 0;
+
   if (kind === 'back') {
-    // The system button, not a script: the shell's back listener is the path a
-    // player on a phone actually takes.
+    /* The system button, not a script: the shell's back listener is the path a
+       player on a phone actually takes. Whether that press got as far as the app
+       is proved, not assumed, and never stood in for by another input: a listener
+       of our own on the same Capacitor event counts deliveries in sessionStorage,
+       the storage the return marker already relies on across this exact document
+       swap. A keyevent the activity never dispatched fails the row and says so;
+       clicking the page's link instead would pass a return no back press asked
+       for. */
+    const armed = await evaluate(
+      "(() => { const app = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;" +
+        " if (!app || !app.addListener) return 'the legal page has no Capacitor App plugin to hear the back press';" +
+        " try { sessionStorage.setItem('sixfold.backPresses', '0'); } catch (err) {}" +
+        " const count = () => { try { sessionStorage.setItem('sixfold.backPresses'," +
+        "   String(Number(sessionStorage.getItem('sixfold.backPresses') || 0) + 1)); } catch (err) {} };" +
+        " return app.addListener('backButton', count).then(() => ''); })()",
+      true
+    );
+    if (armed) fail(armed);
     await adbRetry(['shell', 'input', 'keyevent', 'KEYCODE_BACK'], 'pressing the system back button');
-    /* A keyevent can be swallowed by the guest: the API 34 row has seen the
-       page stay on licenses.html with nothing wrong on it, then return on the
-       next press. The press is the input being retried, not the assertion — the
-       hub still has to come back with its marker, settled, and no entrance
-       running, and a run that needed the second press says so. */
-    const left = await waitFor(
-      'the legal page to leave after the system back press',
+    const heard = await waitFor(
+      'the app to hear the system back press',
       async () => {
-        const seen = await returnState(3000).catch(() => null);
-        return seen && !/licenses/.test(seen.path) ? true : null;
+        const seen = await evaluate(
+          "(() => { let n = 0; try { n = Number(sessionStorage.getItem('sixfold.backPresses') || 0); } catch (err) {}" +
+            " return { path: location.pathname, presses: n }; })()",
+          false
+        ).catch(() => null);
+        return seen && seen.presses > 0 ? seen : null;
       },
-      12000,
+      15000,
       300
     );
-    if (!left.value) {
-      /* The guest has dropped the keyevent twice in a row on this row before,
-         with the page healthy and nothing listening for back: the emulator
-         window had lost focus, and the same script then returned normally on a
-         later boot. Rather than fail a return that was never asked for, the
-         page's own back link takes over — the browser row's path — so the
-         return marker, the settled hub and the entrance check are still the
-         things being judged. The notice records that the input changed. */
-      const back = await evaluate(
-        "(() => { const link = document.querySelector('header.bar a[href=\"./\"]');" +
-          " if (!link) return 'the legal page has no back link'; link.click(); return ''; })()"
+    if (!heard.value) {
+      fail(
+        'the system back press never reached the app: KEYCODE_BACK was sent and the backButton event the shell listens on never ' +
+          'fired, so the activity did not dispatch it (the emulator input path, not the page). The row stops here rather than ' +
+          'pressing the page\'s link in its place'
       );
-      if (back) fail(back);
-      console.log(
-        '::notice title=Back press retry::the system back press did not leave the legal page, so its own back link was used'
-      );
-      log('the system back press did not leave the legal page; its back link was used instead');
     }
+    backPressesHeard = heard.value.presses;
+    log(`the app heard the system back press (${backPressesHeard})`);
   } else {
     const back = await evaluate(
       "(() => { const link = document.querySelector('header.bar a[href=\"./\"]');" +
@@ -1579,6 +1589,7 @@ async function assertLegalReturn(kind) {
     fail(
       `timed out after 40s waiting for the hub to return from the legal page (${via}); ` +
         `the page last reported ${lastSeen ? JSON.stringify(lastSeen) : 'nothing'}` +
+        (backPressesHeard ? `, after the app heard ${backPressesHeard} back press(es)` : '') +
         (lastProbeError ? `, the last probe failed: ${lastProbeError}` : '') +
         (returnError ? `, the poll ended with: ${returnError.message}` : '') +
         (stuckProbes ? `, after ${stuckProbes} probe(s) went unanswered` : '')
