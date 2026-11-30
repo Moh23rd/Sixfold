@@ -444,14 +444,6 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
     # The assertion still proves the app came up and painted; it does not need
     # the platform's debug dialog on top.
     adb_run shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
-    # The system autofill service answers the back key while it holds a session,
-    # and on a boot that runs the assertion more than once it was still bound to
-    # the app instance the next pass had just replaced: AutofillManagerService
-    # consumed the KEYCODE_BACK, the activity never saw it, and the row reported
-    # a press the app never got. This row is not testing autofill, so the device
-    # runs without the service rather than leaving a system consumer in the
-    # input path.
-    adb_run shell settings put secure autofill_service null >/dev/null 2>&1
     # A screen that dims or sleeps between the install and the first sample
     # makes every pixel check read a black window.
     adb_run shell svc power stayon true >/dev/null 2>&1
