@@ -375,13 +375,18 @@ jobs:
           # assertions pass on this image (verified locally). The synthetic
           # self-test still drives the retry every run, and the GMS records stay
           # pinned by scripts/lib/app-removal.test.mjs. The API 34 row also
-          # carries the retry self-test: the wrapper removes the app for the
-          # assertion that first samples pixels, so this row's green result
-          # comes from the exit-4 repeat and the branch runs on every build.
+          # carries both self-tests. The retry wrapper removes the app for the
+          # assertion that first samples pixels, so the green result comes from
+          # the exit-4 repeat. The back-press wrapper swallows the real
+          # KEYCODE_BACK for a pass after the one that decides the row, which
+          # must fail with the input-path message; a green sabotaged pass fails
+          # the row, because it would mean a return was accepted with no press
+          # delivered.
           - api: 34
             launch_only: false
             image_tag: default
             retry_self_test: true
+            back_self_test: true
           - api: 36
             launch_only: false
             image_tag: default
@@ -441,6 +446,7 @@ jobs:
           FAILURE_DIR: emulator-failure-${{ matrix.api }}
           SMOKE_LAUNCH_ONLY: ${{ matrix.launch_only && '1' || '0' }}
           SMOKE_RETRY_SELF_TEST: ${{ matrix.retry_self_test && '1' || '0' }}
+          SMOKE_BACK_SELFTEST: ${{ matrix.back_self_test && '1' || '0' }}
           SMOKE_IMAGE_TAG: ${{ matrix.image_tag || 'google_apis' }}
         run: bash scripts/android-emulator-smoke.sh
       # Why this exists: docs/ANDROID.md, "CI verification". A row that failed

@@ -32,9 +32,10 @@
 # scripts/lib/emulator-retry-selftest.sh, so the first assertion is removed
 # from the screen and must be repeated successfully; CI runs it on the API 34
 # row, on that row's own boot, and the row fails if the branch was not taken.
-# SMOKE_BACK_SELFTEST=1 makes the legal page's system-back step send a key that
-# is not a back press, so that step must fail; scripts/test-back-press-selftest.sh
-# (npm run test:back-press-selftest) runs the smoke this way and checks the red.
+# SMOKE_BACK_SELFTEST=1 adds an assertion pass after the one that decides the
+# row, whose adb wrapper swallows the real KEYCODE_BACK. That pass must fail with
+# the input-path message; scripts/test-back-press-selftest.sh (npm run
+# test:back-press-selftest) runs a workstation this way.
 # SMOKE_IMAGE_TAG picks the system image variant. The default is the AOSP
 # `default` image (no Play services), which is what the full-suite CI rows run;
 # `google_apis` is still used where the newer Google WebView is the engine a
@@ -52,6 +53,8 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=lib/emulator-retry-selftest.sh
 . "$HERE/lib/emulator-retry-selftest.sh"
+# shellcheck source=lib/back-press-selftest.sh
+. "$HERE/lib/back-press-selftest.sh"
 
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 if [ -z "$SDK" ]; then
@@ -176,6 +179,20 @@ if [ "${SMOKE_RETRY_SELF_TEST:-0}" = 1 ]; then
   RETRY_WORK="$OUT/retry-selftest"
   retry_selftest_prepare "$RETRY_WORK" "$SDK/platform-tools/adb"
   ADB="${SMOKE_ADB:?}"
+fi
+
+# The back-press self-test owns a wrapper of its own, and it may not stack on the
+# retry wrapper: the sabotaged pass would arm the fake removal at its first pixel
+# sample and exit 4 long before the legal page, so the retry's repeat would never
+# reach the step under test. Each wrapper therefore answers for one pass and
+# passes everything else through to the real adb. BACK_ADB is handed to that pass
+# alone; SMOKE_ADB is never exported for the row itself.
+BACK_WORK=""
+BACK_ADB=""
+if [ "${SMOKE_BACK_SELFTEST:-0}" = 1 ]; then
+  BACK_WORK="$OUT/back-selftest"
+  back_selftest_prepare "$BACK_WORK" "$SDK/platform-tools/adb"
+  BACK_ADB="$BACK_WORK/adb"
 fi
 
 # The guest and the assertions together want roughly 3 GiB. A host that is
@@ -352,6 +369,7 @@ boot_emulator() {
   # Every attempt starts with no removal on record, so verification judges the
   # attempt that decides the row instead of a boot that was lost mid-retry.
   if [ -n "$RETRY_WORK" ]; then retry_selftest_reset "$RETRY_WORK"; fi
+  if [ -n "$BACK_WORK" ]; then back_selftest_reset "$BACK_WORK"; fi
   # EMULATOR_GPU exists because the renderer is host-dependent: emulator 37's
   # SwiftShader GLES path segfaults in its RenderThread when `screencap` reads
   # the composited window, while ANGLE over SwiftShader Vulkan survives the same
@@ -426,6 +444,14 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
     # The assertion still proves the app came up and painted; it does not need
     # the platform's debug dialog on top.
     adb_run shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
+    # The system autofill service answers the back key while it holds a session,
+    # and on a boot that runs the assertion more than once it was still bound to
+    # the app instance the next pass had just replaced: AutofillManagerService
+    # consumed the KEYCODE_BACK, the activity never saw it, and the row reported
+    # a press the app never got. This row is not testing autofill, so the device
+    # runs without the service rather than leaving a system consumer in the
+    # input path.
+    adb_run shell settings put secure autofill_service null >/dev/null 2>&1
     # A screen that dims or sleeps between the install and the first sample
     # makes every pixel check read a black window.
     adb_run shell svc power stayon true >/dev/null 2>&1
@@ -454,7 +480,7 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
     adb_run shell log -t "$MARK_TAG" "the launch under test begins"
     status=0
     : > "$FAILURE_LOG"
-    SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || status=$?
+    SMOKE_BACK_SELFTEST=0 SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || status=$?
     # The platform can remove a foreground app when a provider it connects to
     # dies (the API 34 image did this with the GMS fonts provider) or under
     # memory pressure. The assertion reports that as status 4 because the pixels
@@ -472,7 +498,37 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
       adb_run shell log -t "$MARK_TAG" "the launch under test begins"
       status=0
       : > "$FAILURE_LOG"
-      SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || status=$?
+      SMOKE_BACK_SELFTEST=0 SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || status=$?
+    fi
+    # The back-press self-test runs last, after the pass that decides the row, and
+    # only on a row that passed. Its pass has the press withheld, so it cannot add
+    # a way for the row's own run to fail, and the pass that judges the row stays
+    # the boot's usual one instead of the third on an emulator that has been
+    # driving the app for minutes (a dropped key at the legal page is the flake
+    # this job has always had). A green sabotaged pass is the loosening, so it
+    # fails the row; a red from any other check is reported as a self-test
+    # failure, because it proves nothing about the back press.
+    if [ -n "$BACK_WORK" ] && [ "$status" -eq 0 ]; then
+      back_try=0
+      while :; do
+        back_try=$((back_try + 1))
+        back_selftest_reset "$BACK_WORK"
+        : > "$FAILURE_LOG"
+        back_status=0
+        SMOKE_BACK_SELFTEST=1 SMOKE_ADB="$BACK_ADB" SMOKE_FAILURE_DIR="$OUT" \
+          node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || back_status=$?
+        # A platform removal is the host's, not the proof's: repeat the
+        # sabotaged pass once, then report the removal the way every other check
+        # does instead of calling the self-test red.
+        if [ "$back_status" -eq 4 ] && [ "$back_try" -lt 2 ]; then
+          note "the platform removed the app during the back-press self-test (status 4); repeating the sabotaged pass"
+          continue
+        fi
+        break
+      done
+      if [ "$back_status" -eq 4 ]; then exit 4; fi
+      back_selftest_require_red "$BACK_WORK" "$back_status" "$FAILURE_LOG" || exit 1
+      note "the system back press was swallowed and the sabotaged pass failed with the input-path message"
     fi
     # Exit 13 is Node's own "the event loop drained with a top-level await
     # pending". The assertion bounds every wait and reports an app failure as
@@ -575,6 +631,13 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
     # The retry self-test is a property of this whole attempt: the removal was
     # armed, the assertion classified it as exit 4, and the repeat passed. A
     # green row that skipped the branch is the failure this catches.
+    if [ -n "$BACK_WORK" ]; then
+      : > "$FAILURE_LOG"
+      if ! back_selftest_verify "$BACK_WORK" 2>&1 | tee -a "$FAILURE_LOG"; then
+        exit 1
+      fi
+      back_selftest_report "$BACK_WORK"
+    fi
     if [ -n "$RETRY_WORK" ]; then
       : > "$FAILURE_LOG"
       if ! retry_selftest_verify "$RETRY_WORK" 0 2>&1 | tee -a "$FAILURE_LOG"; then

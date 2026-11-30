@@ -8,7 +8,10 @@
   if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return;
 
   document.documentElement.classList.add('is-native');
-  var plugins = cap.Plugins || {};
+  /* The runtime fills this object after it is created, so keep the live one: a
+     stand-in created here would never receive the plugins, and every call below
+     would find nothing. */
+  var plugins = cap.Plugins || (cap.Plugins = {});
 
   function ignoreRejection(value) {
     if (value && typeof value.catch === 'function') value.catch(function () {});
@@ -261,19 +264,28 @@
     try { sessionStorage.setItem('sixfold.returning', '1'); } catch (err) {}
   }
 
-  function back() {
+  function back(info) {
     if (pageHandledBack()) return;
+    /* Capacitor reports whether the WebView has an entry to go back to, and that
+       list is the one history.back() walks. It can be empty while the page's own
+       history.length still counts entries, and back() then walks nowhere: the
+       reader pressed back on the legal page and stayed there, with the return
+       marker written and no document change. Go to the hub directly when the
+       flag says there is nowhere to walk. */
+    var canGoBack = info && typeof info.canGoBack === 'boolean'
+      ? info.canGoBack
+      : window.history.length > 1;
     // The legal page is a document of its own, so back returns to the hub
     // through history instead of leaving the app from a page the reader only
     // opened to read.
     if (document.documentElement.hasAttribute('data-page')) {
       markReturning();
-      if (window.history.length > 1) history.back();
+      if (canGoBack) history.back();
       else location.replace('./');
       return;
     }
     if (location.hash && location.hash !== '#hub') {
-      if (window.history.length > 1) history.back();
+      if (canGoBack) history.back();
       else location.hash = '#hub';
       return;
     }
@@ -285,8 +297,13 @@
 
   function wireBack() {
     var app = plugins.App;
-    if (!app || !app.addListener) return;
-    try { ignoreRejection(app.addListener('backButton', back)); } catch (err) {}
+    if (!app || !app.addListener) return false;
+    try { ignoreRejection(app.addListener('backButton', back)); } catch (err) { return false; }
+    // The APK check waits for this before it sends the system back key: a
+    // document whose listener is not registered yet drops that key, and the row
+    // then reports a press the app never got.
+    window.__sixfoldBackWired = true;
+    return true;
   }
 
   // The legal page's own "Back to Sixfold" link leaves by navigation, not by the
@@ -346,6 +363,17 @@
     consumeLaunchAction();
   });
   window.addEventListener('merge:appearance', syncBars);
-  wireBack();
+  /* The runtime can populate the plugin map after this script runs, and a
+     document whose back listener never registers has a dead system back key.
+     Look again for a moment rather than giving up on the first attempt. */
+  if (!wireBack()) {
+    var wireTries = 0;
+    var retryWireBack = function () {
+      wireTries += 1;
+      if (wireBack() || wireTries > 40) return;
+      window.setTimeout(retryWireBack, 50);
+    };
+    retryWireBack();
+  }
   wireLegalLink();
 })();

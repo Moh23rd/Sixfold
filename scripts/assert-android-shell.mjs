@@ -63,9 +63,10 @@ const PORT = 9222;
    `:has()` sit behind `@supports`. */
 const CSS_FLOOR = 111;
 
-/* A check that cannot go red proves nothing. This makes the legal page's
-   system-back step send a key that is not a back press at all, so the row must
-   fail with the input-path message instead of standing another input in for the
+/* The back-press proof is only worth what it catches: a step that cannot fail
+   proves nothing. This makes the legal page's system-back step run with an adb
+   wrapper that accepts KEYCODE_BACK and sends nothing, so the row must fail
+   with the input-path message instead of standing another input in for the
    press. scripts/test-back-press-selftest.sh runs the smoke this way and
    requires that failure; nothing else sets it. */
 const BACK_SELFTEST = process.env.SMOKE_BACK_SELFTEST === '1';
@@ -1431,7 +1432,14 @@ async function assertNoReplay(where) {
 async function legalPageOpen() {
   return evaluate(
     "(() => { const back = document.querySelector('header.bar a[href=\"./\"]');" +
-      " return Boolean(back) && /licenses\\.html$/.test(location.pathname); })()"
+      // The URL changes before the document's scripts run, and js/native.js
+      // registers the shell's back listener near the end of the document. A
+      // press sent before that finds no listener in the bridge, and the platform
+      // drops it: the row then reports a press the app never got, on a page that
+      // was fine. The page sets __sixfoldBackWired itself, so this waits for the
+      // app to be listening rather than for a proxy that only looks ready.
+      " return Boolean(back) && /licenses\\.html$/.test(location.pathname) &&" +
+      "   document.readyState === 'complete' && window.__sixfoldBackWired === true; })()"
   );
 }
 
@@ -1472,6 +1480,10 @@ function returnState(timeoutMs = 20000) {
       '   });' +
       ' });' +
       ' return { path: location.pathname,' +
+      // The marker is written by the shell's own back handler, so a failure can
+      // say whether that handler ran at all or ran and the step went nowhere.
+      "   returnMark: (function () { try { return sessionStorage.getItem('sixfold.returning') === '1'; } catch (err) { return null; } })()," +
+      '   historyEntries: window.history.length,' +
       '   returning: window.__sixfoldReturning === true,' +
       "   splash: (function () { const el = document.getElementById('boot-splash');" +
       "     return Boolean(el) && getComputedStyle(el).display !== 'none'; })()," +
@@ -1500,74 +1512,79 @@ async function assertLegalReturn(kind) {
   await until('the legal page to load', async () => ((await legalPageOpen()) ? true : null), 30000, 300);
   log(`opened the legal page from About (${via})`);
 
-  // How many back presses the app itself heard, proved below. Held in the
-  // function's scope so a failed return can say whether the press ever arrived.
-  let backPressesHeard = 0;
+  // Whether the app acted on the press, proved below. Held in the function's
+  // scope so a failed return can say whether the press ever arrived.
+  let backHeard = false;
 
   if (kind === 'back') {
     /* The system button, not a script: the shell's back listener is the path a
        player on a phone actually takes. Whether that press got as far as the app
-       is proved, not assumed, and never stood in for by another input: a listener
-       of our own on the same Capacitor event counts deliveries in sessionStorage,
-       the storage the return marker already relies on across this exact document
-       swap. A keyevent the activity never dispatched fails the row and says so;
-       clicking the page's link instead would pass a return no back press asked
-       for. A proof that cannot fail is not a proof, so the step can also be made
-       to fail on purpose: SMOKE_BACK_SELFTEST=1 sends a key that is not a back
-       press, and scripts/test-back-press-selftest.sh requires the red. */
+       is proved from the app's own evidence, with nothing of ours added to the
+       event: the shell's handler writes the return marker synchronously, before
+       it navigates, and nothing else writes it while this step runs. A listener
+       of our own used to count deliveries here, but this build's plugin keeps one
+       back-button call per event, so registering beside the shell replaced its
+       handler and the step then measured the harness instead of the app. A
+       keyevent the activity never dispatched fails the row and says so; clicking
+       the page's link instead would pass a return no back press asked for. A
+       proof that cannot fail is not a proof, so the step can also be made to fail
+       on purpose: SMOKE_BACK_SELFTEST=1 runs it against an adb wrapper that
+       swallows KEYCODE_BACK, and scripts/test-back-press-selftest.sh requires
+       the red. */
     const armed = await evaluate(
       "(() => { const app = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;" +
         " if (!app || !app.addListener) return 'the legal page has no Capacitor App plugin to hear the back press';" +
-        " try { sessionStorage.setItem('sixfold.backPresses', '0'); } catch (err) {}" +
-        " const count = () => { try { sessionStorage.setItem('sixfold.backPresses'," +
-        "   String(Number(sessionStorage.getItem('sixfold.backPresses') || 0) + 1)); } catch (err) {} };" +
-        " /* This build's plugin proxy hands back a plain handle, not a promise. */" +
-        " const handle = app.addListener('backButton', count);" +
-        " return handle && typeof handle.then === 'function' ? handle.then(() => '') : ''; })()",
+        // A marker left by the link return above would read as this press being
+        // heard, so clear it before the key goes out.
+        " try { sessionStorage.removeItem('sixfold.returning'); } catch (err) {}" +
+        " return ''; })()",
       true
     );
     if (armed) fail(armed);
-    /* The self-test withholds the press as literally as it can: the same adb
-       input path carries a key that is not a back key, so nothing can arrive and
-       the wait below must time out. Sending nothing would prove only that the
-       step was skipped. */
-    const key = BACK_SELFTEST ? 'KEYCODE_UNKNOWN' : 'KEYCODE_BACK';
-    await adbRetry(
-      ['shell', 'input', 'keyevent', key],
-      BACK_SELFTEST ? `sending ${key} for the ${BACK_SELFTEST_MARK}` : 'pressing the system back button'
-    );
-    if (BACK_SELFTEST) log(`the ${BACK_SELFTEST_MARK} sent ${key} instead of a back press; the row must fail here`);
+    /* The self-test withholds the press where presses are actually lost: its adb
+       wrapper accepts this exact command and sends nothing, so the key is the
+       row's own and only the delivery is missing. Swapping in another key would
+       exercise the listener, not the input path that has dropped presses here. */
+    await adbRetry(['shell', 'input', 'keyevent', 'KEYCODE_BACK'], 'pressing the system back button');
+    if (BACK_SELFTEST) {
+      log(`the ${BACK_SELFTEST_MARK} runs with an adb wrapper that swallows KEYCODE_BACK; the row must fail here`);
+    }
     const heard = await waitFor(
       'the app to hear the system back press',
       async () => {
         const seen = await evaluate(
-          "(() => { let n = 0; try { n = Number(sessionStorage.getItem('sixfold.backPresses') || 0); } catch (err) {}" +
-            " return { path: location.pathname, presses: n }; })()",
+          "(() => { let mark = false; try { mark = sessionStorage.getItem('sixfold.returning') === '1'; } catch (err) {}" +
+            " return { path: location.pathname, mark: mark }; })()",
           false
         ).catch(() => null);
-        return seen && seen.presses > 0 ? seen : null;
+        if (!seen) return null;
+        // The marker is the handler's own proof; a legal page that already left
+        // for the hub is the same proof, after the navigation this step asked
+        // for (the hub's head script clears the marker as it reads it).
+        return seen.mark || !/licenses\.html$/.test(seen.path) ? seen : null;
       },
       15000,
-      300
+      100
     );
     if (!heard.value) {
       const detail = BACK_SELFTEST
-        ? `The ${BACK_SELFTEST_MARK} sent ${key} instead of KEYCODE_BACK, so no press could arrive and the row fails here ` +
-          'rather than passing without one. The backButton'
-        : 'KEYCODE_BACK was sent and the backButton';
+        ? `The ${BACK_SELFTEST_MARK}'s adb wrapper accepted KEYCODE_BACK and sent nothing, so no press could arrive and the row ` +
+          'fails here rather than passing without one. The shell'
+        : 'KEYCODE_BACK was sent and the shell';
       fail(
-        `the system back press never reached the app: ${detail} event the shell listens on never fired, so the activity did not ` +
-          "dispatch it (the emulator input path, not the page). The row stops here rather than pressing the page's link in its place"
+        `the system back press never reached the app: ${detail}'s back handler never ran (no return marker was written and the ` +
+          'legal page never left), so the activity did not dispatch it (the emulator input path, not the page). The row stops here ' +
+          "rather than pressing the page's link in its place"
       );
     }
     if (BACK_SELFTEST) {
       fail(
-        `the ${BACK_SELFTEST_MARK} failed: the app counted ${heard.value.presses} back press(es) although no KEYCODE_BACK was ` +
-          'sent, so the proof would pass without a delivered press'
+        `the ${BACK_SELFTEST_MARK} failed: the shell's back handler ran (it wrote the return marker) although no KEYCODE_BACK ` +
+          'was sent, so the proof would pass without a delivered press'
       );
     }
-    backPressesHeard = heard.value.presses;
-    log(`the app heard the system back press (${backPressesHeard})`);
+    backHeard = true;
+    log('the app heard the system back press; its handler wrote the return marker');
   } else {
     const back = await evaluate(
       "(() => { const link = document.querySelector('header.bar a[href=\"./\"]');" +
@@ -1621,7 +1638,7 @@ async function assertLegalReturn(kind) {
     fail(
       `timed out after 40s waiting for the hub to return from the legal page (${via}); ` +
         `the page last reported ${lastSeen ? JSON.stringify(lastSeen) : 'nothing'}` +
-        (backPressesHeard ? `, after the app heard ${backPressesHeard} back press(es)` : '') +
+        (backHeard ? ', after the app heard the back press' : '') +
         (lastProbeError ? `, the last probe failed: ${lastProbeError}` : '') +
         (returnError ? `, the poll ended with: ${returnError.message}` : '') +
         (stuckProbes ? `, after ${stuckProbes} probe(s) went unanswered` : '')

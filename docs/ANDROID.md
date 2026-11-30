@@ -712,20 +712,58 @@ crash, an ANR, an app-requested kill or an unexplained disappearance exits 1 and
 never repeated, and a genuinely stale page surface still fails its poll.
 
 The system-back return from the legal page is proved rather than assumed, and
-that proof has its own self-test. The step arms a listener on the same
-Capacitor `backButton` event the shell uses, counts deliveries in
-`sessionStorage` (which survives the document swap the return marker already
-relies on) and fails when the count is zero: it never clicks the page's link in
+that proof has its own self-test. The press only goes out once the document is
+`complete` and the Capacitor plugin is present: the URL changes before the
+page's scripts run, and `js/native.js` registers the shell's back listener near
+the end of the document, so a key sent in that window finds no listener in the
+bridge and the platform drops it. The step adds nothing to the app's event path:
+after sending the key it waits for the shell's own handler to act, which is
+visible as the return marker that handler writes synchronously before it
+navigates, or as the legal page leaving for the hub. When neither happens the row
+fails and says the press never arrived, and it never clicks the page's link in
 place of a press that did not arrive, because a link return no back press asked
-for would pass the very check. Because that failure is what ties the check to a
-delivered press, it has to be possible to reach it: `npm run
-test:back-press-selftest` (`scripts/test-back-press-selftest.sh`) boots the smoke
-with `SMOKE_BACK_SELFTEST=1`, which sends `KEYCODE_UNKNOWN` instead of
-`KEYCODE_BACK` through the same adb input path. The row must exit 1 with the
-input-path message; the script fails if it passes (the proof then accepts a
-press that never arrived) or if it fails with anything else (a lost emulator is
-not a self-test result). It is a workstation check rather than a CI row, because
-its result is red by construction and a row would spend a whole boot to be red.
+for would pass the very check. An earlier version registered a second
+`backButton` listener to count deliveries; this build's plugin keeps one
+back-button call per event, so the second registration replaced the shell's
+handler, the app never returned, and the row measured the harness instead of the
+app. Reading the app's own marker is what removed that interference.
+
+The same runs showed the return itself can stall. Capacitor's `backButton` event
+carries `canGoBack` for the WebView's own history list, and that list can be empty
+while the page's `history.length` still counts entries: `history.back()` then
+walks nowhere, the marker is written, and the reader stays on the legal page.
+`js/native.js` uses the flag the press carries and goes to the hub with
+`location.replace('./')` when there is nothing to go back to.
+
+The same runs found why the key could go nowhere at all. `js/native.js` kept
+`cap.Plugins` as it stood when the script ran, and the runtime fills that map
+afterwards; on a document where it was still empty, `wireBack()` found no `App`
+plugin, registered no listener, and the system back key was dead on that page.
+The shell keeps the live map now, retries the registration for a moment, and
+sets `__sixfoldBackWired` once the listener is in, which is what the check waits
+for before it presses.
+
+Because that failure is what ties the check to a delivered press, it has to be
+possible to reach it, on the input path that has dropped presses here: the
+self-test's adb wrapper accepts the real
+`KEYCODE_BACK` and sends nothing, exactly how a dropped press reads to the app.
+`scripts/lib/back-press-selftest.sh` writes that wrapper for one assertion pass,
+and the smoke runs that pass after the one that decides the row when
+`SMOKE_BACK_SELFTEST=1`. It runs last for a reason: its key is withheld, so it
+cannot add a way for the row's own run to fail, and the pass that judges the row
+stays the boot's usual one rather than the third on an emulator that has already
+driven the app for minutes (a dropped key at the legal page is a flake this job
+has always had). A green sabotaged pass fails the row, because it would mean the
+return was accepted with no press delivered; so does a red without the input-path
+message, because another check then decided it.
+`scripts/test-back-press-selftest.sh` (`npm run test:back-press-selftest`) does the
+same on a workstation, booting its own emulator.
+
+The API 34 row carries that self-test on every build, through
+`SMOKE_BACK_SELFTEST=1`, next to the retry self-test. The two wrappers do not
+stack: each answers for one pass, so the sabotaged back pass never arms the fake
+platform removal, and the retry's exit-4 repeat still reaches the legal page. It
+costs one extra assertion pass on that boot.
 
 Exit 13 is the same host loss seen from the harness: Node exits with it when its
 event loop drains while a top-level await is still pending, which here means the

@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Proves the legal page's back-press proof can fail. The smoke boots its own
-# emulator with SMOKE_BACK_SELFTEST=1, so that step sends a key that is not a
-# back press through the same adb input path. The row must then exit 1 with the
-# input-path message ("the system back press never reached the app"); a green
-# row means the check would pass without the press ever arriving, which is the
-# loosening this self-test exists to catch. Any other failure is reported as a
-# self-test failure too, so a lost emulator cannot stand in for the expected red.
+# Runs the back-press self-test on a workstation: the smoke boots its own
+# emulator, its adb wrapper swallows the real KEYCODE_BACK for the first
+# assertion pass, that pass must fail with the input-path message, and the real
+# pass then decides the row. CI runs the same smoke with SMOKE_BACK_SELFTEST=1
+# on the API 34 row, reusing that row's boot instead of starting a second
+# emulator.
 #
 # The APK must already be built (npm run native:apk:debug). API_LEVEL,
-# AVD_NAME and SMOKE_IMAGE_TAG are honored; the default is the API 34 row.
+# AVD_NAME and SMOKE_IMAGE_TAG are honored; the default image is the row's own.
 set -euo pipefail
 
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
@@ -32,7 +31,7 @@ if "$REAL_ADB" devices | grep -qE "^(emulator|usb|[0-9])[^[:space:]]*[[:space:]]
 fi
 
 if [ -n "${SMOKE_TEST_DIR:-}" ]; then
-  # Kept for a reader who wants the log and the failure artefacts afterwards.
+  # Kept for a reader who wants to see the call log after a failure.
   WORK="$SMOKE_TEST_DIR"
   mkdir -p "$WORK"
 else
@@ -48,16 +47,14 @@ API_LEVEL="$API" AVD_NAME="$AVD" FAILURE_DIR="$WORK/failure" SMOKE_ATTEMPTS=1 \
 
 echo "--- smoke output (last 40 lines) ---"
 tail -n 40 "$LOG"
+echo "--- calls the sabotaged pass made ---"
+cat "$WORK/failure/back-selftest/state/calls.log" 2>/dev/null || true
 
 problem=""
-if [ "$status" -eq 0 ]; then
-  problem="the smoke passed with no back press delivered; the step accepted a return no press asked for"
-elif [ "$status" -ne 1 ]; then
-  problem="the smoke exited $status, not 1, so the red did not come from the back-press check"
+if [ "$status" -ne 0 ]; then
+  problem="the smoke exited $status; the sabotaged pass is part of this check, so a red row is a failure rather than the expected red"
 elif ! grep -qF 'the system back press never reached the app' "$LOG"; then
-  problem="the smoke failed with exit 1 but not with the input-path message; another check decided the row"
-elif ! grep -qF 'back-press self-test' "$LOG"; then
-  problem="the smoke failed at the back press without the self-test's own record"
+  problem="the smoke passed without ever reporting the input-path message"
 fi
 
 if [ -n "$problem" ]; then
@@ -67,4 +64,4 @@ fi
 
 echo
 grep -m1 'the system back press never reached the app' "$LOG"
-echo "PASS: the row went red with the input-path message when the back press was withheld, so the proof cannot pass without a delivered press"
+echo "PASS: the real KEYCODE_BACK was swallowed at the adb input path, that pass failed with the input-path message, and the real pass passed"
