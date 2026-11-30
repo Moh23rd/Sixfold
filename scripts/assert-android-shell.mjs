@@ -1514,13 +1514,18 @@ function writeBackPressInputState() {
   const focus = read(
     "dumpsys window | grep -aE 'mCurrentFocus|mFocusedApp|mFocusedWindow|mInputMethodTarget' || true"
   );
+  /* With the entries, not only the headers: the queue says whether the key was
+     ever accepted, and the focus section says which window it was accepted for.
+     `-A` keeps the indented lines under each heading, and `head` bounds a dump
+     that is otherwise megabytes. */
   const dispatcher = read(
-    "dumpsys input | grep -aE 'FocusedApplications|FocusedWindows|PendingEvent|InboundQueue|RecentQueue|Dropped' " +
-      '| head -n 120 || true'
+    "dumpsys input | grep -aE -A 12 'FocusedApplications|FocusedWindows|RecentQueue|PendingEvent|InboundQueue|Dropped' " +
+      '| head -n 220 || true'
   );
   const text =
     `--- focused window, after the back press went unheard ---\n${focus || '(no focused-window line)'}\n\n` +
-    `--- input dispatcher ---\n${dispatcher || '(no dispatcher line)'}\n`;
+    `--- input dispatcher (FocusedWindows and RecentQueue entries included) ---\n` +
+    `${dispatcher || '(no dispatcher line)'}\n`;
   log('the platform at the missed back press:');
   for (const line of focus.split('\n')) if (line.trim()) log(`  ${line}`);
   const dir = process.env.SMOKE_FAILURE_DIR;
