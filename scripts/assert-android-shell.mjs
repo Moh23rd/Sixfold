@@ -352,9 +352,28 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
    sleeps. Only the top edge is judged: the page paints under the navigation bar
    as well, so its bottom rows are whatever the scroller has there, and the
    geometry check is what proves the page reaches that edge. A stale band never
-   matches and reports what it kept showing. */
+   matches and reports what it kept showing. The colour comparison allows the
+   few steps a blur band can cost; see nearColour. */
 function stripOnPage(seen, expected) {
-  return Boolean(seen) && seen.top === expected;
+  return Boolean(seen) && nearColour(seen.top, expected);
+}
+
+/* The strip is read against the page colour, but the band over the top of the
+   app is a blur ramp: what it settles on can sit a step or two off the colour
+   it is painted on, and a wide sample can pick up a strip of softened content
+   underneath. A bar left on a stale appearance, a palette that did not follow
+   a tap, or the platform's own black band are tens of steps away, which is the
+   failure this check exists for, so a few steps of designed blur are allowed
+   through rather than reported as that failure. */
+function nearColour(seen, expected, tolerance = 3) {
+  const channels = (hex) => {
+    const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    return match ? [0, 2, 4].map((at) => parseInt(match[1].slice(at, at + 2), 16)) : null;
+  };
+  const a = channels(seen);
+  const b = channels(expected);
+  if (!a || !b) return false;
+  return a.every((value, index) => Math.abs(value - b[index]) <= tolerance);
 }
 
 async function awaitStrip(expected, what, timeoutMs = 30000) {
