@@ -1494,6 +1494,27 @@ async function assertLegalReturn(kind) {
     // The system button, not a script: the shell's back listener is the path a
     // player on a phone actually takes.
     await adbRetry(['shell', 'input', 'keyevent', 'KEYCODE_BACK'], 'pressing the system back button');
+    /* A keyevent can be swallowed by the guest: the API 34 row has seen the
+       page stay on licenses.html with nothing wrong on it, then return on the
+       next press. The press is the input being retried, not the assertion — the
+       hub still has to come back with its marker, settled, and no entrance
+       running, and a run that needed the second press says so. */
+    const left = await waitFor(
+      'the legal page to leave after the system back press',
+      async () => {
+        const seen = await returnState(3000).catch(() => null);
+        return seen && !/licenses/.test(seen.path) ? true : null;
+      },
+      12000,
+      300
+    );
+    if (!left.value) {
+      await adbRetry(['shell', 'input', 'keyevent', 'KEYCODE_BACK'], 'pressing the system back button again');
+      console.log(
+        '::notice title=Back press retry::the first system back press left the legal page in place, so a second one was sent'
+      );
+      log('the first system back press did not leave the legal page; a second one was sent');
+    }
   } else {
     const back = await evaluate(
       "(() => { const link = document.querySelector('header.bar a[href=\"./\"]');" +
