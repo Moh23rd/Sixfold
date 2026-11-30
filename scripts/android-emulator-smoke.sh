@@ -32,6 +32,9 @@
 # scripts/lib/emulator-retry-selftest.sh, so the first assertion is removed
 # from the screen and must be repeated successfully; CI runs it on the API 34
 # row, on that row's own boot, and the row fails if the branch was not taken.
+# SMOKE_BACK_SELFTEST=1 makes the legal page's system-back step send a key that
+# is not a back press, so that step must fail; scripts/test-back-press-selftest.sh
+# (npm run test:back-press-selftest) runs the smoke this way and checks the red.
 # SMOKE_IMAGE_TAG picks the system image variant. The default is the AOSP
 # `default` image (no Play services), which is what the full-suite CI rows run;
 # `google_apis` is still used where the newer Google WebView is the engine a

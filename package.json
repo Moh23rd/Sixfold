@@ -19,6 +19,7 @@
     "test:test-sleeps:fixture": "node --test scripts/lib/test-sleeps.test.mjs",
     "test:playwright-failures": "node --test scripts/lib/playwright-failures.test.mjs",
     "test:emulator-retry": "bash scripts/test-emulator-retry.sh",
+    "test:back-press-selftest": "bash scripts/test-back-press-selftest.sh",
     "test:cache-budget": "node scripts/check-cache-budgets.mjs",
     "test:shell-pins": "node scripts/check-shell-pins.mjs",
     "test:shell-pins:fixture": "node --test scripts/lib/shell-pins.test.mjs",

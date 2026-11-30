@@ -711,6 +711,22 @@ row's boot costs one repeated assertion (about 50 s) and no second emulator. A
 crash, an ANR, an app-requested kill or an unexplained disappearance exits 1 and is
 never repeated, and a genuinely stale page surface still fails its poll.
 
+The system-back return from the legal page is proved rather than assumed, and
+that proof has its own self-test. The step arms a listener on the same
+Capacitor `backButton` event the shell uses, counts deliveries in
+`sessionStorage` (which survives the document swap the return marker already
+relies on) and fails when the count is zero: it never clicks the page's link in
+place of a press that did not arrive, because a link return no back press asked
+for would pass the very check. Because that failure is what ties the check to a
+delivered press, it has to be possible to reach it: `npm run
+test:back-press-selftest` (`scripts/test-back-press-selftest.sh`) boots the smoke
+with `SMOKE_BACK_SELFTEST=1`, which sends `KEYCODE_UNKNOWN` instead of
+`KEYCODE_BACK` through the same adb input path. The row must exit 1 with the
+input-path message; the script fails if it passes (the proof then accepts a
+press that never arrived) or if it fails with anything else (a lost emulator is
+not a self-test result). It is a workstation check rather than a CI row, because
+its result is red by construction and a row would spend a whole boot to be red.
+
 Exit 13 is the same host loss seen from the harness: Node exits with it when its
 event loop drains while a top-level await is still pending, which here means the
 WebView's DevTools socket went away with the renderer or emulator behind it. The

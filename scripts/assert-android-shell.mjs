@@ -25,7 +25,9 @@
         used to keep the previous appearance's raster;
      9. leaving the legal page for the hub, through the page's own link and
         through Android's system back, lands settled: no launch layer is built
-        again and no hub entrance replays over the screen the reader left.
+        again and no hub entrance replays over the screen the reader left. The
+        system-back way also proves the press was delivered, and that proof can
+        be made to fail on purpose (scripts/test-back-press-selftest.sh).
 
    Run it with an emulator attached and the debug APK already built. */
 
@@ -60,6 +62,14 @@ const PORT = 9222;
    `min()`/`max()`/`clamp()` (79) all arrive earlier, and `backdrop-filter` and
    `:has()` sit behind `@supports`. */
 const CSS_FLOOR = 111;
+
+/* A check that cannot go red proves nothing. This makes the legal page's
+   system-back step send a key that is not a back press at all, so the row must
+   fail with the input-path message instead of standing another input in for the
+   press. scripts/test-back-press-selftest.sh runs the smoke this way and
+   requires that failure; nothing else sets it. */
+const BACK_SELFTEST = process.env.SMOKE_BACK_SELFTEST === '1';
+const BACK_SELFTEST_MARK = 'back-press self-test';
 
 function log(message) {
   console.log(`[emulator] ${message}`);
@@ -1502,7 +1512,9 @@ async function assertLegalReturn(kind) {
        the storage the return marker already relies on across this exact document
        swap. A keyevent the activity never dispatched fails the row and says so;
        clicking the page's link instead would pass a return no back press asked
-       for. */
+       for. A proof that cannot fail is not a proof, so the step can also be made
+       to fail on purpose: SMOKE_BACK_SELFTEST=1 sends a key that is not a back
+       press, and scripts/test-back-press-selftest.sh requires the red. */
     const armed = await evaluate(
       "(() => { const app = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;" +
         " if (!app || !app.addListener) return 'the legal page has no Capacitor App plugin to hear the back press';" +
@@ -1515,7 +1527,16 @@ async function assertLegalReturn(kind) {
       true
     );
     if (armed) fail(armed);
-    await adbRetry(['shell', 'input', 'keyevent', 'KEYCODE_BACK'], 'pressing the system back button');
+    /* The self-test withholds the press as literally as it can: the same adb
+       input path carries a key that is not a back key, so nothing can arrive and
+       the wait below must time out. Sending nothing would prove only that the
+       step was skipped. */
+    const key = BACK_SELFTEST ? 'KEYCODE_UNKNOWN' : 'KEYCODE_BACK';
+    await adbRetry(
+      ['shell', 'input', 'keyevent', key],
+      BACK_SELFTEST ? `sending ${key} for the ${BACK_SELFTEST_MARK}` : 'pressing the system back button'
+    );
+    if (BACK_SELFTEST) log(`the ${BACK_SELFTEST_MARK} sent ${key} instead of a back press; the row must fail here`);
     const heard = await waitFor(
       'the app to hear the system back press',
       async () => {
@@ -1530,10 +1551,19 @@ async function assertLegalReturn(kind) {
       300
     );
     if (!heard.value) {
+      const detail = BACK_SELFTEST
+        ? `The ${BACK_SELFTEST_MARK} sent ${key} instead of KEYCODE_BACK, so no press could arrive and the row fails here ` +
+          'rather than passing without one. The backButton'
+        : 'KEYCODE_BACK was sent and the backButton';
       fail(
-        'the system back press never reached the app: KEYCODE_BACK was sent and the backButton event the shell listens on never ' +
-          'fired, so the activity did not dispatch it (the emulator input path, not the page). The row stops here rather than ' +
-          'pressing the page\'s link in its place'
+        `the system back press never reached the app: ${detail} event the shell listens on never fired, so the activity did not ` +
+          "dispatch it (the emulator input path, not the page). The row stops here rather than pressing the page's link in its place"
+      );
+    }
+    if (BACK_SELFTEST) {
+      fail(
+        `the ${BACK_SELFTEST_MARK} failed: the app counted ${heard.value.presses} back press(es) although no KEYCODE_BACK was ` +
+          'sent, so the proof would pass without a delivered press'
       );
     }
     backPressesHeard = heard.value.presses;
