@@ -1509,7 +1509,9 @@ async function assertLegalReturn(kind) {
         " try { sessionStorage.setItem('sixfold.backPresses', '0'); } catch (err) {}" +
         " const count = () => { try { sessionStorage.setItem('sixfold.backPresses'," +
         "   String(Number(sessionStorage.getItem('sixfold.backPresses') || 0) + 1)); } catch (err) {} };" +
-        " return app.addListener('backButton', count).then(() => ''); })()",
+        " // This build's plugin proxy hands back a plain handle, not a promise." +
+        " const handle = app.addListener('backButton', count);" +
+        " return handle && typeof handle.then === 'function' ? handle.then(() => '') : ''; })()",
       true
     );
     if (armed) fail(armed);
