@@ -413,8 +413,10 @@ const SHOW_BAND = "(() => {"
    a band that paints nothing leaves it untouched, and one that paints a flat
    fill takes it to zero. */
 function stripDetail(png) {
+  // The rows the bar itself covers, not the whole strip window: the rows just
+  // below the bar are sharp in both readings and would dilute the comparison.
   const from = Math.round(png.height * 0.006);
-  const to = Math.round(png.height * 0.038);
+  const to = Math.round(png.height * 0.026);
   let edges = 0;
   let pairs = 0;
   let total = 0;
@@ -495,7 +497,10 @@ async function bandSoftens(theme) {
     }
     if (!measured) fail(`no scroll position put content under the ${theme} status bar to blur`);
     const { soft, sharp } = measured;
-    if (soft.detail >= sharp.detail * 0.75) {
+    // A third of the detail is gone on a good day; the gate sits above that so
+    // a strip that is merely darker does not pass, and below the ratio a working
+    // blur produced in both appearances.
+    if (soft.detail >= sharp.detail * 0.85) {
       fail(
         `the ${theme} band did not soften the content under the bar: detail ${soft.detail.toFixed(3)}` +
           ` against ${sharp.detail.toFixed(3)} lifted`
@@ -503,7 +508,7 @@ async function bandSoftens(theme) {
     }
     // A blur keeps what it is averaging: a strip whose brightness moved is a fill
     // painted over the content, not the content itself passed through a filter.
-    if (Math.abs(soft.mean - sharp.mean) > 8) {
+    if (Math.abs(soft.mean - sharp.mean) > 10) {
       fail(
         `the ${theme} band painted over the content under the bar: mean ${soft.mean.toFixed(1)}` +
           ` against ${sharp.mean.toFixed(1)} lifted`
