@@ -74,7 +74,7 @@ test('a capable phone keeps the blurred band', async ({ page }) => {
   expect(state.display).not.toBe('none');
   // A capable phone keeps the real blur: two masked backdrop-filter slices and
   // no painted gradient behind them.
-  expect(state.slices).toEqual(['blur(2px)', 'blur(9px)']);
+  expect(state.slices).toEqual(['blur(2px)', 'blur(6px)']);
   expect(state.softDisplay).not.toBe('none');
   expect(state.background === 'none' || state.background === '').toBe(true);
 });
