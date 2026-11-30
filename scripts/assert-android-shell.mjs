@@ -413,30 +413,43 @@ const SHOW_BAND = "(() => {"
    a band that paints nothing leaves it untouched, and one that paints a flat
    fill takes it to zero. */
 function stripDetail(png) {
-  // The rows the bar itself covers, not the whole strip window: the rows just
-  // below the bar are sharp in both readings and would dilute the comparison.
+  // Neighbouring pixels, not sampled ones: a working band smears the fine edges
+  // the bar sits over, and a pixel step wide enough to look "reasonable" is
+  // wide enough for a blurred frame to still match its neighbour. The window is
+  // the rows the bar itself covers, so the sharp rows just below it cannot
+  // dilute the comparison.
   const from = Math.round(png.height * 0.006);
   const to = Math.round(png.height * 0.026);
   let edges = 0;
   let pairs = 0;
   let total = 0;
   let samples = 0;
-  for (let y = from; y < to; y += 2) {
+  for (let y = from; y < to; y += 1) {
     let previous = null;
-    for (let x = 0; x < png.width; x += 4) {
+    for (let x = 0; x < png.width; x += 1) {
       const at = y * png.width * png.bpp + x * png.bpp;
       const lum = png.pixels[at] * 0.299 + png.pixels[at + 1] * 0.587 + png.pixels[at + 2] * 0.114;
       total += lum;
       samples += 1;
       if (previous !== null) {
         pairs += 1;
-        if (Math.abs(lum - previous) > 12) edges += 1;
+        if (Math.abs(lum - previous) > 8) edges += 1;
       }
       previous = lum;
     }
   }
   return { detail: pairs ? edges / pairs : 0, mean: samples ? total / samples : 0 };
 }
+
+/* How much of the strip's own detail a working band has to take away. The
+   comparison is against the dead band measured in the same frame, so this is a
+   share of what is actually there, not a number fitted to one run: a band that
+   paints nothing reads identically to the lifted control and scores 0. */
+const BAND_DETAIL_SHARE = 0.25;
+/* Below this the strip is plain page rather than content, so there is nothing
+   to blur and the sample walks to the next scroll position instead. */
+const BAND_MIN_CONTENT = 0.01;
+const BAND_SAMPLES = 3;
 
 async function captureStrip() {
   if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
@@ -448,20 +461,35 @@ async function captureStrip() {
   return png;
 }
 
+const summarizeStrip = (rows) => {
+  const detail = rows.reduce((sum, row) => sum + row.detail, 0) / rows.length;
+  const mean = rows.reduce((sum, row) => sum + row.mean, 0) / rows.length;
+  const detailSpread = Math.max(...rows.map((row) => row.detail)) - Math.min(...rows.map((row) => row.detail));
+  const meanSpread = Math.max(...rows.map((row) => row.mean)) - Math.min(...rows.map((row) => row.mean));
+  return { detail, mean, detailSpread, meanSpread };
+};
+
 /* At rest the band sits on the page, and a blur of the page looks like the page.
    Scrolled is where it has to work: content pushed under the bar has to arrive
-   softened, not sharp. The strip is read twice at the same scroll position, once
-   with the band and once with it lifted, and the detail that survives has to
-   drop. This is what a band that was "trying to be applied" fails: it either
-   paints nothing and reads identically, or paints a flat fill and reads empty. */
+   softened. The strip is read twice at the same scroll position — with the band
+   lifted, which is exactly what a dead band would show, and with it in place —
+   and the detail the band takes away is set against the detail the dead band
+   keeps.
+
+   So the gate is the dead band's own reading: `BAND_DETAIL_SHARE` of it, or four
+   times the spread between repeated readings of the same frame when that is
+   larger. A dead band scores 0 whatever the share is, so no value of the share
+   can let one through; the number is a sensitivity setting, not a fit. The mean
+   check separates a blur from a flat fill painted over the content: a blur keeps
+   what it averages, a fill moves it. */
 async function bandSoftens(theme) {
-  const scrolled = await evaluate(
+  const saved = await evaluate(
     "(() => { const hub = document.getElementById('hub');" +
       " if (!hub) return 'the hub is not on screen';" +
       " window.__bandProbeScroll = hub.scrollTop;" +
       " return ''; })()"
   );
-  if (scrolled) fail(scrolled);
+  if (saved) fail(saved);
 
   const scrollTo = async (fraction) => {
     const moved = await evaluate(
@@ -475,43 +503,60 @@ async function bandSoftens(theme) {
   };
 
   try {
-    // A scroll position that leaves the strip on plain page has nothing to blur;
-    // the sample walks to the first one with a card under the bar.
     let measured = null;
-    for (const fraction of [0.75, 0.55, 1.15]) {
+    for (const fraction of [0.55, 0.95, 1.15, 0.75]) {
       await scrollTo(fraction);
-      const soft = stripDetail(await captureStrip());
       const hidden = await evaluate(HIDE_BAND, true);
       if (hidden) fail(hidden);
-      const sharp = stripDetail(await captureStrip());
+      const dead = [];
+      for (let sample = 0; sample < BAND_SAMPLES; sample += 1) dead.push(stripDetail(await captureStrip()));
       const shown = await evaluate(SHOW_BAND, true);
       if (shown) fail(shown);
+      const worked = [];
+      for (let sample = 0; sample < BAND_SAMPLES; sample += 1) worked.push(stripDetail(await captureStrip()));
+
+      const deadBand = summarizeStrip(dead);
+      const workingBand = summarizeStrip(worked);
       log(
-        `the ${theme} strip at ${fraction} of the hub: detail ${soft.detail.toFixed(3)} at mean ${soft.mean.toFixed(1)},` +
-          ` against ${sharp.detail.toFixed(3)} at mean ${sharp.mean.toFixed(1)} lifted`
+        `the ${theme} strip at ${fraction} of the hub: dead band detail ${deadBand.detail.toFixed(4)}` +
+          ` (spread ${deadBand.detailSpread.toFixed(4)}) at mean ${deadBand.mean.toFixed(1)},` +
+          ` working band detail ${workingBand.detail.toFixed(4)} (spread ${workingBand.detailSpread.toFixed(4)})` +
+          ` at mean ${workingBand.mean.toFixed(1)}`
       );
-      if (sharp.detail >= 0.02) {
-        measured = { soft, sharp };
-        break;
-      }
+      if (deadBand.detail < BAND_MIN_CONTENT) continue;
+      measured = { fraction, deadBand, workingBand };
+      break;
     }
     if (!measured) fail(`no scroll position put content under the ${theme} status bar to blur`);
-    const { soft, sharp } = measured;
-    // A third of the detail is gone on a good day; the gate sits above that so
-    // a strip that is merely darker does not pass, and below the ratio a working
-    // blur produced in both appearances.
-    if (soft.detail >= sharp.detail * 0.85) {
+
+    const { fraction, deadBand, workingBand } = measured;
+    const noise = Math.max(deadBand.detailSpread, workingBand.detailSpread);
+    const drop = deadBand.detail - workingBand.detail;
+    const need = Math.max(4 * noise, BAND_DETAIL_SHARE * deadBand.detail);
+    const meanShift = Math.abs(workingBand.mean - deadBand.mean);
+    const meanNoise = Math.max(deadBand.meanSpread, workingBand.meanSpread);
+    const meanNeed = Math.max(4 * meanNoise, 12);
+
+    console.log(
+      `::notice title=Band measurements (${theme})::` +
+        `working band: detail ${workingBand.detail.toFixed(4)} at mean ${workingBand.mean.toFixed(1)}; ` +
+        `dead band: detail ${deadBand.detail.toFixed(4)} at mean ${deadBand.mean.toFixed(1)}; ` +
+        `drop ${drop.toFixed(4)} against a margin of ${need.toFixed(4)}` +
+        ` (share ${(BAND_DETAIL_SHARE * deadBand.detail).toFixed(4)}, noise ${noise.toFixed(4)}), ` +
+        `mean shift ${meanShift.toFixed(1)} against ${meanNeed.toFixed(1)}`
+    );
+
+    if (drop < need) {
       fail(
-        `the ${theme} band did not soften the content under the bar: detail ${soft.detail.toFixed(3)}` +
-          ` against ${sharp.detail.toFixed(3)} lifted`
+        `the ${theme} band did not soften the content under the bar at ${fraction} of the hub:` +
+          ` detail ${workingBand.detail.toFixed(4)} against the dead band's ${deadBand.detail.toFixed(4)}` +
+          ` (a drop of ${drop.toFixed(4)}, needing ${need.toFixed(4)})`
       );
     }
-    // A blur keeps what it is averaging: a strip whose brightness moved is a fill
-    // painted over the content, not the content itself passed through a filter.
-    if (Math.abs(soft.mean - sharp.mean) > 10) {
+    if (meanShift > meanNeed) {
       fail(
-        `the ${theme} band painted over the content under the bar: mean ${soft.mean.toFixed(1)}` +
-          ` against ${sharp.mean.toFixed(1)} lifted`
+        `the ${theme} band painted over the content under the bar:` +
+          ` mean ${workingBand.mean.toFixed(1)} against the dead band's ${deadBand.mean.toFixed(1)}`
       );
     }
   } finally {
@@ -526,6 +571,7 @@ async function bandSoftens(theme) {
     }
   }
 }
+
 
 async function awaitStrip(expected, what, timeoutMs = 30000) {
   const deadline = Date.now() + timeoutMs;

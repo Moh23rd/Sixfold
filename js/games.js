@@ -1340,10 +1340,11 @@
 
       hold.move = function (moveEvent) {
         if (!hold || moveEvent.pointerId !== hold.pointerId) return;
-        // A second finger arriving is not this card's gesture; it is the start
-        // of something else, and letting the card ride it is how a drag ends up
-        // stuck on a pointer that has already lifted.
-        if (moveEvent.pointerType === 'touch' && moveEvent.isPrimary === false) { settle(); return; }
+        // A second finger is not this card's pointer: it must not move the card,
+        // and it must not drop it either. The card stays with the finger that
+        // lifted it, and the platform's pointercancel ends the drag if the
+        // second finger turns the gesture into a pinch.
+        if (moveEvent.pointerType === 'touch' && moveEvent.isPrimary === false) return;
         hold.x = moveEvent.clientX;
         hold.y = moveEvent.clientY;
         if (!hold.lifted) {

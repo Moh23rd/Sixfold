@@ -172,6 +172,95 @@ test.describe('real touch', () => {
     await expect(page.locator('.home-game.is-lifted')).toHaveCount(0);
   }
 
+  // A CDP touch session that can hold more than one finger at once. The points
+  // are the fingers currently down — which is exactly the shape a phone sends
+  // when a second one lands in the middle of a hold.
+  async function touchSession(page) {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type, points) => cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map((point) => ({
+        x: Math.round(point.x),
+        y: Math.round(point.y),
+        id: point.id,
+        radiusX: 14,
+        radiusY: 14,
+        force: 1
+      }))
+    });
+    return {
+      start: (points) => send('touchStart', points),
+      move: (points) => send('touchMove', points),
+      end: (points) => send('touchEnd', points)
+    };
+  }
+
+  async function liftWithFinger(page, session) {
+    const cover = await page.locator('.home-grid .home-game').nth(0).boundingBox();
+    const finger = { id: 1, x: cover.x + cover.width / 2, y: cover.y + cover.height / 2 };
+    await session.start([finger]);
+    await expect(page.locator('.home-game.is-lifted')).toHaveCount(1);
+    await expect(page.locator('.home-game-ghost')).toHaveCount(1);
+    return finger;
+  }
+
+  // A phone ends a drag in ways a mouse never does. The card belongs to the
+  // pointer that lifted it: a second finger must not move it and must not drop
+  // it, and a page that is hidden mid-drag has to put it back in its slot.
+  test('a second finger during the hold leaves the card with the finger that lifted it', async ({ page }) => {
+    await openHub(page);
+    const session = await touchSession(page);
+    const finger = await liftWithFinger(page, session);
+    const second = { id: 2, x: finger.x + 30, y: finger.y + 120 };
+
+    await session.start([finger, second]);
+    await session.move([finger, { ...second, y: second.y + 140 }]);
+    await session.move([finger, { id: 2, x: second.x + 60, y: second.y + 200 }]);
+    // The second finger goes first. CDP's touchEnd names the finger being
+    // lifted, and that release arrives as a pointerup for its own pointer id —
+    // which is the one the drag must not mistake for its own.
+    await session.end([second]);
+
+    // The card is still held, still in its own slot, and the grid is intact.
+    await expect(page.locator('.home-game.is-lifted')).toHaveCount(1);
+    await expect(page.locator('.home-game-ghost')).toHaveCount(1);
+    await expect(page.locator('.home-grid .home-game')).toHaveCount(6);
+    expect((await readOrder(page)).order).toEqual(ORDER);
+
+    // ...and it lets go when the finger that lifted it does.
+    await session.end([finger]);
+    await expect(page.locator('.home-game.is-lifted')).toHaveCount(0);
+    await expect(page.locator('.home-game-ghost')).toHaveCount(0);
+    await expect(page.locator('.home-grid .home-game')).toHaveCount(6);
+    expect((await readOrder(page)).order).toEqual(ORDER);
+  });
+
+  test('the page being hidden mid-drag puts the card back', async ({ page }) => {
+    await openHub(page);
+    const session = await touchSession(page);
+    const finger = await liftWithFinger(page, session);
+
+    // Chromium offers no CDP switch for a hidden page: `bringToFront` on another
+    // tab, `Page.setWebLifecycleState` and focus emulation all leave this one
+    // visible. So the document reports hidden for the one event the platform
+    // would fire, and the app's own handler is what has to react.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    });
+
+    await expect(page.locator('.home-game.is-lifted')).toHaveCount(0);
+    await expect(page.locator('.home-game-ghost')).toHaveCount(0);
+    await expect(page.locator('.home-grid .home-game')).toHaveCount(6);
+    expect((await readOrder(page)).order).toEqual(ORDER);
+    const stuck = await page.evaluate(() => Array.from(document.querySelectorAll('.home-grid .home-game'))
+      .filter((cover) => cover.style.position === 'fixed' || cover.style.transform).length);
+    expect(stuck, 'no card keeps the fixed layer after the page hides').toBe(0);
+
+    await session.end([finger]);
+  });
+
   test('a finger drags a cover into another slot and the arrangement keeps', async ({ page }) => {
     await page.addInitScript(() => {
       window.__pointerTypes = [];
