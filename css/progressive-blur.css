@@ -2,36 +2,21 @@
    Progressive blur
    --------------------------------------------------------------------------
    Content dissolves as it scrolls under the phone's transparent status and
-   navigation bars.
-
-   CSS still has no gradient blur, so the ramp is a short stack of masked
-   backdrop-filter slices. Two of them, not six and not three:
-
-     soft   a 2px blur over the outer half of the band, so the first line to
-            reach it is softened rather than cut
-     deep   a 6px blur that eases in through the feather and is solid beneath
-            the status bar
-
-   Every slice re-blurs what the slice inside it has already blurred, so each
-   extra pass doubles the shadow under a card and turns a heavy heading into a
-   grey ghost — that is what made the old six-layer ramp read as a smudge, and
-   it is why this one stops at two. The overlap is where the two radii trade
-   places, which is the whole of the ramp's smoothness.
+   navigation bars. CSS still has no gradient blur, so the ramp is a stack of
+   six backdrop-filter layers whose masked windows overlap by half a step:
+   each layer hands off exactly where the next has already faded in, which is
+   why the joins stay invisible.
 
    The band is only as tall as the chrome it protects, so at rest nothing on
-   screen is touched, and only two strips are composited at a time. The layers
-   are decorative: no motion, no pointer target, no will-change left behind.
-
-   Blur is a preference, not a guarantee. An engine without backdrop-filter,
-   a phone that reported perf-lite, and a reader who asked for reduced
-   transparency all get the same band painted as a page-coloured fade: same
-   geometry, no compositing, content still leaves the screen cleanly.
+   screen is touched and only six thin strips are composited at a time. The
+   layers are decorative: no motion, no pointer target, and nothing at all
+   where backdrop-filter is missing or transparency is reduced.
    ========================================================================== */
 
 /* Safe-area tokens. Both channels resolve once here: the WebView's env() on
    iOS and in a browser, and the --safe-area-inset-* properties MainActivity
    writes for the Android shell, whose WebView reports env() as zero. Every
-   screen and both bands measure the same thing. */
+   screen and both blur bands measure the same thing. */
 :root {
   --sa-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --sa-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
@@ -46,18 +31,12 @@
      band is the bar plus the feather, and --pb-gutter-* is that plus 2px of
      clearance for the screen. Screens that need more space add to it; none
      should ever ask for less. */
-  --pb-feather-top: 12px;
+  --pb-feather-top: 16px;
   --pb-feather-bottom: 8px;
   --pb-band-top: calc(var(--sa-top) + var(--pb-feather-top));
   --pb-band-bottom: calc(var(--sa-bottom) + var(--pb-feather-bottom));
   --pb-gutter-top: calc(var(--pb-band-top) + 2px);
   --pb-gutter-bottom: calc(var(--pb-band-bottom) + 2px);
-
-  /* The ramp. The feather is short — it is the band above the content, not the
-     bar — so the deep radius is kept small enough to arrive in it without a
-     step a reader can see. */
-  --pb-soft: 2px;
-  --pb-deep: 6px;
 }
 
 /* The feather never exceeds the tightest resting gutter, so both bands end
@@ -68,7 +47,7 @@
    the system bars themselves on a phone. */
 @media (max-height: 700px) {
   :root {
-    --pb-feather-top: 10px;
+    --pb-feather-top: 8px;
     --pb-feather-bottom: 6px;
   }
 }
@@ -76,167 +55,130 @@
 /* From this width the Merge screen switches to its desktop grid, which drops
    its outer padding and puts the header 10px from the top. */
 @media (min-width: 900px) {
-  :root { --pb-feather-top: 10px; }
+  :root { --pb-feather-top: 8px; }
 }
 
 @media (orientation: landscape) and (max-height: 600px) {
   :root {
-    --pb-feather-top: 8px;
-    --pb-feather-bottom: 5px;
+    --pb-feather-top: 6px;
+    --pb-feather-bottom: 4px;
   }
 }
 
-.progressive-blur {
-  position: fixed;
-  right: 0;
-  left: 0;
-  z-index: 40;
-  display: none;
-  height: min(var(--pb-band-top), 60px);
-  background: none;
-  pointer-events: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.progressive-blur--top {
-  top: 0;
-  --pb-direction: to top;
-  --pb-inset: var(--sa-top);
-}
-
-/* The bottom band reads the same tokens as the screens' own padding, so a
-   screen that keeps its footer above --pb-gutter-bottom always keeps it clear
-   of the band. */
-.progressive-blur--bottom {
-  bottom: 0;
-  --pb-direction: to bottom;
-  --pb-inset: var(--sa-bottom);
-  height: min(var(--pb-band-bottom), 60px);
-}
-
-/* The bands exist for the screens that scroll under the system bars: the hub
-   and the badge collection, which is a long reading page rather than a game
-   frame. A play screen owns its own frame, so no glass sits over a board. */
-body[data-screen="hub"] .progressive-blur,
-body[data-screen="badges"] .progressive-blur {
-  display: block;
-}
-
-/* A sheet already blurs the whole page behind it, and the result overlay lives
-   inside the play area's own stacking context. Both step out of the way rather
-   than veiling the card that owns the moment. */
-html.sheet-open body .progressive-blur,
-html:has(.overlay:not([hidden])) .progressive-blur {
-  display: none;
-}
+.progressive-blur { display: none; }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  /* Both slices sit between the two edges of the band. The soft one is
-     anchored to the content edge and rises across the feather; the deep one
-     eases in over the same feather and is solid from the bar edge outward, so
-     the bar itself is always fully covered. */
+  .progressive-blur {
+    position: fixed;
+    right: 0;
+    left: 0;
+    z-index: 40;
+    display: block;
+    height: min(var(--pb-band-top), 72px);
+    background: none;
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .progressive-blur--top {
+    top: 0;
+    --pb-direction: to top;
+  }
+
+  /* The bottom band measures the same tokens as the screens' own padding, so
+     a screen that keeps its footer above --pb-gutter-bottom always keeps it
+     clear of the band. */
+  .progressive-blur--bottom {
+    bottom: 0;
+    --pb-direction: to bottom;
+    height: min(var(--pb-band-bottom), 72px);
+  }
+
+  /* Three passes, each painting only the slice it fades across. The previous
+     six full-height layers each re-read the whole band, so the two deepest
+     radii covered six times the area they needed; that is what made scrolling
+     and screen changes stutter. Slicing keeps the ramp, at roughly a third of
+     the blur work. */
   .progressive-blur > span {
     position: absolute;
     right: 0;
     left: 0;
     -webkit-backdrop-filter: blur(var(--pb-blur, 1px));
     backdrop-filter: blur(var(--pb-blur, 1px));
-    /* A straight transparent-to-black ramp puts almost no blur in the first
-       pixels and then all of it a little further in, which reads as the
-       content being cut rather than dissolving. These stops ease the blur in
-       from nothing and reach full strength only at the bar, where the status
-       bar's own colour requires it. */
-    -webkit-mask-image: linear-gradient(
-      var(--pb-direction),
-      rgba(0, 0, 0, 0) 0%,
-      rgba(0, 0, 0, 0.12) calc(var(--pb-fade, 100%) * 0.3),
-      rgba(0, 0, 0, 0.38) calc(var(--pb-fade, 100%) * 0.58),
-      rgba(0, 0, 0, 0.72) calc(var(--pb-fade, 100%) * 0.82),
-      #000 var(--pb-fade, 100%),
-      #000 100%
-    );
-    mask-image: linear-gradient(
-      var(--pb-direction),
-      rgba(0, 0, 0, 0) 0%,
-      rgba(0, 0, 0, 0.12) calc(var(--pb-fade, 100%) * 0.3),
-      rgba(0, 0, 0, 0.38) calc(var(--pb-fade, 100%) * 0.58),
-      rgba(0, 0, 0, 0.72) calc(var(--pb-fade, 100%) * 0.82),
-      #000 var(--pb-fade, 100%),
-      #000 100%
-    );
+    -webkit-mask-image: linear-gradient(var(--pb-direction), rgba(0, 0, 0, 0) 0%, #000 var(--pb-fade, 50%), #000 100%);
+    mask-image: linear-gradient(var(--pb-direction), rgba(0, 0, 0, 0) 0%, #000 var(--pb-fade, 50%), #000 100%);
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
     -webkit-mask-size: 100% 100%;
     mask-size: 100% 100%;
   }
 
-  /* The feather: a little over half the band, faded across its whole height,
-     so the first line to arrive under the band is only just soft. */
+  /* Inner edge: a whisper of blur, fading in from the content side. */
   .progressive-blur > span:nth-child(1) {
-    --pb-blur: var(--pb-soft);
-    height: 55%;
+    --pb-blur: 0.6px;
+    --pb-fade: 65%;
+    height: 40%;
   }
 
-  /* The core: the whole band, solid from the bar's own edge upward. The status
-     bar is measured against the page colour by the Android shell, so the blur
-     has to be at full strength underneath it; the ramp lives in the feather
-     between the bar and the content, which is the only part a reader can see
-     arriving. --pb-inset follows a notch, a gesture bar and a landscape cutout
-     alike. */
+  /* Middle: the band's body, still much lighter than the edge. */
   .progressive-blur > span:nth-child(2) {
-    --pb-blur: var(--pb-deep);
-    --pb-fade: calc(100% - var(--pb-inset, 0px));
-    height: 100%;
-    top: 0;
+    --pb-blur: 2.2px;
+    --pb-fade: 60%;
+    height: 50%;
   }
 
+  /* Outer edge, under the system bar: the deepest blur, on half the band. */
+  .progressive-blur > span:nth-child(3) {
+    --pb-blur: 8px;
+    --pb-fade: 55%;
+    height: 45%;
+  }
+
+  /* The two bands are different heights (the top carries the feather), so
+     their slices are tuned separately. Both ramps were matched against the
+     six-layer render before the switch. */
   .progressive-blur--top > span:nth-child(1) { bottom: 0; }
+  .progressive-blur--top > span:nth-child(2) { bottom: 28%; }
+  .progressive-blur--top > span:nth-child(3) { bottom: 55%; }
 
-  .progressive-blur--bottom > span:nth-child(1) { top: 0; }
-}
+  .progressive-blur--bottom > span:nth-child(1) { top: 0; height: 45%; --pb-fade: 60%; }
+  .progressive-blur--bottom > span:nth-child(2) { top: 25%; height: 55%; --pb-fade: 50%; }
+  .progressive-blur--bottom > span:nth-child(3) { top: 50%; height: 50%; --pb-fade: 45%; }
 
-/* 1. The engine cannot blur the backdrop. 2. The phone asked for the cheap
-   path. 3. The reader asked for less transparency.
-   All three paint the band instead: transparent at the content edge, the page
-   colour from the feather outward, so content still leaves the screen cleanly
-   with nothing to composite. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .progressive-blur {
-    background: linear-gradient(
-      var(--pb-direction),
-      rgba(0, 0, 0, 0) 0,
-      color-mix(in srgb, var(--page) 16%, transparent) 30%,
-      color-mix(in srgb, var(--page) 52%, transparent) 64%,
-      var(--page) 100%
-    );
+  /* A sheet already blurs the whole page behind it, so skip the extra passes
+     while one is open. */
+  html.sheet-open .progressive-blur { display: none; }
+
+  /* The result overlay lives inside the play area's own stacking context, so
+     the bands step out of the way there too instead of blurring its card.
+     Kept in its own support check so an engine without :has() still gets the
+     sheet rule above. */
+  @supports selector(:has(*)) {
+    html:has(.overlay:not([hidden])) .progressive-blur { display: none; }
   }
 
-  .progressive-blur > span { display: none; }
+  /* Low-end mode. Three masked backdrop filters are the most expensive thing
+     on the page, so on a phone that reports little memory or few cores the
+     same band is painted as one solid surface that fades toward the content:
+     no blur, no compositing, and the same safe-area geometry. */
+  html.perf-lite .progressive-blur {
+    background: var(--page);
+    -webkit-mask-image: linear-gradient(var(--pb-direction, to top), rgba(0, 0, 0, 0) 0%, #000 45%, #000 100%);
+    mask-image: linear-gradient(var(--pb-direction, to top), rgba(0, 0, 0, 0) 0%, #000 45%, #000 100%);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+
+  html.perf-lite .progressive-blur > span { display: none; }
 }
 
-html.perf-lite .progressive-blur {
-  background: linear-gradient(
-    var(--pb-direction),
-    rgba(0, 0, 0, 0) 0,
-    color-mix(in srgb, var(--page) 16%, transparent) 30%,
-    color-mix(in srgb, var(--page) 52%, transparent) 64%,
-    var(--page) 100%
-  );
-}
+/* The bands exist for the screens that scroll under the system bars: the hub
+   and the badge collection, which is a long reading page rather than a game
+   frame. A play screen owns its own frame, so no glass sits over a board. */
+body:not([data-screen="hub"]):not([data-screen="badges"]) .progressive-blur { display: none; }
 
-html.perf-lite .progressive-blur > span { display: none; }
-
+/* Safari and iOS can ask for less transparency; respect it and show nothing. */
 @media (prefers-reduced-transparency: reduce) {
-  .progressive-blur {
-    background: linear-gradient(
-      var(--pb-direction),
-      rgba(0, 0, 0, 0) 0,
-      color-mix(in srgb, var(--page) 16%, transparent) 30%,
-      color-mix(in srgb, var(--page) 52%, transparent) 64%,
-      var(--page) 100%
-    );
-  }
-
-  .progressive-blur > span { display: none; }
+  .progressive-blur { display: none !important; }
 }

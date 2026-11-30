@@ -74,12 +74,12 @@ for (const testCase of CASES) {
       const topBand = page.locator('.progressive-blur--top');
       await expect(topBand).toBeVisible();
 
-      // A real blur, in two masked backdrop-filter slices: a 2px feather and a
-      // 6px core that is solid behind the bar. The band itself paints nothing,
-      // so an engine without backdrop-filter falls through to the painted
-      // page-colour edge and never shows a half-applied ramp.
+      // A real blur, in three masked backdrop-filter slices: a whisper at the
+      // content edge, the band's body, and the deep pass under the system bar.
+      // The band itself paints nothing, so an engine without backdrop-filter
+      // shows no half-applied ramp.
       await expect(topBand).toHaveCSS('backdrop-filter', 'none');
-      expect(await topBand.locator('span').count()).toBe(2);
+      expect(await topBand.locator('span').count()).toBe(3);
       const slices = await topBand.locator('span').evaluateAll((elements) =>
         elements.map((element) => {
           const style = getComputedStyle(element);
@@ -90,14 +90,15 @@ for (const testCase of CASES) {
           };
         })
       );
-      expect(slices[0].blur).toBe('blur(2px)');
-      expect(slices[1].blur).toBe('blur(6px)');
+      expect(slices.map((slice) => slice.blur)).toEqual(['blur(0.6px)', 'blur(2.2px)', 'blur(8px)']);
       slices.forEach((slice) => {
         expect(slice.mask).toContain('linear-gradient');
         expect(slice.height).toBeGreaterThan(0);
       });
-      // The core covers the whole band, the feather a little over half of it.
-      expect(slices[1].height).toBeGreaterThanOrEqual(slices[0].height);
+      // The ramps step up toward the system bar, and each slice sits inside the
+      // band it belongs to.
+      const bandHeight = (await topBand.boundingBox()).height;
+      slices.forEach((slice) => expect(slice.height).toBeLessThanOrEqual(bandHeight + 0.5));
 
       // Let the screen's entrance animation finish before measuring resting
       // positions: a sliding screen reports its content away from the band

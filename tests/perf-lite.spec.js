@@ -34,7 +34,8 @@ test('a phone with little memory gets the light paint path', async ({ page }) =>
       children: band.children.length,
       slices: Array.from(band.children).map((slice) => getComputedStyle(slice).display),
       blur: style.webkitBackdropFilter || style.backdropFilter,
-      background: style.backgroundImage,
+      background: style.backgroundColor,
+      mask: style.maskImage || style.webkitMaskImage,
       bandHeight: band.getBoundingClientRect().height,
       ticker: getComputedStyle(document.querySelector('.home-ticker-track')).animationName
     };
@@ -43,10 +44,13 @@ test('a phone with little memory gets the light paint path', async ({ page }) =>
   expect(state.lite).toBe(true);
   // The band keeps its geometry but is one painted gradient: no backdrop
   // filter to composite on a phone that cannot afford it.
-  expect(state.children).toBe(2);
+  expect(state.children).toBe(3);
   expect(state.slices.every((display) => display === 'none')).toBe(true);
   expect(state.blur === 'none' || state.blur === '').toBe(true);
-  expect(state.background).toContain('gradient');
+  // The light path paints one solid page-coloured surface, masked into the same
+  // ramp: no backdrop filter, no per-slice compositing.
+  expect(state.background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(state.mask).toContain('linear-gradient');
   expect(state.bandHeight).toBeGreaterThan(0);
   expect(state.ticker).toBe('none');
 });
@@ -74,7 +78,7 @@ test('a capable phone keeps the blurred band', async ({ page }) => {
   expect(state.display).not.toBe('none');
   // A capable phone keeps the real blur: two masked backdrop-filter slices and
   // no painted gradient behind them.
-  expect(state.slices).toEqual(['blur(2px)', 'blur(6px)']);
+  expect(state.slices).toEqual(['blur(0.6px)', 'blur(2.2px)', 'blur(8px)']);
   expect(state.softDisplay).not.toBe('none');
   expect(state.background === 'none' || state.background === '').toBe(true);
 });
