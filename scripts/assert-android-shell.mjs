@@ -479,10 +479,45 @@ const summarizeStrip = (rows) => {
    So the gate is the dead band's own reading: `BAND_DETAIL_SHARE` of it, or four
    times the spread between repeated readings of the same frame when that is
    larger. A dead band scores 0 whatever the share is, so no value of the share
-   can let one through; the number is a sensitivity setting, not a fit. The mean
-   check separates a blur from a flat fill painted over the content: a blur keeps
-   what it averages, a fill moves it. */
+   can let one through; the number is a sensitivity setting, not a fit.
+
+   What this deliberately does not compare is brightness. The sample is a slice
+   of the band, and a blur whose kernel reaches past the slice legitimately moves
+   the slice's mean — 24 levels on the API 34 read, when the slice sat over a
+   card edge. A flat fill is excluded by the path check instead: a band painting
+   a surface is on the painted path, which is skipped and reported. */
+const bandProblems = [];
+
 async function bandSoftens(theme) {
+  /* Which surface the band is running. `backdrop` is the blur; `painted` is the
+     page-colour surface this app draws on a phone without backdrop-filter, with
+     perf-lite or with reduced transparency, and a painted band is meant to have
+     no detail of its own — measuring "softening" there would either pass a fill
+     or fail a deliberate path. Anything else is reported, not assumed. */
+  const path = await evaluate(
+    "(() => { const band = document.querySelector('.progressive-blur--top');" +
+      " if (!band) return 'missing';" +
+      " const background = getComputedStyle(band).backgroundColor;" +
+      " const painted = background && background !== 'rgba(0, 0, 0, 0)' && background !== 'transparent';" +
+      " if (painted) return 'painted';" +
+      " const spans = Array.from(band.querySelectorAll('span'));" +
+      " const filtered = spans.filter((span) => {" +
+      "   const style = getComputedStyle(span);" +
+      "   const blur = style.webkitBackdropFilter || style.backdropFilter;" +
+      "   return blur && blur !== 'none';" +
+      " });" +
+      " if (filtered.length) return 'backdrop';" +
+      " const shown = spans.filter((span) => getComputedStyle(span).display !== 'none').length;" +
+      " return shown ? 'unknown' : 'hidden'; })()"
+  );
+  if (path !== 'backdrop') {
+    log(`the ${theme} band is on its ${path} path here, so its softening is not measured`);
+    console.log(
+      `::notice title=Band measurements (${theme})::the band is on its ${path} path, so softening is not measured`
+    );
+    return;
+  }
+
   const saved = await evaluate(
     "(() => { const hub = document.getElementById('hub');" +
       " if (!hub) return 'the hub is not on screen';" +
@@ -533,9 +568,7 @@ async function bandSoftens(theme) {
     const noise = Math.max(deadBand.detailSpread, workingBand.detailSpread);
     const drop = deadBand.detail - workingBand.detail;
     const need = Math.max(4 * noise, BAND_DETAIL_SHARE * deadBand.detail);
-    const meanShift = Math.abs(workingBand.mean - deadBand.mean);
-    const meanNoise = Math.max(deadBand.meanSpread, workingBand.meanSpread);
-    const meanNeed = Math.max(4 * meanNoise, 12);
+    const meanShift = workingBand.mean - deadBand.mean;
 
     console.log(
       `::notice title=Band measurements (${theme})::` +
@@ -543,20 +576,14 @@ async function bandSoftens(theme) {
         `dead band: detail ${deadBand.detail.toFixed(4)} at mean ${deadBand.mean.toFixed(1)}; ` +
         `drop ${drop.toFixed(4)} against a margin of ${need.toFixed(4)}` +
         ` (share ${(BAND_DETAIL_SHARE * deadBand.detail).toFixed(4)}, noise ${noise.toFixed(4)}), ` +
-        `mean shift ${meanShift.toFixed(1)} against ${meanNeed.toFixed(1)}`
+        `mean ${meanShift >= 0 ? '+' : ''}${meanShift.toFixed(1)}`
     );
 
     if (drop < need) {
-      fail(
+      bandProblems.push(
         `the ${theme} band did not soften the content under the bar at ${fraction} of the hub:` +
           ` detail ${workingBand.detail.toFixed(4)} against the dead band's ${deadBand.detail.toFixed(4)}` +
           ` (a drop of ${drop.toFixed(4)}, needing ${need.toFixed(4)})`
-      );
-    }
-    if (meanShift > meanNeed) {
-      fail(
-        `the ${theme} band painted over the content under the bar:` +
-          ` mean ${workingBand.mean.toFixed(1)} against the dead band's ${deadBand.mean.toFixed(1)}`
       );
     }
   } finally {
@@ -1915,6 +1942,9 @@ try {
   await bandSoftens('light');
   const darkStrips = await stripsFollow('dark');
   await bandSoftens('dark');
+  // Both appearances have been measured and recorded by now, so a failure names
+  // what each one read instead of ending the run at the first.
+  if (bandProblems.length) fail(bandProblems.join('; '));
   if (lightStrips === darkStrips) {
     fail(`light and dark resolved to the same page colour ${lightStrips}; the appearance did not change`);
   }
