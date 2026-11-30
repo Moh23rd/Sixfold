@@ -478,7 +478,7 @@ const summarizeStrip = (rows) => {
 
    So the gate is the dead band's own reading: `BAND_DETAIL_SHARE` of it, or four
    times the spread between repeated readings of the same frame when that is
-   larger. A dead band scores 0 whatever the share is, so no value of the share
+   larger, and never less than a hundredth of the strip's neighbouring pixels. A dead band scores 0 whatever the share is, so no value of the share
    can let one through; the number is a sensitivity setting, not a fit.
 
    What this deliberately does not compare is brightness. The sample is a slice
@@ -567,7 +567,10 @@ async function bandSoftens(theme) {
     const { fraction, deadBand, workingBand } = measured;
     const noise = Math.max(deadBand.detailSpread, workingBand.detailSpread);
     const drop = deadBand.detail - workingBand.detail;
-    const need = Math.max(4 * noise, BAND_DETAIL_SHARE * deadBand.detail);
+    // The absolute floor is what makes the share a sensitivity setting rather
+    // than a loophole: with 0.01 in the maximum, no value of the share — not even
+    // zero — can turn a dead band's zero drop into a pass.
+    const need = Math.max(4 * noise, BAND_DETAIL_SHARE * deadBand.detail, 0.01);
     const meanShift = workingBand.mean - deadBand.mean;
 
     console.log(
