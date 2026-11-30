@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { pngGrey } = require('./helpers');
+const { pngGrey, waitForEntrance } = require('./helpers');
 
 // Insets are applied through Chromium's own safe-area emulation, so env()
 // returns them exactly as the edge-to-edge WebView does on a phone.
@@ -158,7 +158,7 @@ test('the band ramps from the system bar to nothing at its inner edge', async ({
   // The launch cover paints over everything; the stripes have to be the
   // backdrop the band filters, not something hidden behind a splash.
   await expect(page.locator('#boot-splash')).toBeHidden();
-  await page.waitForTimeout(1200);
+  await waitForEntrance(page);
 
   const bandHeight = await page.evaluate(() => {
     // The hub is hidden, not removed: its layout (and the band's backdrop area)
@@ -172,7 +172,11 @@ test('the band ramps from the system bar to nothing at its inner edge', async ({
     document.body.appendChild(stripes);
     return document.querySelector('.progressive-blur--top').getBoundingClientRect().height;
   });
-  await page.waitForTimeout(300);
+  // Two frames: the stripes are in the DOM, and the band has repainted over
+  // them.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  );
 
   const shot = await page.screenshot({ clip: { x: 0, y: 0, width: 390, height: 200 } });
   const { width, height, grey } = pngGrey(shot);
