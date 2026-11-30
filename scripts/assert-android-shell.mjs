@@ -1518,7 +1518,12 @@ async function assertLegalReturn(kind) {
   const LEGAL_RETURN_PROBE_TIMEOUT = 3000;
   const returnStarted = Date.now();
   let stuckProbes = 0;
-  const state = await until(
+  // What the page said the last time it answered. A timeout here used to name
+  // only the wait, which cannot tell a back that never navigated from a hub
+  // that came back and never settled.
+  let lastSeen = null;
+  let lastProbeError = null;
+  const { value: state, error: returnError } = await waitFor(
     `the hub to return from the legal page (${via})`,
     async () => {
       let seen;
@@ -1528,14 +1533,25 @@ async function assertLegalReturn(kind) {
         // Counted, not swallowed: a return that needed many attempts has to say
         // whether it was the document or the renderer that was slow.
         if (/did not answer within/.test(error.message)) stuckProbes += 1;
+        lastProbeError = error.message;
         throw error;
       }
+      lastSeen = seen;
       const home = seen.path === '/' || /(^|\/)index\.html$/.test(seen.path);
       return home && seen.hub && seen.ready ? seen : null;
     },
     40000,
     300
   );
+  if (!state) {
+    fail(
+      `timed out after 40s waiting for the hub to return from the legal page (${via}); ` +
+        `the page last reported ${lastSeen ? JSON.stringify(lastSeen) : 'nothing'}` +
+        (lastProbeError ? `, the last probe failed: ${lastProbeError}` : '') +
+        (returnError ? `, the poll ended with: ${returnError.message}` : '') +
+        (stuckProbes ? `, after ${stuckProbes} probe(s) went unanswered` : '')
+    );
+  }
   // How much of the window the return actually used. The API 34 row timed out
   // here on the repeat after the platform removed the app, and without this
   // number a loaded runner and a genuinely slow return read the same.
