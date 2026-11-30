@@ -390,6 +390,138 @@ const RESTORE_BAND = "(() => {"
   + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
   + "})()";
 
+/* Same band lifted, same scroll position: the pair used to compare what the
+   band does to the content under the bar. */
+const HIDE_BAND = "(() => {"
+  + " const id = 'blur-probe-quiet';"
+  + " if (!document.getElementById(id)) {"
+  + "   const style = document.createElement('style');"
+  + "   style.id = id;"
+  + "   style.textContent = '.progressive-blur{display:none!important}';"
+  + "   document.head.appendChild(style);"
+  + " }"
+  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
+  + "})()";
+const SHOW_BAND = "(() => {"
+  + " const style = document.getElementById('blur-probe-quiet');"
+  + " if (style) style.remove();"
+  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
+  + "})()";
+
+/* How much detail the strip carries: the share of neighbouring samples whose
+   brightness jumps. Blurred content has soft transitions, so the share drops;
+   a band that paints nothing leaves it untouched, and one that paints a flat
+   fill takes it to zero. */
+function stripDetail(png) {
+  const from = Math.round(png.height * 0.006);
+  const to = Math.round(png.height * 0.038);
+  let edges = 0;
+  let pairs = 0;
+  let total = 0;
+  let samples = 0;
+  for (let y = from; y < to; y += 2) {
+    let previous = null;
+    for (let x = 0; x < png.width; x += 4) {
+      const at = y * png.width * png.bpp + x * png.bpp;
+      const lum = png.pixels[at] * 0.299 + png.pixels[at + 1] * 0.587 + png.pixels[at + 2] * 0.114;
+      total += lum;
+      samples += 1;
+      if (previous !== null) {
+        pairs += 1;
+        if (Math.abs(lum - previous) > 12) edges += 1;
+      }
+      previous = lum;
+    }
+  }
+  return { detail: pairs ? edges / pairs : 0, mean: samples ? total / samples : 0 };
+}
+
+async function captureStrip() {
+  if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
+  await requireAppOnScreen('reading the window strip');
+  const started = Date.now();
+  const png = decodePng(adbBuffer(['exec-out', 'screencap', '-p']));
+  if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
+  if (Date.now() - started > 12000) throw new Error('the screenshot took too long, so it is stale');
+  return png;
+}
+
+/* At rest the band sits on the page, and a blur of the page looks like the page.
+   Scrolled is where it has to work: content pushed under the bar has to arrive
+   softened, not sharp. The strip is read twice at the same scroll position, once
+   with the band and once with it lifted, and the detail that survives has to
+   drop. This is what a band that was "trying to be applied" fails: it either
+   paints nothing and reads identically, or paints a flat fill and reads empty. */
+async function bandSoftens(theme) {
+  const scrolled = await evaluate(
+    "(() => { const hub = document.getElementById('hub');" +
+      " if (!hub) return 'the hub is not on screen';" +
+      " window.__bandProbeScroll = hub.scrollTop;" +
+      " return ''; })()"
+  );
+  if (scrolled) fail(scrolled);
+
+  const scrollTo = async (fraction) => {
+    const moved = await evaluate(
+      "(() => { const hub = document.getElementById('hub');" +
+        ` hub.scrollTop = Math.round(hub.clientHeight * ${fraction});` +
+        " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done('')))); })()",
+      true
+    );
+    if (moved) fail(moved);
+    await wait(400);
+  };
+
+  try {
+    // A scroll position that leaves the strip on plain page has nothing to blur;
+    // the sample walks to the first one with a card under the bar.
+    let measured = null;
+    for (const fraction of [0.75, 0.55, 1.15]) {
+      await scrollTo(fraction);
+      const soft = stripDetail(await captureStrip());
+      const hidden = await evaluate(HIDE_BAND, true);
+      if (hidden) fail(hidden);
+      const sharp = stripDetail(await captureStrip());
+      const shown = await evaluate(SHOW_BAND, true);
+      if (shown) fail(shown);
+      log(
+        `the ${theme} strip at ${fraction} of the hub: detail ${soft.detail.toFixed(3)} at mean ${soft.mean.toFixed(1)},` +
+          ` against ${sharp.detail.toFixed(3)} at mean ${sharp.mean.toFixed(1)} lifted`
+      );
+      if (sharp.detail >= 0.02) {
+        measured = { soft, sharp };
+        break;
+      }
+    }
+    if (!measured) fail(`no scroll position put content under the ${theme} status bar to blur`);
+    const { soft, sharp } = measured;
+    if (soft.detail >= sharp.detail * 0.75) {
+      fail(
+        `the ${theme} band did not soften the content under the bar: detail ${soft.detail.toFixed(3)}` +
+          ` against ${sharp.detail.toFixed(3)} lifted`
+      );
+    }
+    // A blur keeps what it is averaging: a strip whose brightness moved is a fill
+    // painted over the content, not the content itself passed through a filter.
+    if (Math.abs(soft.mean - sharp.mean) > 8) {
+      fail(
+        `the ${theme} band painted over the content under the bar: mean ${soft.mean.toFixed(1)}` +
+          ` against ${sharp.mean.toFixed(1)} lifted`
+      );
+    }
+  } finally {
+    try {
+      await evaluate(
+        "(() => { const hub = document.getElementById('hub');" +
+          " if (hub && typeof window.__bandProbeScroll === 'number') hub.scrollTop = window.__bandProbeScroll;" +
+          " return ''; })()"
+      );
+    } catch (error) {
+      /* the next attach re-reads the page */
+    }
+  }
+}
+
 async function awaitStrip(expected, what, timeoutMs = 30000) {
   const deadline = Date.now() + timeoutMs;
   let seen = null;
@@ -1729,7 +1861,9 @@ try {
   }
 
   const lightStrips = await stripsFollow('light');
+  await bandSoftens('light');
   const darkStrips = await stripsFollow('dark');
+  await bandSoftens('dark');
   if (lightStrips === darkStrips) {
     fail(`light and dark resolved to the same page colour ${lightStrips}; the appearance did not change`);
   }
