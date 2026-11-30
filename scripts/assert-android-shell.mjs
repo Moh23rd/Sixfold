@@ -1497,6 +1497,41 @@ function returnState(timeoutMs = 20000) {
   );
 }
 
+/* What the platform had focused when a back press did not reach the app, and
+   what its input dispatcher was doing with the key. A press delivered to another
+   window and a press dispatched nowhere read the same from the page: both leave
+   it sitting there with no marker. The dumps are the difference, so a red row
+   carries them next to the logcat instead of leaving the next reader to guess. */
+function writeBackPressInputState() {
+  const read = (command) => {
+    try {
+      return adb(['shell', command], 20000).trim();
+    } catch (error) {
+      return `(the read failed: ${error.message})`;
+    }
+  };
+  // `|| true` keeps a grep with no match from turning into a failed adb call.
+  const focus = read(
+    "dumpsys window | grep -aE 'mCurrentFocus|mFocusedApp|mFocusedWindow|mInputMethodTarget' || true"
+  );
+  const dispatcher = read(
+    "dumpsys input | grep -aE 'FocusedApplications|FocusedWindows|PendingEvent|InboundQueue|RecentQueue|Dropped' " +
+      '| head -n 120 || true'
+  );
+  const text =
+    `--- focused window, after the back press went unheard ---\n${focus || '(no focused-window line)'}\n\n` +
+    `--- input dispatcher ---\n${dispatcher || '(no dispatcher line)'}\n`;
+  log('the platform at the missed back press:');
+  for (const line of focus.split('\n')) if (line.trim()) log(`  ${line}`);
+  const dir = process.env.SMOKE_FAILURE_DIR;
+  if (!dir) return;
+  try {
+    writeFileSync(join(dir, 'back-press-input.txt'), text);
+  } catch (error) {
+    console.error(`::warning::could not write the back-press input state to ${dir}: ${error.message}`);
+  }
+}
+
 async function assertLegalReturn(kind) {
   const via = kind === 'back' ? 'system back' : 'the page link';
   await openAboutForLegal();
@@ -1572,6 +1607,7 @@ async function assertLegalReturn(kind) {
       100
     );
     if (!heard.value) {
+      writeBackPressInputState();
       const detail = BACK_SELFTEST
         ? `The ${BACK_SELFTEST_MARK}'s adb wrapper accepted KEYCODE_BACK and sent nothing, so no press could arrive and the row ` +
           'fails here rather than passing without one. The shell'
