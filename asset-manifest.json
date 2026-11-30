@@ -2,8 +2,8 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 122737,
-      "sha256": "ad03e0375e0eb11ccb95f91b90cb2534b2ab36edfd9ef8b2931cb01740fedaf1"
+      "bytes": 122628,
+      "sha256": "d82ff59255333bffe1dff4829eeb40becbdbe966ffce98e082477cc981820d31"
     },
     {
       "path": "licenses.html",

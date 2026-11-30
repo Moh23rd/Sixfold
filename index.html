@@ -369,33 +369,37 @@
   </script>
   <script>
     (function () {
-      // A budget phone should not pay for three masked backdrop filters or a
-      // long hero build. Decide before the stylesheets arrive, so the first
-      // paint is already the version the device will keep using.
+      // The band is three masked backdrop filters on a strip that never grows
+      // past 72px — a surface a WebView that supports backdrop-filter
+      // composites without trouble. The memory and core counts used to take
+      // that band away from 4 GB phones that painted it fine, which is the
+      // "it is trying and nothing happens" the phone reported. Only an explicit
+      // request drops to the painted surface now: save-data, or ?perf=lite.
       var root = document.documentElement;
       var lite = false;
+      var why = 'default';
       try {
-        var mem = navigator.deviceMemory;
-        var cpu = navigator.hardwareConcurrency;
         var conn = navigator.connection || {};
-        var fewCores = typeof cpu === 'number' && cpu > 0 && cpu <= 4;
-        var tinyRam = typeof mem === 'number' && mem > 0 && mem <= 2;
-        // A 4 GB desktop with four cores is not a budget phone. The memory
-        // heuristic only applies to a phone-shaped pointer or viewport;
-        // save-data still applies everywhere.
-        var phoneShape = window.matchMedia && (
-          window.matchMedia('(pointer: coarse)').matches ||
-          window.matchMedia('(max-width: 640px)').matches
-        );
-        var smallPhone = typeof mem === 'number' && mem > 0 && mem <= 4 && fewCores && phoneShape;
-        lite = tinyRam || smallPhone || conn.saveData === true;
+        if (conn.saveData === true) {
+          lite = true;
+          why = 'save-data';
+        }
         var forced = /[?&]perf=(lite|full)/.exec(window.location.search);
-        if (forced) lite = forced[1] === 'lite';
+        if (forced) {
+          lite = forced[1] === 'lite';
+          why = lite ? 'forced-lite' : 'forced-full';
+        }
       } catch (err) {}
       root.classList.toggle('perf-lite', lite);
       window.MergePerf = {
         lite: lite,
-        setLite: function (on) { root.classList.toggle('perf-lite', Boolean(on)); }
+        why: why,
+        setLite: function (on, reason) {
+          var next = Boolean(on);
+          window.MergePerf.lite = next;
+          window.MergePerf.why = typeof reason === 'string' ? reason : next ? 'set-lite' : 'set-full';
+          root.classList.toggle('perf-lite', next);
+        }
       };
     })();
   </script>
