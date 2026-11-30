@@ -75,7 +75,7 @@ for (const testCase of CASES) {
       await expect(topBand).toBeVisible();
 
       // A real blur, in two masked backdrop-filter slices: a 2px feather and a
-      // 9px core that is solid behind the bar. The band itself paints nothing,
+      // 6px core that is solid behind the bar. The band itself paints nothing,
       // so an engine without backdrop-filter falls through to the painted
       // page-colour edge and never shows a half-applied ramp.
       await expect(topBand).toHaveCSS('backdrop-filter', 'none');
@@ -91,7 +91,7 @@ for (const testCase of CASES) {
         })
       );
       expect(slices[0].blur).toBe('blur(2px)');
-      expect(slices[1].blur).toBe('blur(9px)');
+      expect(slices[1].blur).toBe('blur(6px)');
       slices.forEach((slice) => {
         expect(slice.mask).toContain('linear-gradient');
         expect(slice.height).toBeGreaterThan(0);

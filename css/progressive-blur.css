@@ -7,10 +7,10 @@
    CSS still has no gradient blur, so the ramp is a short stack of masked
    backdrop-filter slices. Two of them, not six and not three:
 
-     soft   a 2px blur over the lower two thirds, so the first line to reach
-            the band is softened rather than cut
-     deep   a 9px blur ramped across the whole band, reaching full strength
-            only at the screen edge
+     soft   a 2px blur over the outer half of the band, so the first line to
+            reach it is softened rather than cut
+     deep   a 6px blur that eases in through the feather and is solid beneath
+            the status bar
 
    Every slice re-blurs what the slice inside it has already blurred, so each
    extra pass doubles the shadow under a card and turns a heavy heading into a
@@ -46,17 +46,18 @@
      band is the bar plus the feather, and --pb-gutter-* is that plus 2px of
      clearance for the screen. Screens that need more space add to it; none
      should ever ask for less. */
-  --pb-feather-top: 10px;
-  --pb-feather-bottom: 7px;
+  --pb-feather-top: 12px;
+  --pb-feather-bottom: 8px;
   --pb-band-top: calc(var(--sa-top) + var(--pb-feather-top));
   --pb-band-bottom: calc(var(--sa-bottom) + var(--pb-feather-bottom));
   --pb-gutter-top: calc(var(--pb-band-top) + 2px);
   --pb-gutter-bottom: calc(var(--pb-band-bottom) + 2px);
 
-  /* The ramp. The feather is tall enough that a 2px blur has somewhere to
-     arrive from, and the deep radius is the bar's own, not the feather's. */
+  /* The ramp. The feather is short — it is the band above the content, not the
+     bar — so the deep radius is kept small enough to arrive in it without a
+     step a reader can see. */
   --pb-soft: 2px;
-  --pb-deep: 9px;
+  --pb-deep: 6px;
 }
 
 /* The feather never exceeds the tightest resting gutter, so both bands end
@@ -67,21 +68,21 @@
    the system bars themselves on a phone. */
 @media (max-height: 700px) {
   :root {
-    --pb-feather-top: 8px;
-    --pb-feather-bottom: 5px;
+    --pb-feather-top: 10px;
+    --pb-feather-bottom: 6px;
   }
 }
 
 /* From this width the Merge screen switches to its desktop grid, which drops
    its outer padding and puts the header 10px from the top. */
 @media (min-width: 900px) {
-  :root { --pb-feather-top: 8px; }
+  :root { --pb-feather-top: 10px; }
 }
 
 @media (orientation: landscape) and (max-height: 600px) {
   :root {
-    --pb-feather-top: 6px;
-    --pb-feather-bottom: 4px;
+    --pb-feather-top: 8px;
+    --pb-feather-bottom: 5px;
   }
 }
 
@@ -101,6 +102,7 @@
 .progressive-blur--top {
   top: 0;
   --pb-direction: to top;
+  --pb-inset: var(--sa-top);
 }
 
 /* The bottom band reads the same tokens as the screens' own padding, so a
@@ -109,6 +111,7 @@
 .progressive-blur--bottom {
   bottom: 0;
   --pb-direction: to bottom;
+  --pb-inset: var(--sa-bottom);
   height: min(var(--pb-band-bottom), 60px);
 }
 
@@ -130,44 +133,36 @@ html:has(.overlay:not([hidden])) .progressive-blur {
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   /* Both slices sit between the two edges of the band. The soft one is
-     anchored to the content edge and rises across the feather; the deep one is
-     anchored to the bar edge and reaches a quarter of the way in, so the bar
-     itself is always fully covered. */
+     anchored to the content edge and rises across the feather; the deep one
+     eases in over the same feather and is solid from the bar edge outward, so
+     the bar itself is always fully covered. */
   .progressive-blur > span {
     position: absolute;
     right: 0;
     left: 0;
     -webkit-backdrop-filter: blur(var(--pb-blur, 1px));
     backdrop-filter: blur(var(--pb-blur, 1px));
-    /* The ramp runs the whole band, not just the feather. A straight
-       transparent-to-black gradient is a line — almost no blur at the content
-       edge, then all of it a few pixels later — and a ramp that finishes at the
-       bar edge leaves 9px of blur collapsing over 12px, which a reader sees as
-       the content being cut. These stops ease in from nothing, hold most of
-       the band below a third strength and only firm up under the bar. The
-       last stop lands just inside the screen edge rather than on it: a pixel
-       of partial mask over pure page colour rounds a step off the bar, and
-       the shell measures the bar against that colour exactly. */
+    /* A straight transparent-to-black ramp puts almost no blur in the first
+       pixels and then all of it a little further in, which reads as the
+       content being cut rather than dissolving. These stops ease the blur in
+       from nothing and reach full strength only at the bar, where the status
+       bar's own colour requires it. */
     -webkit-mask-image: linear-gradient(
       var(--pb-direction),
       rgba(0, 0, 0, 0) 0%,
-      rgba(0, 0, 0, 0.04) 16%,
-      rgba(0, 0, 0, 0.12) 34%,
-      rgba(0, 0, 0, 0.28) 53%,
-      rgba(0, 0, 0, 0.52) 72%,
-      rgba(0, 0, 0, 0.78) 88%,
-      #000 94%,
+      rgba(0, 0, 0, 0.12) calc(var(--pb-fade, 100%) * 0.3),
+      rgba(0, 0, 0, 0.38) calc(var(--pb-fade, 100%) * 0.58),
+      rgba(0, 0, 0, 0.72) calc(var(--pb-fade, 100%) * 0.82),
+      #000 var(--pb-fade, 100%),
       #000 100%
     );
     mask-image: linear-gradient(
       var(--pb-direction),
       rgba(0, 0, 0, 0) 0%,
-      rgba(0, 0, 0, 0.04) 16%,
-      rgba(0, 0, 0, 0.12) 34%,
-      rgba(0, 0, 0, 0.28) 53%,
-      rgba(0, 0, 0, 0.52) 72%,
-      rgba(0, 0, 0, 0.78) 88%,
-      #000 94%,
+      rgba(0, 0, 0, 0.12) calc(var(--pb-fade, 100%) * 0.3),
+      rgba(0, 0, 0, 0.38) calc(var(--pb-fade, 100%) * 0.58),
+      rgba(0, 0, 0, 0.72) calc(var(--pb-fade, 100%) * 0.82),
+      #000 var(--pb-fade, 100%),
       #000 100%
     );
     -webkit-mask-repeat: no-repeat;
@@ -180,14 +175,18 @@ html:has(.overlay:not([hidden])) .progressive-blur {
      so the first line to arrive under the band is only just soft. */
   .progressive-blur > span:nth-child(1) {
     --pb-blur: var(--pb-soft);
-    height: 62%;
+    height: 55%;
   }
 
-  /* The core: the whole band, reaching the deep radius only at the screen
-     edge. Most of the band therefore sits under a third of 9px, which is what
-     lets a card travel from sharp to swallowed without an edge to cross. */
+  /* The core: the whole band, solid from the bar's own edge upward. The status
+     bar is measured against the page colour by the Android shell, so the blur
+     has to be at full strength underneath it; the ramp lives in the feather
+     between the bar and the content, which is the only part a reader can see
+     arriving. --pb-inset follows a notch, a gesture bar and a landscape cutout
+     alike. */
   .progressive-blur > span:nth-child(2) {
     --pb-blur: var(--pb-deep);
+    --pb-fade: calc(100% - var(--pb-inset, 0px));
     height: 100%;
     top: 0;
   }
