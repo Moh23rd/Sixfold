@@ -510,10 +510,45 @@ async function bandSoftens(theme) {
       " const shown = spans.filter((span) => getComputedStyle(span).display !== 'none').length;" +
       " return shown ? 'unknown' : 'hidden'; })()"
   );
-  if (path !== 'backdrop') {
-    log(`the ${theme} band is on its ${path} path here, so its softening is not measured`);
+  /* A phone that reports little memory or few cores takes the low-end path on
+     purpose: the band is one painted page-colour surface that fades toward the
+     content, with no blur at all. The API 34 image takes it, and so will a
+     4 GB / four-core phone. That path is recorded here — it is the answer to
+     "the band looks like it is trying and doing nothing" — and then the app is
+     switched to its full path with the hook it already exposes, so the blur
+     this branch is about is the thing being measured. */
+  let started = path;
+  if (path === 'painted') {
+    const contract = await evaluate(
+      "(() => { const band = document.querySelector('.progressive-blur--top');" +
+        " const painted = getComputedStyle(band).backgroundColor;" +
+        " const spans = Array.from(band.querySelectorAll('span')).filter((span) => getComputedStyle(span).display !== 'none').length;" +
+        " if (spans) return 'the low-end band still shows its blur slices';" +
+        " if (!painted || painted === 'rgba(0, 0, 0, 0)') return 'the low-end band paints nothing';" +
+        " window.__bandProbeLite = window.MergePerf ? window.MergePerf.lite : null;" +
+        " return ''; })()"
+    );
+    if (contract) fail(`the ${theme} band is on its low-end path and ${contract}`);
+    const switched = await evaluate(
+      "(() => { if (!window.MergePerf || typeof window.MergePerf.setLite !== 'function') return 'the app exposes no path switch';" +
+        " window.MergePerf.setLite(false);" +
+        " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done('')))); })()",
+      true
+    );
+    if (switched) fail(switched);
+    started = await evaluate(
+      "(() => { const band = document.querySelector('.progressive-blur--top');" +
+        " const spans = Array.from(band.querySelectorAll('span'));" +
+        " const filtered = spans.filter((span) => { const style = getComputedStyle(span);" +
+        "   const blur = style.webkitBackdropFilter || style.backdropFilter; return blur && blur !== 'none'; });" +
+        " return filtered.length ? 'backdrop' : getComputedStyle(band).display === 'none' ? 'hidden' : 'unknown'; })()"
+    );
+  }
+  if (started !== 'backdrop') {
+    log(`the ${theme} band is on its ${started} path on this device, so its softening cannot be measured`);
     console.log(
-      `::notice title=Band measurements (${theme})::the band is on its ${path} path, so softening is not measured`
+      `::notice title=Band measurements (${theme})::the band chose its ${path} path on this device and ` +
+        `reports ${started} once switched to full, so softening is not measured`
     );
     return;
   }
@@ -575,6 +610,7 @@ async function bandSoftens(theme) {
 
     console.log(
       `::notice title=Band measurements (${theme})::` +
+        `the device chose its ${path} path${path === 'painted' ? ' (low-end, forced to full for this read)' : ''}; ` +
         `working band: detail ${workingBand.detail.toFixed(4)} at mean ${workingBand.mean.toFixed(1)}; ` +
         `dead band: detail ${deadBand.detail.toFixed(4)} at mean ${deadBand.mean.toFixed(1)}; ` +
         `drop ${drop.toFixed(4)} against a margin of ${need.toFixed(4)}` +
@@ -594,6 +630,9 @@ async function bandSoftens(theme) {
       await evaluate(
         "(() => { const hub = document.getElementById('hub');" +
           " if (hub && typeof window.__bandProbeScroll === 'number') hub.scrollTop = window.__bandProbeScroll;" +
+          " if (window.MergePerf && typeof window.MergePerf.setLite === 'function' &&" +
+          "     typeof window.__bandProbeLite === 'boolean') window.MergePerf.setLite(window.__bandProbeLite);" +
+          " window.__bandProbeLite = null;" +
           " return ''; })()"
       );
     } catch (error) {
