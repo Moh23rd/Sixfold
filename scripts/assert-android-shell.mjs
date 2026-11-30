@@ -1997,7 +1997,7 @@ try {
         ` const end = last + ${ms};` +
         " const step = (now) => { gaps.push(now - last); last = now;" +
         "   if (now < end) requestAnimationFrame(step); else done(gaps); };" +
-        " requestAnimationFrame(step); })()",
+        " requestAnimationFrame(step); })",
       true
     );
   const frameStats = (gaps) => {
