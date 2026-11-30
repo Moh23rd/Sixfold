@@ -96,7 +96,7 @@ test('a 4 GB four-core phone keeps the blurred band', async ({ page }) => {
   expect(state.display).not.toBe('none');
   // The device's own choice is the real blur: three masked backdrop-filter
   // slices and no painted gradient behind them.
-  expect(state.slices).toEqual(['blur(0.6px)', 'blur(2.2px)', 'blur(8px)']);
+  expect(state.slices).toEqual(['blur(1.6px)', 'blur(4.5px)', 'blur(11px)']);
   expect(state.softDisplay).not.toBe('none');
   expect(state.background === 'none' || state.background === '').toBe(true);
 });

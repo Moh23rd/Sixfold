@@ -234,12 +234,14 @@
         -webkit-mask-size: 100% 100%;
         mask-size: 100% 100%;
       }
-      .edge-blur--top > span:nth-child(1) { bottom: 0; height: 40%; --edge-blur: 0.6px; --edge-fade: 65%; }
-      .edge-blur--top > span:nth-child(2) { bottom: 28%; height: 50%; --edge-blur: 2.2px; --edge-fade: 60%; }
-      .edge-blur--top > span:nth-child(3) { bottom: 55%; height: 45%; --edge-blur: 8px; --edge-fade: 55%; }
-      .edge-blur--bottom > span:nth-child(1) { top: 0; height: 45%; --edge-blur: 0.6px; --edge-fade: 60%; }
-      .edge-blur--bottom > span:nth-child(2) { top: 25%; height: 55%; --edge-blur: 2.2px; --edge-fade: 50%; }
-      .edge-blur--bottom > span:nth-child(3) { top: 50%; height: 50%; --edge-blur: 8px; --edge-fade: 45%; }
+      /* The same three-layer ramp as the app: each layer hangs off the bar and
+         fades out toward the content, so the blur compounds at the edge and
+         reaches zero at the band's inner edge. */
+      .edge-blur--top > span { top: 0; }
+      .edge-blur--bottom > span { bottom: 0; }
+      .edge-blur > span:nth-child(1) { height: 100%; --edge-blur: 1.6px; --edge-fade: 78%; }
+      .edge-blur > span:nth-child(2) { height: 68%; --edge-blur: 4.5px; --edge-fade: 62%; }
+      .edge-blur > span:nth-child(3) { height: 40%; --edge-blur: 11px; --edge-fade: 55%; }
     }
     @media (prefers-reduced-transparency: reduce) {
       .edge-blur { display: none !important; }

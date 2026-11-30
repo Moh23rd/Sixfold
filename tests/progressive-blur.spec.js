@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { pngGrey } = require('./helpers');
 
 // Insets are applied through Chromium's own safe-area emulation, so env()
 // returns them exactly as the edge-to-edge WebView does on a phone.
@@ -90,15 +91,25 @@ for (const testCase of CASES) {
           };
         })
       );
-      expect(slices.map((slice) => slice.blur)).toEqual(['blur(0.6px)', 'blur(2.2px)', 'blur(8px)']);
+      expect(slices.map((slice) => slice.blur)).toEqual(['blur(1.6px)', 'blur(4.5px)', 'blur(11px)']);
       slices.forEach((slice) => {
         expect(slice.mask).toContain('linear-gradient');
         expect(slice.height).toBeGreaterThan(0);
       });
-      // The ramps step up toward the system bar, and each slice sits inside the
-      // band it belongs to.
+      // The ramp hangs off the system bar: the lightest layer spans the band,
+      // the next two cover less of it, and the deepest is only the outer 40%.
+      // That is what compounds the blur at the bar and thins it to nothing at
+      // the band's inner edge, instead of one deep pass with a cut-off.
       const bandHeight = (await topBand.boundingBox()).height;
       slices.forEach((slice) => expect(slice.height).toBeLessThanOrEqual(bandHeight + 0.5));
+      expect(slices[0].height).toBeGreaterThan(slices[1].height);
+      expect(slices[1].height).toBeGreaterThan(slices[2].height);
+      expect(slices[0].height).toBeCloseTo(bandHeight, 0);
+      const anchored = await topBand.locator('span').evaluateAll((elements) =>
+        elements.map((element) => Math.round(element.getBoundingClientRect().top))
+      );
+      expect(new Set(anchored)).toEqual(new Set([Math.round(anchored[0])]));
+      expect(anchored[0]).toBe(Math.round((await topBand.boundingBox()).y));
 
       // Let the screen's entrance animation finish before measuring resting
       // positions: a sliding screen reports its content away from the band
@@ -130,6 +141,72 @@ for (const testCase of CASES) {
   }
 }
 
+// The band is a ramp, not a pane of glass: strongest at the system bar, thinning
+// to nothing at its inner edge, so a row of controls fades under the chrome
+// instead of meeting a line. A striped surface is put behind the band and the
+// contrast of each band row is read back from a screenshot: washed out at the
+// bar, rising monotonically down the band, and back to the stripes' own contrast
+// a few pixels below it. Shape only — no absolute level that could be fitted.
+test('the band ramps from the system bar to nothing at its inner edge', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { top: 47, bottom: 34, left: 0, right: 0 }
+  });
+  await page.goto('/');
+  await expect(page.locator('.progressive-blur--top')).toBeVisible();
+  // The launch cover paints over everything; the stripes have to be the
+  // backdrop the band filters, not something hidden behind a splash.
+  await expect(page.locator('#boot-splash')).toBeHidden();
+  await page.waitForTimeout(1200);
+
+  const bandHeight = await page.evaluate(() => {
+    // The hub is hidden, not removed: its layout (and the band's backdrop area)
+    // stays, and the stripes are the only thing under the band.
+    const hub = document.getElementById('hub');
+    if (hub) hub.style.visibility = 'hidden';
+    const stripes = document.createElement('div');
+    stripes.style.cssText =
+      'position:fixed;left:0;right:0;top:0;height:200px;z-index:1;pointer-events:none;' +
+      'background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px);';
+    document.body.appendChild(stripes);
+    return document.querySelector('.progressive-blur--top').getBoundingClientRect().height;
+  });
+  await page.waitForTimeout(300);
+
+  const shot = await page.screenshot({ clip: { x: 0, y: 0, width: 390, height: 200 } });
+  const { width, height, grey } = pngGrey(shot);
+  const contrastAt = (cssY) => {
+    const y = Math.round(cssY);
+    if (y < 0 || y >= height) return NaN;
+    let sum = 0;
+    let sumSq = 0;
+    let count = 0;
+    for (let x = Math.round(width * 0.1); x < Math.round(width * 0.9); x += 1) {
+      const value = grey[y * width + x];
+      sum += value;
+      sumSq += value * value;
+      count += 1;
+    }
+    const mean = sum / count;
+    return Math.sqrt(Math.max(0, sumSq / count - mean * mean));
+  };
+
+  const crisp = contrastAt(bandHeight + 3);
+  expect(crisp).toBeGreaterThan(60);
+  const ramp = [0.1, 0.3, 0.5, 0.7, 0.9, 0.98].map((fraction) => contrastAt(bandHeight * fraction));
+
+  // Under the bar the stripes are washed out entirely.
+  expect(ramp[0]).toBeLessThan(crisp * 0.25);
+  // Each step toward the content is at least as sharp as the one above it, so
+  // the hand-off between layers never steps backwards into a visible line.
+  for (let index = 1; index < ramp.length; index += 1) {
+    expect(ramp[index]).toBeGreaterThanOrEqual(ramp[index - 1] - crisp * 0.02);
+  }
+  // And it has fully let go by the band's inner edge.
+  expect(ramp[ramp.length - 1]).toBeGreaterThan(crisp * 0.8);
+});
+
 // The standalone legal page has its own edge blur because it does not load the
 // app shell. The GPL is kept behind a native disclosure so the page opens on
 // the licenses that are actually short enough to scan.
@@ -144,7 +221,7 @@ test('the legal page blurs its edges and keeps the GPL collapsible', async ({ pa
   const details = page.locator('#gpl-text');
   await expect(details).not.toHaveAttribute('open', '');
   await expect(page.locator('.edge-blur--top')).toBeVisible();
-  await expect(page.locator('.edge-blur--top > span').first()).toHaveCSS('backdrop-filter', 'blur(0.6px)');
+  await expect(page.locator('.edge-blur--top > span').first()).toHaveCSS('backdrop-filter', 'blur(1.6px)');
   // Each band feathers toward its own edge. Reusing the top band's direction
   // left the navigation bar sharp and peaked the blur mid-band.
   const direction = await page.locator('.edge-blur--bottom').evaluate((el) =>

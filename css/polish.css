@@ -1357,10 +1357,10 @@ html.home-build .home-six-caption { animation-delay: 340ms; }
    Low-end mode
    --------------------------------------------------------------------------
    `html.perf-lite` is set before the first paint by the inline script in
-   index.html when the phone reports 2 GB of memory or fewer, four threads or
-   fewer, or a data saver. It keeps every shape, colour and spacing; it only
-   drops the full-screen backdrop blurs and the blurred arrival, which are the
-   effects a weak GPU cannot composite at 60fps.
+   index.html when the reader asked to save data, or asked for the light path
+   with `?perf=lite`. Memory and thread counts no longer choose it: a phone that
+   can composite keeps its glass. It keeps every shape, colour and spacing; it
+   only drops the full-screen backdrop blurs and the blurred arrival.
    ========================================================================== */
 
 html.perf-lite .overlay,

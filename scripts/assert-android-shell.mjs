@@ -1982,6 +1982,90 @@ try {
   // Both appearances have been measured and recorded by now, so a failure names
   // what each one read instead of ending the run at the first.
   if (bandProblems.length) fail(bandProblems.join('; '));
+
+  /* What the always-on work costs. The band, the ticker, the About sheet's
+     scrim and the theme crossfade used to be skipped on a phone reporting
+     little memory or few cores; on this image they all run. Frame gaps from
+     the page's own rAF clock are the cheapest honest read of it: a compositor
+     that cannot keep up shows up here whatever painted the frame. Reported as
+     numbers, not gated: an absolute frame budget on a software-rasterised
+     two-core emulator would measure the emulator, and the band's own gate is
+     the softening measurement above. */
+  const frameSample = (ms) =>
+    evaluate(
+      "new Promise((done) => { const gaps = []; let last = performance.now();" +
+        ` const end = last + ${ms};` +
+        " const step = (now) => { gaps.push(now - last); last = now;" +
+        "   if (now < end) requestAnimationFrame(step); else done(gaps); };" +
+        " requestAnimationFrame(step); })()",
+      true
+    );
+  const frameStats = (gaps) => {
+    const sorted = gaps.slice().sort((a, b) => a - b);
+    const at = (share) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
+    return {
+      frames: gaps.length,
+      p50: at(0.5),
+      p95: at(0.95),
+      max: sorted[sorted.length - 1],
+      slow: gaps.filter((gap) => gap > 25).length / gaps.length
+    };
+  };
+  const describeCost = (name, stats) =>
+    `${name}: p50 ${stats.p50.toFixed(1)}ms, p95 ${stats.p95.toFixed(1)}ms, ` +
+    `max ${stats.max.toFixed(1)}ms, ${Math.round(stats.slow * 100)}% over 25ms (${stats.frames} frames)`;
+
+  await evaluate(
+    "(() => { const hub = document.getElementById('hub');" +
+      " if (!hub) return 'the hub is not on screen'; hub.scrollTop = Math.round(hub.clientHeight * 0.55);" +
+      " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done('')))); })()",
+    true
+  );
+  await wait(300);
+  const costLive = frameStats(await frameSample(1200));
+  const hiddenForCost = await evaluate(HIDE_BAND, true);
+  if (hiddenForCost) fail(hiddenForCost);
+  const costLifted = frameStats(await frameSample(1200));
+  const shownForCost = await evaluate(SHOW_BAND, true);
+  if (shownForCost) fail(shownForCost);
+
+  const costSheetOpened = await evaluate(
+    "(() => { const button = document.getElementById('hub-about');" +
+      " if (!button) return 'the hub has no about button'; button.click(); return ''; })()"
+  );
+  if (costSheetOpened) fail(costSheetOpened);
+  await wait(700);
+  const costSheet = frameStats(await frameSample(1200));
+  const costSheetClosed = await evaluate(
+    "(() => { const done = document.querySelector('#about .sheet-done');" +
+      " if (!done) return 'the About sheet has no done button'; done.click(); return ''; })()"
+  );
+  if (costSheetClosed) fail(costSheetClosed);
+  await wait(700);
+
+  const costTheme = await evaluate("document.documentElement.dataset.theme");
+  const toggled = await evaluate("(() => { window.MergeTheme.toggle(); return ''; })()");
+  if (toggled) fail(toggled);
+  const costCrossfade = frameStats(await frameSample(700));
+  if ((await evaluate("document.documentElement.dataset.theme")) === costTheme) {
+    fail('the theme did not change, so the crossfade cost was not measured');
+  }
+  await evaluate("(() => { window.MergeTheme.toggle(); return ''; })()");
+  await wait(700);
+  if ((await evaluate("document.documentElement.dataset.theme")) !== costTheme) {
+    fail('the theme crossfade did not put the appearance back');
+  }
+
+  const costText =
+    describeCost('hub with band', costLive) +
+    ' | ' +
+    describeCost('band lifted', costLifted) +
+    ' | ' +
+    describeCost('About sheet open', costSheet) +
+    ' | ' +
+    describeCost('theme crossfade', costCrossfade);
+  log(`frame cost on this device — ${costText}`);
+  console.log(`::notice title=Frame cost (always-on work)::${costText}`);
   if (lightStrips === darkStrips) {
     fail(`light and dark resolved to the same page colour ${lightStrips}; the appearance did not change`);
   }

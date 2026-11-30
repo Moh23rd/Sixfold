@@ -2,13 +2,13 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 122628,
-      "sha256": "d82ff59255333bffe1dff4829eeb40becbdbe966ffce98e082477cc981820d31"
+      "bytes": 122454,
+      "sha256": "637a9a86861c80ee61cdcb3d751472e70cdee59e62f6f7ff262ad564350a4025"
     },
     {
       "path": "licenses.html",
-      "bytes": 56975,
-      "sha256": "a162da45e7194bd612a7e801a6515a886bff95f4d7636fcd90f2df3dfb895cbe"
+      "bytes": 56895,
+      "sha256": "c47e110f1f66a60d5f0d8a4944f28b68361850cb2c55808254cd43748fa43873"
     },
     {
       "path": "LICENSE",
@@ -67,8 +67,8 @@
     },
     {
       "path": "css/polish.css",
-      "bytes": 48255,
-      "sha256": "6fd00a1f06815122ed3eb30d4624112005d45fb2bb186873e00fff01736c67a0"
+      "bytes": 48280,
+      "sha256": "5a37268e8e87ebc710cdd73e40d7a7c76694456481cf27419fd6da415f59867b"
     },
     {
       "path": "css/sudoku.css",
@@ -82,8 +82,8 @@
     },
     {
       "path": "css/progressive-blur.css",
-      "bytes": 7593,
-      "sha256": "73d1646c492e384a044f953274b6ff28f87890a722e327d0a3e68479dbd19c9a"
+      "bytes": 7572,
+      "sha256": "d1c4f7f11e34c6c036a8045f7340a8360a6cef83317a3fc7ebb5db91ca421f8e"
     },
     {
       "path": "js/settings.js",
