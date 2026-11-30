@@ -1991,6 +1991,38 @@ try {
      numbers, not gated: an absolute frame budget on a software-rasterised
      two-core emulator would measure the emulator, and the band's own gate is
      the softening measurement above. */
+  /* The gate that goes with those numbers is the cause, not the clock. This
+     device is a two-core software rasteriser: its frame times measure
+     SwiftShader, and the band-lifted baseline sits exactly on the 60Hz cap, so
+     any ratio against it would read a scheduler, not the app. What is
+     device-independent is how many backdrop-filter layers the hub keeps
+     compositing — three per edge, six with both bands. The six-layer ramp this
+     replaced kept twelve, and a fourth slice per band would show up here
+     without anyone having to read a frame time. */
+  const layerBudget = await evaluate(
+    "(() => { const counts = [];" +
+      " for (const band of document.querySelectorAll('.progressive-blur')) {" +
+      "   if (getComputedStyle(band).display === 'none') continue;" +
+      "   let live = 0;" +
+      "   for (const span of band.querySelectorAll('span')) {" +
+      "     const style = getComputedStyle(span);" +
+      "     if (style.display === 'none') continue;" +
+      "     const blur = style.webkitBackdropFilter || style.backdropFilter;" +
+      "     if (blur && blur !== 'none') live += 1;" +
+      "   }" +
+      "   counts.push(live);" +
+      " }" +
+      " return { counts: counts, total: counts.reduce((sum, n) => sum + n, 0) }; })()"
+  );
+  const strayBand = layerBudget.counts.find((layers) => layers !== 3);
+  if (strayBand !== undefined) {
+    fail(`a visible blur band composites ${strayBand} backdrop-filter layers, not the ramp's three`);
+  }
+  if (layerBudget.total > 6) {
+    fail(`the hub composites ${layerBudget.total} backdrop-filter layers (${layerBudget.counts.join('+')}); the budget is six`);
+  }
+  log(`the hub composites ${layerBudget.total} backdrop-filter layers (${layerBudget.counts.join(' + ')})`);
+
   const frameSample = (ms) =>
     evaluate(
       "new Promise((done) => { const gaps = []; let last = performance.now();" +
@@ -2057,6 +2089,7 @@ try {
   }
 
   const costText =
+    `${layerBudget.total} backdrop layers (${layerBudget.counts.join('+')}) | ` +
     describeCost('hub with band', costLive) +
     ' | ' +
     describeCost('band lifted', costLifted) +
