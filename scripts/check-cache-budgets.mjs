@@ -19,12 +19,14 @@ const CLASS_BUDGETS = {
   // button and a tooltip on index.html — the documents class sits at 208.2 KiB.
   documents: 210 * KIB,
   css: 360 * KIB,
-  // 664 KiB: arranging the collection adds the touch-and-hold drag to
+  // 680 KiB: arranging the collection adds the touch-and-hold drag to
   // js/games.js — the lift, the FLIP the five cards step aside with, the
-  // persisted order and the keyboard path. With Infinite Tic Tac Toe the class
-  // now sits at 653.4 KiB; the next game-sized addition should still have to
+  // persisted order and the keyboard path — and then the endings a drag can
+  // arrive at without its pointer: the focus and visibility handlers, the
+  // pointer match, and the landing that works without a placeholder. The class
+  // sits at 664.1 KiB; the next game-sized addition should still have to
   // justify itself.
-  js: 664 * KIB,
+  js: 680 * KIB,
   i18n: 100 * KIB,
   // 88 KiB: the launcher mark is gradient artwork (a lit plate with six tiles
   // and a ring), not the flat two-colour numeral it replaced, so the PNG and
