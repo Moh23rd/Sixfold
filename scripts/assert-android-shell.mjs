@@ -1511,6 +1511,11 @@ async function assertLegalReturn(kind) {
   await wait(1500);
   await until('the legal page to load', async () => ((await legalPageOpen()) ? true : null), 30000, 300);
   log(`opened the legal page from About (${via})`);
+  // The page marks itself wired when it calls addListener; the bridge registers
+  // that listener on the native side a beat later, and a key sent in between
+  // finds no listener and is dropped by the platform. A short settle is the
+  // difference between a press the app can hear and one it never gets.
+  await wait(700);
 
   // Whether the app acted on the press, proved below. Held in the function's
   // scope so a failed return can say whether the press ever arrived.

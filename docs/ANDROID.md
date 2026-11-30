@@ -716,7 +716,9 @@ that proof has its own self-test. The press only goes out once the document is
 `complete` and the Capacitor plugin is present: the URL changes before the
 page's scripts run, and `js/native.js` registers the shell's back listener near
 the end of the document, so a key sent in that window finds no listener in the
-bridge and the platform drops it. The step adds nothing to the app's event path:
+bridge and the platform drops it. The page marks itself wired when it calls for
+the listener, and the step settles briefly before the key goes out, because the
+bridge registers it natively a beat after the page asks. The step adds nothing to the app's event path:
 after sending the key it waits for the shell's own handler to act, which is
 visible as the return marker that handler writes synchronously before it
 navigates, or as the legal page leaving for the hub. When neither happens the row
