@@ -279,14 +279,20 @@ function stripColour(png, edge) {
 async function readStrip() {
   if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
   await requireAppOnScreen('reading the window strip');
-  const started = Date.now();
-  const png = decodePng(adbBuffer(['exec-out', 'screencap', '-p']));
-  const took = Date.now() - started;
-  if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
-  // A screencap that takes tens of seconds is the compositor stalling; the
-  // frame it returned is not a fresh paint, so it must not count as evidence.
-  if (took > 12000) throw new Error(`the screenshot took ${Math.round(took / 1000)}s, so it is stale`);
-  return { top: stripColour(png, 'top'), bottom: stripColour(png, 'bottom') };
+  const quiet = await evaluate(QUIET_BAND, true);
+  if (quiet) throw new Error(quiet);
+  try {
+    const started = Date.now();
+    const png = decodePng(adbBuffer(['exec-out', 'screencap', '-p']));
+    const took = Date.now() - started;
+    if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
+    // A screencap that takes tens of seconds is the compositor stalling; the
+    // frame it returned is not a fresh paint, so it must not count as evidence.
+    if (took > 12000) throw new Error(`the screenshot took ${Math.round(took / 1000)}s, so it is stale`);
+    return { top: stripColour(png, 'top'), bottom: stripColour(png, 'bottom') };
+  } finally {
+    try { await evaluate(RESTORE_BAND, true); } catch (error) { /* the page went away; the next attach re-reads it */ }
+  }
 }
 
 /* The page surface the WebView actually paints, read from the device. The
@@ -352,29 +358,37 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
    sleeps. Only the top edge is judged: the page paints under the navigation bar
    as well, so its bottom rows are whatever the scroller has there, and the
    geometry check is what proves the page reaches that edge. A stale band never
-   matches and reports what it kept showing. The colour comparison allows the
-   few steps a blur band can cost; see nearColour. */
+   matches and reports what it kept showing. The colour comparison is exact
+   because the sample is taken with the decorative band lifted; see QUIET_BAND. */
 function stripOnPage(seen, expected) {
-  return Boolean(seen) && nearColour(seen.top, expected);
+  return Boolean(seen) && seen.top === expected;
 }
 
-/* The strip is read against the page colour, but the band over the top of the
-   app is a blur ramp: what it settles on can sit a step or two off the colour
-   it is painted on, and a wide sample can pick up a strip of softened content
-   underneath. A bar left on a stale appearance, a palette that did not follow
-   a tap, or the platform's own black band are tens of steps away, which is the
-   failure this check exists for, so a few steps of designed blur are allowed
-   through rather than reported as that failure. */
-function nearColour(seen, expected, tolerance = 3) {
-  const channels = (hex) => {
-    const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
-    return match ? [0, 2, 4].map((at) => parseInt(match[1].slice(at, at + 2), 16)) : null;
-  };
-  const a = channels(seen);
-  const b = channels(expected);
-  if (!a || !b) return false;
-  return a.every((value, index) => Math.abs(value - b[index]) <= tolerance);
-}
+/* The band is decoration, so it is lifted for the reading. The strip is the
+   native bar sitting on the page: what this check is about is that colour, not
+   the blur over it, and a ramp can only ever make the reading a step or two
+   less exact. The hub also goes back to the top for the sample, so the page —
+   not a card that has scrolled under the bar — is what the bar is painted on.
+   Both are restored straight after, two frames into the paint each way. */
+const QUIET_BAND = "(() => {"
+  + " const id = 'blur-probe-quiet';"
+  + " if (!document.getElementById(id)) {"
+  + "   const style = document.createElement('style');"
+  + "   style.id = id;"
+  + "   style.textContent = '.progressive-blur{display:none!important}';"
+  + "   document.head.appendChild(style);"
+  + " }"
+  + " const hub = document.getElementById('hub');"
+  + " if (hub) { window.__blurProbeScroll = hub.scrollTop; hub.scrollTop = 0; }"
+  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
+  + "})()";
+const RESTORE_BAND = "(() => {"
+  + " const style = document.getElementById('blur-probe-quiet');"
+  + " if (style) style.remove();"
+  + " const hub = document.getElementById('hub');"
+  + " if (hub && typeof window.__blurProbeScroll === 'number') hub.scrollTop = window.__blurProbeScroll;"
+  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
+  + "})()";
 
 async function awaitStrip(expected, what, timeoutMs = 30000) {
   const deadline = Date.now() + timeoutMs;
