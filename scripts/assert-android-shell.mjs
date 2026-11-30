@@ -1529,12 +1529,26 @@ function writeBackPressInputState() {
   log('the platform at the missed back press:');
   for (const line of focus.split('\n')) if (line.trim()) log(`  ${line}`);
   const dir = process.env.SMOKE_FAILURE_DIR;
-  if (!dir) return;
-  try {
-    writeFileSync(join(dir, 'back-press-input.txt'), text);
-  } catch (error) {
-    console.error(`::warning::could not write the back-press input state to ${dir}: ${error.message}`);
+  if (dir) {
+    try {
+      writeFileSync(join(dir, 'back-press-input.txt'), text);
+    } catch (error) {
+      console.error(`::warning::could not write the back-press input state to ${dir}: ${error.message}`);
+    }
   }
+  /* The failure message says what this capture shows instead of guessing at the
+     input path: whether the key reached the dispatcher's queue at all, and
+     whether the window it was dispatched for was this app's own. */
+  const readable = !/^\(the read failed/.test(dispatcher) && !/^\(the read failed/.test(focus);
+  const focusMatch = /mFocusedWindow=([^\n]*)/.exec(focus) || /mCurrentFocus=([^\n]*)/.exec(focus);
+  const focused = focusMatch ? focusMatch[1].trim() : '';
+  return {
+    readable,
+    // Both halves of a real press, not a stray cancel.
+    backQueued: /action=DOWN[^\n]*keyCode=BACK\(4\)/.test(dispatcher) && /action=UP[^\n]*keyCode=BACK\(4\)/.test(dispatcher),
+    focused,
+    onApp: focused.includes(`${PACKAGE}/`),
+  };
 }
 
 async function assertLegalReturn(kind) {
@@ -1612,16 +1626,33 @@ async function assertLegalReturn(kind) {
       100
     );
     if (!heard.value) {
-      writeBackPressInputState();
-      const detail = BACK_SELFTEST
-        ? `The ${BACK_SELFTEST_MARK}'s adb wrapper accepted KEYCODE_BACK and sent nothing, so no press could arrive and the row ` +
-          'fails here rather than passing without one. The shell'
-        : 'KEYCODE_BACK was sent and the shell';
-      fail(
-        `the system back press never reached the app: ${detail}'s back handler never ran (no return marker was written and the ` +
-          'legal page never left), so the activity did not dispatch it (the emulator input path, not the page). The row stops here ' +
-          "rather than pressing the page's link in its place"
-      );
+      const state = writeBackPressInputState();
+      let where;
+      if (!state.readable) {
+        where = 'the capture could not be read, and back-press-input.txt records why';
+      } else if (state.backQueued && state.onApp) {
+        where =
+          `the input dispatcher accepted the BACK down/up and dispatched it to this app's own window (${state.focused}), ` +
+          "which drained it: the key reached the app, and the app's back path swallowed it before the shell's handler ran. " +
+          'The logcat\'s SixfoldBack lines record what the App plugin saw — its backButton listener count and the WebView\'s ' +
+          'canGoBack — as the key arrived and when the activity handled it';
+      } else if (state.backQueued) {
+        where =
+          `the input dispatcher accepted the BACK down/up but its focused window was ${state.focused || 'unknown'}, ` +
+          'not this app, so the key went to another window';
+      } else {
+        where =
+          "the input dispatcher's recent queue holds no BACK down/up, so the key never reached the app's window " +
+          `(focused window: ${state.focused || 'unknown'}): the press was dropped before it was dispatched`;
+      }
+      const opening = BACK_SELFTEST
+        ? `The ${BACK_SELFTEST_MARK}'s adb wrapper accepted KEYCODE_BACK and sent nothing, so no press could arrive`
+        : "KEYCODE_BACK was sent and the shell's back handler never ran (no return marker was written and the legal " +
+          'page never left)';
+      const tail = BACK_SELFTEST
+        ? 'The row fails here rather than passing without one'
+        : "The row stops here rather than pressing the page's link in its place";
+      fail(`the system back press never reached the app: ${opening}; ${where}. ${tail}`);
     }
     if (BACK_SELFTEST) {
       fail(
