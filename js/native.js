@@ -295,13 +295,18 @@
     }
   }
 
+  /* The activity owns system back in the APK and calls this global, rather than
+     going through the App plugin's `backButton` event. Capacitor's bridge
+     clears every plugin's listeners on each page start (`BridgeWebViewClient.
+     onPageStarted` -> `Bridge.reset()` -> `removeAllListeners()`), so a listener
+     registered here was wiped by the next navigation; the plugin's back handler
+     then found no listener, `canGoBack` false, and swallowed the key with
+     nothing notified and nothing navigated. The page's own handler is what the
+     activity calls, so no bridge reset can take it away. */
   function wireBack() {
-    var app = plugins.App;
-    if (!app || !app.addListener) return false;
-    try { ignoreRejection(app.addListener('backButton', back)); } catch (err) { return false; }
-    // The APK check waits for this before it sends the system back key: a
-    // document whose listener is not registered yet drops that key, and the row
-    // then reports a press the app never got.
+    if (window.SixfoldBack === back && window.__sixfoldBackWired) return true;
+    window.SixfoldBack = back;
+    // The APK check waits for this before it sends the system back key.
     window.__sixfoldBackWired = true;
     return true;
   }

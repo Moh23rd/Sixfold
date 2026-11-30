@@ -292,10 +292,28 @@ public class MainActivity extends BridgeActivity {
         return super.dispatchKeyEvent(event);
     }
 
+    /* System back is the page's: the activity hands the key to the shell's own
+       handler instead of the App plugin's `backButton` event. The plugin's
+       listener registry is emptied by Capacitor on every page start
+       (`BridgeWebViewClient.onPageStarted` calls `Bridge.reset()`, which calls
+       `removeAllListeners()` on every plugin), and its back handler then finds
+       no listener and `canGoBack` false and returns without notifying or
+       navigating: the press was swallowed with nothing left to show for it.
+       Calling the page directly is not affected by that reset. Not calling
+       super keeps the dispatcher's callback from handling the same press a
+       second time. */
     @Override
     public void onBackPressed() {
-        Log.i(BACK_LOG, "activity back ran: " + backState());
-        super.onBackPressed();
+        final Bridge bridge = getBridge();
+        final WebView view = bridge == null ? null : bridge.getWebView();
+        if (view == null) {
+            super.onBackPressed();
+            return;
+        }
+        final boolean canGoBack = view.canGoBack();
+        Log.i(BACK_LOG, "back to the page: canGoBack=" + canGoBack + "; " + backState());
+        view.evaluateJavascript(
+            "window.SixfoldBack&&window.SixfoldBack({canGoBack:" + canGoBack + "})", null);
     }
 
     /** The App plugin's backButton listener count and the WebView's canGoBack. */

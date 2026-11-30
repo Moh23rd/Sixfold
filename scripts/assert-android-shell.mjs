@@ -1591,8 +1591,10 @@ async function assertLegalReturn(kind) {
        swallows KEYCODE_BACK, and scripts/test-back-press-selftest.sh requires
        the red. */
     const armed = await evaluate(
-      "(() => { const app = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;" +
-        " if (!app || !app.addListener) return 'the legal page has no Capacitor App plugin to hear the back press';" +
+      // The activity calls the page's own handler for system back; the App
+      // plugin's event is not the path any more (its listener registry is wiped
+      // on every page start), so this is what has to be there to hear the press.
+      "(() => { if (typeof window.SixfoldBack !== 'function') return 'the legal page has no back handler to hear the press';" +
         // A marker left by the link return above would read as this press being
         // heard, so clear it before the key goes out.
         " try { sessionStorage.removeItem('sixfold.returning'); } catch (err) {}" +

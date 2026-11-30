@@ -167,7 +167,24 @@ first_launch_counts() { # <logfile> <extended regex>
 [ -x "$ADB" ] || die "platform-tools are missing from $SDK"
 [ -x "$SDKMANAGER" ] || die "sdkmanager is missing (install cmdline-tools)"
 [ -x "$AVDMANAGER" ] || die "avdmanager is missing (install cmdline-tools)"
-[ -f "$APK" ] || die "$APK has not been built (run npm run native:apk:debug)"
+# The assertion installs whatever APK is on disk. A row that installs a build
+# from before the change under test decides the wrong code, which is how a
+# missing log line here once looked like a working app, so build first and then
+# refuse to install anything older than the sources it was built from.
+command -v npm >/dev/null 2>&1 || die "npm is missing; this row builds the debug APK before it installs it"
+note "building the debug APK from the current sources"
+build_log=$(mktemp)
+if ! npm run --silent native:apk:debug >"$build_log" 2>&1; then
+  tail -n 20 "$build_log"
+  rm -f "$build_log"
+  die "the debug APK build failed (npm run native:apk:debug); this row will not install an older build"
+fi
+rm -f "$build_log"
+[ -f "$APK" ] || die "the build produced no $APK"
+stale=$(find js index.html licenses.html sw.js native/www android/app/src android/variables.gradle android/app/build.gradle capacitor.config.json package.json \
+  -type f -newer "$APK" -print -quit 2>/dev/null)
+[ -z "$stale" ] || die "$APK is older than $stale: the build did not refresh it, and this row will not install a stale app"
+note "the debug APK is newer than every source it is built from"
 
 # The self-test answers the assertion's own adb calls, so it owns SMOKE_ADB.
 # Prepare it before the boot: the wrapper has to be in place for the first

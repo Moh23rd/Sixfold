@@ -3,12 +3,12 @@
     {
       "path": "index.html",
       "bytes": 122454,
-      "sha256": "91cbafe72dfc5533e0f721f4152c655cff764a8838ad52c99191214b7fc69c1b"
+      "sha256": "4cf57719b23b429a58843c5a0aaebdaeee8bcf528e6ea1beea8a08a097fc3c99"
     },
     {
       "path": "licenses.html",
       "bytes": 56895,
-      "sha256": "385804c4e7b71cf2e27b58142f869783e8e2ac59fef4366bb4b248dca62db277"
+      "sha256": "83b66a759b94dd61579e9e8cfeea11ccf8266fa2cb9d71dc614e720be81bb085"
     },
     {
       "path": "LICENSE",
@@ -137,8 +137,8 @@
     },
     {
       "path": "js/native.js",
-      "bytes": 16297,
-      "sha256": "297621f0ac13270e0bc133c56a0e17f5638907436cfec21eec90e4fdf51dd2ca"
+      "bytes": 16720,
+      "sha256": "2d3f80888ce6a1f549ecd4b4218fdc6661e83aca6f51f0db1ba153c68a666ec8"
     },
     {
       "path": "js/wordle-loader.js",

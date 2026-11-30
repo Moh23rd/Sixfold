@@ -713,12 +713,11 @@ never repeated, and a genuinely stale page surface still fails its poll.
 
 The system-back return from the legal page is proved rather than assumed, and
 that proof has its own self-test. The press only goes out once the document is
-`complete` and the Capacitor plugin is present: the URL changes before the
-page's scripts run, and `js/native.js` registers the shell's back listener near
-the end of the document, so a key sent in that window finds no listener in the
-bridge and the platform drops it. The page marks itself wired when it calls for
-the listener, and the step settles briefly before the key goes out, because the
-bridge registers it natively a beat after the page asks. The step adds nothing to the app's event path:
+`complete` and the page's back handler is present: the URL changes before the
+page's scripts run, and `js/native.js` exports that handler late in the document,
+so a key sent in that window has nothing to hand it to. The page marks itself
+wired when it exports the handler, and the step settles briefly before the key
+goes out. The step adds nothing to the app's event path:
 after sending the key it waits for the shell's own handler to act, which is
 visible as the return marker that handler writes synchronously before it
 navigates, or as the legal page leaving for the hub. When neither happens the row
@@ -737,13 +736,21 @@ walks nowhere, the marker is written, and the reader stays on the legal page.
 `js/native.js` uses the flag the press carries and goes to the hub with
 `location.replace('./')` when there is nothing to go back to.
 
-The same runs found why the key could go nowhere at all. `js/native.js` kept
-`cap.Plugins` as it stood when the script ran, and the runtime fills that map
-afterwards; on a document where it was still empty, `wireBack()` found no `App`
-plugin, registered no listener, and the system back key was dead on that page.
-The shell keeps the live map now, retries the registration for a moment, and
-sets `__sixfoldBackWired` once the listener is in, which is what the check waits
-for before it presses.
+The same runs found why the key could go nowhere at all, and it was not the
+input path. `dumpsys input` shows the dispatcher accepting the BACK down/up and
+handing it to the app's own window, and the app's own log shows the activity's
+back running with the App plugin reporting `backButton listeners=false,
+canGoBack=false`. That is the branch in the plugin's `handleOnBackPressed()`
+that notifies nothing, walks nothing back and exits nothing, so the press left no
+trace anywhere but the key itself. The listener had registered seconds earlier:
+Capacitor clears every plugin's listeners on each page start
+(`BridgeWebViewClient.onPageStarted` calls `Bridge.reset()`, which calls
+`removeAllListeners()`), so the registration the page made did not survive to the
+press. `MainActivity` now takes system back itself and calls the page's
+`window.SixfoldBack` handler, which no bridge reset can take away, and does not
+call `super`, so the plugin cannot swallow the same press a second time.
+`adb logcat -s SixfoldBack` records the listener count, `canGoBack`, and the
+handoff to the page.
 
 Because that failure is what ties the check to a delivered press, it has to be
 possible to reach it, on the input path that has dropped presses here: the
