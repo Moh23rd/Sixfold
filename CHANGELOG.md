@@ -753,8 +753,9 @@ release guards. Existing saves, daily history and backups upgrade in place.
   proves the guard fails on a bridge call.
 - **Preflight runs before a push**: `npm run preflight` checks i18n, the asset
   manifest, shell pins and native pins, and `npm run hooks:install` wires it in
-  as the pre-push hook. The hook runs preflight with Node so a bare git shell
-  still checks.
+  as the pre-push hook. The hook looks for Node on PATH, then in a version
+  manager's shims or installs, or at `SIXFOLD_NODE`, and refuses the push rather
+  than skipping the checks when it finds none.
 - **Current GitHub Actions**: checkout, setup-node and upload-artifact use v7,
   download-artifact v8, setup-java v6, setup-android v4 and cache v6. The
   emulator cache and the retry self-test run on every build.

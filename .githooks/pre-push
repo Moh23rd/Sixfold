@@ -3,15 +3,75 @@
 # This runs the same guards before the push leaves the machine. It calls node
 # directly so a shell without npm on PATH (a GUI git client, a minimal login
 # shell) still gets the checks instead of a blocked push; CI repeats them.
+#
+# A push is only validated if the checks actually run, so a missing node stops
+# the push. It used to print a notice and exit 0, and a bare git shell — where a
+# version manager never put its shims on PATH — sent commits out with nothing
+# checked. Look on PATH first, then where a version manager keeps node, then at
+# SIXFOLD_NODE; if none of that answers, say so and refuse.
 set -e
 
-if ! command -v node >/dev/null 2>&1; then
-  echo "pre-push: node is not on PATH; skipping the preflight (CI will run it)." >&2
-  exit 0
+# `sort -V` is GNU and a newer BSD; older macOS sorts versions as text.
+VERSION_SORT=sort
+if printf '2.9\n2.10\n' | sort -V >/dev/null 2>&1; then
+  VERSION_SORT='sort -V'
 fi
 
-node scripts/check-i18n.mjs
-node scripts/check-webview-floor.mjs
-node scripts/asset-manifest.mjs --check
-node scripts/check-shell-pins.mjs
-node scripts/check-native-pins.mjs
+find_node() {
+  if [ -n "${SIXFOLD_NODE:-}" ]; then
+    printf '%s\n' "$SIXFOLD_NODE"
+    return 0
+  fi
+  if command -v node >/dev/null 2>&1; then
+    command -v node
+    return 0
+  fi
+  # The shims a version manager keeps current, and the paths a system package
+  # installs node to. A shim is preferred over a version install because it is
+  # the one the manager's own `use`/`default` selects.
+  for candidate in \
+    "$HOME/.volta/bin/node" \
+    "$HOME/.local/share/mise/shims/node" \
+    "$HOME/.asdf/shims/node" \
+    "$HOME/.local/share/fnm/aliases/default/bin/node" \
+    /opt/homebrew/bin/node \
+    /usr/local/bin/node \
+    /usr/bin/node; do
+    if [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  # The version installs themselves, newest version last so it wins the tail.
+  newest=$(
+    for install in \
+      "${NVM_DIR:-$HOME/.nvm}"/versions/node/*/bin/node \
+      "$HOME"/.local/share/mise/installs/node/*/bin/node \
+      "$HOME"/.asdf/installs/nodejs/*/bin/node; do
+      [ -x "$install" ] && printf '%s\n' "$install"
+    done | $VERSION_SORT | tail -n 1
+  )
+  [ -n "$newest" ] || return 1
+  printf '%s\n' "$newest"
+}
+
+if [ -n "${SIXFOLD_NODE:-}" ] && [ ! -x "$SIXFOLD_NODE" ]; then
+  echo "pre-push: SIXFOLD_NODE=$SIXFOLD_NODE is not an executable file." >&2
+  exit 1
+fi
+
+if ! NODE=$(find_node); then
+  cat >&2 <<'MESSAGE'
+pre-push: no Node found, so the preflight cannot run and this push is refused.
+  Put node on PATH, name it for one push with
+  SIXFOLD_NODE=/path/to/node git push, or push with --no-verify to skip the
+  checks deliberately. A push that runs no checks is what this hook prevents.
+MESSAGE
+  exit 1
+fi
+
+"$NODE" scripts/check-i18n.mjs
+"$NODE" scripts/check-webview-floor.mjs
+"$NODE" scripts/asset-manifest.mjs --check
+"$NODE" scripts/check-shell-pins.mjs
+"$NODE" scripts/check-native-pins.mjs
