@@ -170,9 +170,18 @@ first_launch_counts() { # <logfile> <extended regex>
 # The assertion installs whatever APK is on disk. A row that installs a build
 # from before the change under test decides the wrong code, which is how a
 # missing log line here once looked like a working app, so build first and then
-# refuse to install anything older than the sources it was built from.
+# refuse to install anything this build did not write.
 command -v npm >/dev/null 2>&1 || die "npm is missing; this row builds the debug APK before it installs it"
 note "building the debug APK from the current sources"
+# Remove the last package first. Gradle skips a task whose input snapshot it has
+# already seen, and an edit that only touches a comment compiles to the same
+# bytes, so the packaging task legitimately leaves the previous APK in place —
+# older than the source that was edited, and refused by the comparison below
+# even though the installed code is exactly the code under test. Deleting it
+# makes whatever ends up on disk this build's own output, so that comparison
+# only fires when a source moved *while* the build was running, which is the
+# staleness it can still judge.
+rm -f "$APK"
 build_log=$(mktemp)
 if ! npm run --silent native:apk:debug >"$build_log" 2>&1; then
   tail -n 20 "$build_log"
@@ -186,8 +195,8 @@ rm -f "$build_log"
 stale=$(find js index.html licenses.html sw.js android/app/src/main/java android/app/src/main/AndroidManifest.xml \
   android/variables.gradle android/app/build.gradle capacitor.config.json package.json \
   -type f -newer "$APK" -print -quit 2>/dev/null)
-[ -z "$stale" ] || die "$APK is older than $stale: the build did not refresh it, and this row will not install a stale app"
-note "the debug APK is newer than every source it is built from"
+[ -z "$stale" ] || die "$APK is older than $stale, which changed while the row was building it; this row will not install a build that missed an edit"
+note "the debug APK is this build's output, and no source moved while it ran"
 
 # The self-test answers the assertion's own adb calls, so it owns SMOKE_ADB.
 # Prepare it before the boot: the wrapper has to be in place for the first
