@@ -13,7 +13,6 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
-  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -21,11 +20,40 @@ import {
   rmSync,
   writeFileSync
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const HOOK = fileURLToPath(new URL('../../.githooks/pre-push', import.meta.url));
+
+// The hook's last fallback is the system packages list, which it probes by
+// absolute path. A fixture cannot remove /usr/bin/node from the machine it runs
+// on, so that one line is pointed at an empty fixture directory before the copy
+// runs: the "no node anywhere" case is then identical on every machine. The
+// exact committed line is asserted before it is swapped, so a changed fallback
+// fails here instead of leaving a test that quietly covers something else.
+const SYSTEM_FALLBACK = 'for candidate in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node; do';
+
+// `sh` is named by absolute path because the hook runs with a PATH the fixture
+// owns; the hook's own sort, tail and cat calls go through wrappers that forward
+// to the real programs. Every executable the hook can reach is then something
+// this fixture put there — including node, which is absent on purpose.
+const SH = '/bin/sh';
+
+function realCommand(name) {
+  for (const dir of String(process.env.PATH || '').split(delimiter)) {
+    if (!dir) continue;
+    const candidate = join(dir, name);
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function commandWrapper(name) {
+  const real = realCommand(name);
+  if (!real) throw new Error(`the fixture needs a system ${name} to forward to`);
+  return ['#!/bin/sh', `exec '${real}' "$@"`, ''].join('\n');
+}
 
 // The five scripts the hook runs, in the order it runs them, with the arguments
 // each one gets. A change here is a change to what a push is checked against,
@@ -59,8 +87,17 @@ function fixture(t) {
   mkdirSync(join(dir, 'scripts'));
   mkdirSync(join(dir, 'home'));
   // The committed hook, run against stub guards: the copy under test is the
-  // file a push actually executes, so drift between the two cannot hide.
-  copyFileSync(HOOK, join(dir, '.githooks/pre-push'));
+  // file a push actually executes, so drift between the two cannot hide. Its
+  // system-install fallback is the one probe a fixture cannot control, so that
+  // line alone is redirected, and the redirect is asserted to have matched.
+  const hook = readFileSync(HOOK, 'utf8');
+  assert.equal(hook.split(SYSTEM_FALLBACK).length, 2, 'the hook has exactly one system fallback list');
+  const noSystemNode = join(dir, 'no-system-install');
+  mkdirSync(noSystemNode);
+  writeFileSync(
+    join(dir, '.githooks/pre-push'),
+    hook.replace(SYSTEM_FALLBACK, `for candidate in ${noSystemNode}/node; do`)
+  );
   for (const guard of GUARDS) {
     writeFileSync(join(dir, guard.split(' ')[0]), '// a stub guard; a stub node never runs it\n');
   }
@@ -74,21 +111,27 @@ function fixture(t) {
   };
   const bin = join(dir, 'bin');
   const home = join(dir, 'home');
+  const tools = join(dir, 'tools');
+  mkdirSync(tools);
+  for (const name of ['sort', 'tail', 'cat']) {
+    const path = join(tools, name);
+    writeFileSync(path, commandWrapper(name));
+    chmodSync(path, 0o755);
+  }
 
-  // PATH is minimal and HOME is the fixture's, so anything the hook finds there
-  // is what this test put there; only the system installs it probes by absolute
-  // path are outside the fixture's control.
+  // PATH holds only the fixture's tools, and HOME is the fixture's, so every
+  // executable the hook can find is one this test put there.
   const run = (extra = {}) => {
-    const result = spawnSync('sh', ['.githooks/pre-push'], {
+    const result = spawnSync(SH, ['.githooks/pre-push'], {
       cwd: dir,
       encoding: 'utf8',
-      env: { PATH: '/usr/bin:/bin', HOME: home, HOOK_LOG: log, ...extra }
+      env: { PATH: tools, HOME: home, HOOK_LOG: log, ...extra }
     });
     const calls = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
     return { ...result, calls };
   };
 
-  return { bin, dir, home, node, run, onPath: () => `${bin}:/usr/bin:/bin` };
+  return { bin, dir, home, node, run, onPath: () => `${bin}:${tools}` };
 }
 
 const callsFrom = (label) => GUARDS.map((guard) => `${label} ${guard}`);
@@ -144,14 +187,6 @@ test('a push the hook cannot check is refused, never passed unchecked', (t) => {
   const { run } = fixture(t);
 
   const result = run();
-  // A system install (`/usr/bin/node` and its neighbours) is outside the
-  // fixture's reach. When one answers the push was checked, which is the
-  // promise; when none does, the hook has to refuse it. What may never happen
-  // is a push that exits 0 with no guard run.
-  if (result.status === 0) {
-    assert.deepEqual(result.calls.length, GUARDS.length, result.stdout + result.stderr);
-    return;
-  }
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /no Node found, so the preflight cannot run and this push is refused/);
   assert.deepEqual(result.calls, []);
