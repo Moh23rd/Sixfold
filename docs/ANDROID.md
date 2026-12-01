@@ -206,6 +206,16 @@ It samples a second of animation frames at the hub and fails if the page height
 moves without a size change, which is the guard against an inset handler
 drifting back into the padded/unpadded loop.
 
+It also measures whether the blur band actually softens the strip the bar sits
+over, by comparing the strip with the band lifted against the strip with it in
+place. The AOSP Android 10 and 11 images ship a Chromium 83 WebView that parses
+a masked `backdrop-filter`, reports `CSS.supports()` as true, and paints nothing
+for it: the API 30 row measured a 0.0000 drop on both appearances, and promoting
+the layers with `translateZ(0)` changed nothing. That engine limit is reported
+as a notice and the measurement is skipped there, so a pre-31 row goes on to the
+appearance switch it exists to prove. A device on Android 10 or 11 with an
+updated WebView is measured like any other.
+
 The geometry wait measures the display once and then polls only the page. Each
 poll used to run `wm size` and `wm density` inside a 20 s window, and each adb
 call was allowed 20 s of its own, so one slow shell call could time the check out

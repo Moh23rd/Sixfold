@@ -63,6 +63,25 @@ const PORT = 9222;
    `:has()` sit behind `@supports`. */
 const CSS_FLOOR = 111;
 
+/* The WebView the app is running on, read after the first paint. The strip
+   measurement uses it to tell an engine limit from a regression. */
+let webViewEngine = '';
+
+/* The Android 10 and 11 system images ship the AOSP Chromium 83 WebView. It
+   parses backdrop-filter, reports CSS.supports() as true and paints nothing for
+   a masked layer: the API 30 row measured a 0.0000 drop on both appearances,
+   and promoting the layer with translateZ(0) changed nothing. That is the
+   engine, not this app's band, so the row records the limit and carries on to
+   the checks that do not depend on it — in particular the appearance switch it
+   exists to prove. A device on Android 10 or 11 with an updated WebView is
+   still measured like any other. */
+const BAND_BLIND_ENGINE = 83;
+
+function bandEngineBlind() {
+  const major = Number.parseInt(webViewEngine, 10);
+  return Number.isFinite(major) && major <= BAND_BLIND_ENGINE;
+}
+
 /* The back-press proof is only worth what it catches: a step that cannot fail
    proves nothing. This makes the legal page's system-back step run with an adb
    wrapper that accepts KEYCODE_BACK and sends nothing, so the row must fail
@@ -542,6 +561,17 @@ async function bandSoftens(theme) {
     console.log(
       `::notice title=Band measurements (${theme})::the band is on its ${path} path by default (${why}), ` +
         `so softening is not measured`
+    );
+    return;
+  }
+  if (bandEngineBlind()) {
+    log(
+      `the ${theme} band is not measured on Chromium ${webViewEngine}: this engine` +
+        ' reports a masked backdrop-filter and paints none of it (engine limit, not a regression)'
+    );
+    console.log(
+      `::notice title=Band measurements (${theme})::skipped on Chromium ${webViewEngine}:` +
+        ' its masked backdrop-filter paints nothing, so the band cannot be measured on this engine'
     );
     return;
   }
@@ -1353,6 +1383,7 @@ async function reportWebViewEngine() {
   }
   const version = match.slice(1).filter(Boolean).join('.');
   log(`WebView engine: Chromium ${version} (${ua})`);
+  webViewEngine = version;
   return version;
 }
 

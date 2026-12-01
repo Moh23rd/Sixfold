@@ -43,7 +43,10 @@ tracking or server.
 - **The blur is back, ramped instead of uniform**: a soft pass over the outer
   half of the band and a deep pass beneath it, solid across the system-bar
   inset. Engines without `backdrop-filter`, perf-lite and reduced transparency
-  get the painted page colour instead of a hard edge.
+  get the painted page colour instead of a hard edge. The band's softening
+  measurement is skipped with a notice on the Chromium 83 WebView in the
+  Android 10/11 images, which reports a masked backdrop-filter and paints
+  none of it, so a pre-31 row still proves the appearance switch.
 
 ### Launcher art
 
