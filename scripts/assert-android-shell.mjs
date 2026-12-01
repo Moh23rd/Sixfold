@@ -1547,8 +1547,14 @@ async function openAboutForLegal() {
 function returnState(timeoutMs = 20000) {
   return evaluate(
     '(() => { const root = document.documentElement;' +
-      ' const running = [];' +
+      // Chromium 83 (the AOSP Android 10/11 WebView) has no Element.getAnimations.
+      // It is reported as "not measured" rather than as "nothing running", so the
+      // caller can skip the entrance check on that engine instead of passing it
+      // on an empty list it could not fill.
+      ' const canList = typeof Element.prototype.getAnimations === "function";' +
+      ' const running = canList ? [] : null;' +
       " [].slice.call(document.querySelectorAll('.home-six-piece, .home-grid .home-game')).forEach(function (el) {" +
+      '   if (!canList) return;' +
       '   el.getAnimations().forEach(function (animation) {' +
       "     if (animation.playState === 'running') running.push(animation.animationName);" +
       '   });' +
@@ -1829,29 +1835,86 @@ async function assertLegalReturn(kind) {
   );
   if (!cleared.value) fail(`the launch layer was rebuilt on the return from the legal page (${via})`);
 
-  if (state.running.length) {
+  if (state.running === null) {
+    console.log(
+      `::notice title=Entrance replay::not checked on Chromium ${webViewEngine || 'this engine'}:` +
+        ' Element.getAnimations needs Chromium 84, and this WebView reports no animations at all'
+    );
+  } else if (state.running.length) {
     fail(`the launch entrances replayed on the return from the legal page (${via}): ${state.running.join(', ')}`);
   }
-  log(`the return from the legal page landed settled (${via}), with no launch layer and no entrance running`);
+  log(
+    `the return from the legal page landed settled (${via}), with no launch layer` +
+      (state.running === null ? ' (the entrance replay is not measurable on this engine)' : ' and no entrance running')
+  );
 }
 
 /* What the hub looks like at the current system text size: the heading's
    rendered size, any horizontal page overflow, and any hub control or text
-   block that has run outside the viewport. */
+   block that has run outside the viewport.
+
+   A failure carries the numbers that tell the two ways this can happen apart:
+   a layout wider than the window, or a page the WebView has zoomed and panned
+   (the visual viewport no longer covers the layout viewport). The hub's own
+   scroll position and transform are in there too, because a scroller that was
+   moved under a focused control shifts every child the same way. */
 async function readTextLayout() {
   return evaluate(
     "(() => { const root = document.documentElement;" +
       " const title = document.getElementById('hub-title');" +
+      " const hub = document.getElementById('hub');" +
       " const boxes = [].slice.call(document.querySelectorAll('#hub-title, #hub .home-sub, #hub button, #hub a'));" +
-      ' const wide = boxes.filter(function (el) {' +
-      '   const box = el.getBoundingClientRect();' +
-      '   return box.width > 0 && (box.right > innerWidth + 1 || box.left < -1);' +
-      " }).map(function (el) { return el.id || el.getAttribute('class') || el.tagName; });" +
+      ' function rect(el) { const box = el.getBoundingClientRect();' +
+      '   return { left: Math.round(box.left), right: Math.round(box.right), width: Math.round(box.width) }; }' +
+      ' const edges = boxes.map(function (el) {' +
+      "   const name = el.id || el.getAttribute('class') || el.tagName;" +
+      '   const box = rect(el);' +
+      '   return { name: name, left: box.left, right: box.right, width: box.width };' +
+      ' });' +
+      ' const wide = edges.filter(function (el) {' +
+      '   return el.width > 0 && (el.right > innerWidth + 1 || el.left < -1);' +
+      ' }).map(function (el) { return el.name; });' +
+      " const shifted = edges.filter(function (el) { return el.left < -1; }).length;" +
+      " const beyond = edges.filter(function (el) { return el.width > 0 && el.right > innerWidth + 1; }).length;" +
+      ' const byLeft = edges.slice().sort(function (a, b) { return a.left - b.left; });' +
+      ' const byRight = edges.slice().sort(function (a, b) { return a.right - b.right; });' +
+      ' const vv = window.visualViewport;' +
+      ' const hubStyle = hub ? getComputedStyle(hub) : null;' +
+      ' const active = document.activeElement;' +
       ' return {' +
       '   size: title ? parseFloat(getComputedStyle(title).fontSize) : 0,' +
       '   overflow: Math.max(0, root.scrollWidth - innerWidth),' +
-      '   wide: wide' +
+      '   wide: wide,' +
+      '   shifted: shifted,' +
+      '   beyond: beyond,' +
+      '   inner: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },' +
+      '   root: { clientWidth: root.clientWidth, scrollWidth: root.scrollWidth, scrollLeft: Math.round(root.scrollLeft) },' +
+      '   hub: hub ? {' +
+      '     clientWidth: hub.clientWidth, scrollWidth: hub.scrollWidth,' +
+      '     scrollLeft: Math.round(hub.scrollLeft), scrollTop: Math.round(hub.scrollTop),' +
+      '     overflowX: hubStyle.overflowX, transform: hubStyle.transform,' +
+      "     style: (hub.getAttribute('style') || '').slice(0, 160)" +
+      '   } : null,' +
+      '   windowScroll: { x: Math.round(window.scrollX), y: Math.round(window.scrollY) },' +
+      '   visual: vv ? { scale: vv.scale, width: vv.width, left: vv.offsetLeft, top: vv.offsetTop } : null,' +
+      "   focus: active ? (active.id || active.getAttribute('class') || active.tagName) : ''," +
+      '   leftmost: byLeft.slice(0, 3),' +
+      '   rightmost: byRight.slice(-3)' +
       ' }; })()'
+  );
+}
+
+/* The one-line form of a text-layout reading, for the log. */
+function describeTextLayout(state) {
+  const hub = state.hub || {};
+  const visual = state.visual
+    ? `visual ${state.visual.scale}x ${state.visual.width}px at ${state.visual.left}`
+    : 'no visual viewport';
+  return (
+    `inner ${state.inner.width}x${state.inner.height}, root ${state.root.clientWidth}/${state.root.scrollWidth}` +
+    `, hub scrollLeft ${hub.scrollLeft || 0} of ${hub.scrollWidth || 0} in ${hub.clientWidth || 0}` +
+    `, hub transform ${hub.transform || 'none'}, ${visual}` +
+    `, focus ${state.focus || 'none'}`
   );
 }
 
@@ -2628,7 +2691,7 @@ try {
     20000,
     250
   );
-  log(`text at system 1.0: the hub title is ${baseText.size.toFixed(2)}px`);
+  log(`text at system 1.0: the hub title is ${baseText.size.toFixed(2)}px (${describeTextLayout(baseText)})`);
   // The manifest declares fontScale, so the activity keeps the page and only
   // re-applies the zoom. A reload would drop the player back on the hub.
   const pageStartedAt = await evaluate('performance.timeOrigin');
@@ -2648,7 +2711,13 @@ try {
       fail(`at system font scale ${value} the hub scrolls sideways by ${state.overflow}px`);
     }
     if (state.wide.length) {
-      fail(`at system font scale ${value} hub content sits outside the viewport: ${state.wide.join(', ')}`);
+      const edge = (list) => list.map((el) => `${el.name} ${el.left}..${el.right}`).join(', ');
+      fail(
+        `at system font scale ${value} hub content sits outside the viewport (${describeTextLayout(state)}):` +
+          ` ${state.shifted} control(s) shifted left, ${state.beyond} past the right edge;` +
+          ` leftmost ${edge(state.leftmost)}; rightmost ${edge(state.rightmost)};` +
+          ` ${state.wide.join(', ')}`
+      );
     }
     return state;
   }

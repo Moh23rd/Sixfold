@@ -24,6 +24,26 @@ body[data-screen="mines"] .app {
   -webkit-overflow-scrolling: touch;
 }
 
+/* `inset` needs Chromium 87, and the AOSP Android 10/11 WebView is Chromium 83:
+   it keeps `position: fixed` and drops the shorthand. A fixed box with auto
+   offsets is sized by its content and left at its static position, which the
+   body's centred flex row then centres — the hub measured 1215px wide in a
+   320px window and every control in it sat off-screen. The shell's full-window
+   layers the same way. Write the offsets longhand where that engine reads them;
+   on a current WebView the block does not apply. */
+@supports not (inset: 0) {
+  .hub,
+  .play-screen,
+  .fruit-over,
+  .water-pour-layer,
+  .victory-layer {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+}
+
 /* The dark home stays on the same flat page colour as the phone chrome. */
 
 .hub-shell {

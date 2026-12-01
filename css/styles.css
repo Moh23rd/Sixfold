@@ -891,6 +891,20 @@ html.sheet-open body { overflow: hidden; }
 
 .sheet[hidden] { display: none; }
 
+/* Chromium 83 (the AOSP Android 10/11 WebView) does not parse `inset`, so the
+   sheet and its veil keep auto offsets and are sized by their content instead of
+   covering the window. Same reason as .hub in games.css. */
+@supports not (inset: 0) {
+  .sheet,
+  .sheet-backdrop,
+  .overlay {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+}
+
 .sheet-backdrop {
   position: absolute;
   inset: 0;

@@ -3,7 +3,7 @@
     {
       "path": "index.html",
       "bytes": 122454,
-      "sha256": "e3baf3a438144485502f40788512500226b50994d762fb2719b06bd7a9b3c0af"
+      "sha256": "61fbf748f500dbaaa85f945d60ed747f103b80a5d7a63d949138be1aa736e1d2"
     },
     {
       "path": "licenses.html",
@@ -17,8 +17,8 @@
     },
     {
       "path": "css/styles.css",
-      "bytes": 52593,
-      "sha256": "4609068d18d131f60674fc0b8ec64b54e137dc6aefd9ebec002f53b725a070e6"
+      "bytes": 52945,
+      "sha256": "95bc18dd6e27becbe5a433464c429fca1a6b5f4cba310a43880bddaf4d4b1140"
     },
     {
       "path": "js/theme.js",
@@ -57,8 +57,8 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 113573,
-      "sha256": "d1b891b3e884ff7fe4f7c6a0b0fff555161c00a5ba5bca8950f604d6e179fe4c"
+      "bytes": 114268,
+      "sha256": "f083ac69d116334699383460dc1358ee619021232243d7684d789c5240bcf057"
     },
     {
       "path": "css/home.css",
@@ -67,8 +67,8 @@
     },
     {
       "path": "css/polish.css",
-      "bytes": 48280,
-      "sha256": "5a37268e8e87ebc710cdd73e40d7a7c76694456481cf27419fd6da415f59867b"
+      "bytes": 48609,
+      "sha256": "340f221f1c042fdbd4102cdfe61914f757267a610a8e0ea1631bfc2346c62184"
     },
     {
       "path": "css/sudoku.css",

@@ -1070,6 +1070,19 @@ html.hidden-reveal-open body {
 .hidden-reveal.is-open { opacity: 1; }
 .hidden-reveal.is-closing { opacity: 0; pointer-events: none; }
 
+/* Chromium 83 (the AOSP Android 10/11 WebView) does not parse `inset`, so the
+   reveal and its scrim would be content-sized instead of covering the window.
+   Same reason as .hub in games.css. */
+@supports not (inset: 0) {
+  .hidden-reveal,
+  .hidden-reveal-scrim {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+}
+
 .hidden-reveal-scrim {
   position: absolute;
   inset: 0;

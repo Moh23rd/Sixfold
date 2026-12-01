@@ -81,8 +81,16 @@ used directly; `backdrop-filter` and `:has()` are the only features behind an
 `@supports` check. The low-end sheet scrim is the one exception: it paints the
 opaque page colour first and only applies its `color-mix()` blend behind an
 `@supports` guard, because Chromium 109 parses the function but computes it to
-transparent, which would leave the About sheet with no veil at all. On an old engine those declarations are dropped or left
-unresolved, so missing tints, spacing and sheet geometry are expected. A
+transparent, which would leave the About sheet with no veil at all. One piece
+of geometry is written for the old engine instead of accepted: the shell's
+full-window layers also carry their four offsets longhand behind
+`@supports not (inset: 0)`. A `position: fixed` box whose `inset` is dropped
+keeps auto offsets, so it is sized by its content and stays at its static
+position — the API 30 image laid the hub out 1215 px wide inside a 320 px
+window, with every control off-screen. A missing tint is a flatter screen; a
+hub that is not on the screen is not, so that one is written out. On an old
+engine the rest of those declarations are dropped or left unresolved, so
+missing tints, spacing and sheet geometry are expected. A
 fallback sheet would have to restate the layout primitives across all seven
 stylesheets, which is a second design rather than a small patch, so the API 26
 emulator entry stays launch-only: it proves the APK installs and reaches first
@@ -577,7 +585,10 @@ regression, and the return from the legal page through both its own
 document of its own, so each return loads the app again; the check fails unless
 that load lands the hub settled, with no launch layer in the DOM and no hub
 entrance still running, which is the same animation set the page-level
-`launch-cover` test watches. Each return probe asks the page for its state over
+`launch-cover` test watches. On the API 30 image the probe reports the
+entrance replay as not checked rather than passing it: `Element.getAnimations()`
+needs Chromium 84, so the row says so and keeps the rest of the return check.
+Each return probe asks the page for its state over
 devtools, and each ask is bounded at three seconds: a probe the page never
 answers costs three seconds instead of the whole forty-second window, and the
 poll retries 300 ms later, so the rest of the window goes to a probe that can

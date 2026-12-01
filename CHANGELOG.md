@@ -269,6 +269,14 @@ release guards. Existing saves, daily history and backups upgrade in place.
   (2.7 dvh) rather than the page height alone; the API 36 smoke opens Sudoku at
   the largest system size and fails if any cell's scroll box is larger than the
   cell.
+- **The shell covers the window on a Chromium 83 WebView**: the fixed hub, the
+  game screens, the sheets and the game overlays relied on `inset` (Chromium
+  87), which the AOSP Android 10/11 images do not parse. A fixed box whose
+  `inset` is dropped keeps auto offsets, so it is sized by its content and stays
+  at its static position: the hub measured 1215 px wide in a 320 px window, and
+  a 1.5× system text size pushed every control in it off-screen. Those layers
+  now write their offsets longhand where `inset` is unavailable; a current
+  WebView is unchanged.
 - **The page no longer flashes under an IME**: the SystemBars native handler
   padded the DecorView, and Android 16 cleared that padding between inset
   passes, so the page height flipped by 48 px every few frames; typing in Hindi
