@@ -92,7 +92,12 @@ and a fixed or absolute box with auto offsets is sized by its content at its
 static position — the API 30 image laid the hub out 1215 px wide inside a
 320 px window, with every control off-screen. A missing tint is a flatter
 screen; a screen that is not on the screen is not, so every offset is spelled
-out. On an old engine the rest of those declarations are dropped or left
+out. `npm run test:css-inset` reads every stylesheet and the shipped page's
+inline styles and fails one that writes the shorthand — or a logical `inset-*`
+property, which shipped in the same release — again; preflight and CI run it.
+The list markers and the step badges are the only places that needed the
+mirrored direction, so they carry a physical offset plus a `[dir="rtl"]`
+override. On an old engine the rest of those declarations are dropped or left
 unresolved, so missing tints, spacing and sheet geometry are expected. A
 fallback sheet would have to restate the layout primitives across all seven
 stylesheets, which is a second design rather than a small patch, so the API 26

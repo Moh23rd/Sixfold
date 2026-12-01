@@ -80,6 +80,7 @@ fi
 
 "$NODE" scripts/check-i18n.mjs
 "$NODE" scripts/check-webview-floor.mjs
+"$NODE" scripts/check-css-inset.mjs
 "$NODE" scripts/asset-manifest.mjs --check
 "$NODE" scripts/check-shell-pins.mjs
 "$NODE" scripts/check-native-pins.mjs

@@ -94,6 +94,8 @@ jobs:
         run: npm run audit:wordle
       - name: Audit the WebView JavaScript floor
         run: npm run test:webview-floor
+      - name: Guard the stylesheet offsets
+        run: npm run test:css-inset
       - name: Guard the unload-time bridge rule
         run: npm run test:unload-bridge
       - name: Prove the unload guard still fails on a bridge call

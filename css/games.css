@@ -4477,7 +4477,7 @@ html[data-motion="reduced"] .whats-new { transition: none; }
 
 .whats-new-list li::before {
   content: "";
-  inset-inline-start: 0;
+  left: 0;
   top: 0.22em;
   width: 12px;
   height: 12px;
@@ -4488,7 +4488,7 @@ html[data-motion="reduced"] .whats-new { transition: none; }
 .whats-new-list li::after {
   content: "";
   position: absolute;
-  inset-inline-start: 4px;
+  left: 4px;
   top: 0.42em;
   width: 3px;
   height: 5.5px;
@@ -4496,6 +4496,11 @@ html[data-motion="reduced"] .whats-new { transition: none; }
   border-bottom: 1.4px solid var(--t8);
   transform: rotate(42deg);
 }
+
+/* The offsets are physical so the API 30 WebView, which drops the logical
+   properties, still places the tick; the RTL page gets the mirrored pair. */
+[dir="rtl"] .whats-new-list li::before { left: auto; right: 0; }
+[dir="rtl"] .whats-new-list li::after { left: auto; right: 4px; }
 
 html[data-motion="full"] .whats-new-details.is-opening .whats-new-list li {
   animation: whats-new-item 240ms var(--ease-out) both;

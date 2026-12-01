@@ -16,7 +16,7 @@ const ASSET = '5.0.1';
 // shared-baseline scripts, and an installed app must pick the new pulse up.
 const HAPTICS_JS = '6.0.20';
 const SHARE_CARD = '5.3.5';
-const STYLE_ASSET = '5.4.9';
+const STYLE_ASSET = '5.5.0';
 const FONT_ASSET = '5.0.2';
 const THEME_JS = '6.1.2';
 const OVERSCROLL_JS = '6.0.5';
@@ -24,7 +24,7 @@ const GAME_CODE = '5.3.6';
 const WORDLE_CODE = '5.3.4-wordle';
 const SUDOKU_GAME_CODE = '5.3.6';
 const LOCALE_FONT = '5.1.4';
-const GAMES_CSS = '5.3.28';
+const GAMES_CSS = '5.3.29';
 const POLISH_CSS = '4.0.14';
 const GAMES_JS = '5.6.5';
 const SUDOKU_CSS = '4.0.7';
