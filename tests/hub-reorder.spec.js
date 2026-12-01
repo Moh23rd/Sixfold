@@ -83,6 +83,30 @@ test('holding a cover and dragging it arranges the collection, and the layout ke
   expect((await readOrder(page)).numbers).toEqual(moved.numbers);
 });
 
+test('the numbered shortcuts follow the arrangement, colour included', async ({ page }) => {
+  await openHub(page);
+  await holdAndDrag(page, 0, 2);
+  await expect.poll(async () => (await readOrder(page)).order)
+    .toEqual(['sudoku', 'ttt', 'merge', 'mines', 'water', 'fruit']);
+
+  const pieces = await page.evaluate(() => Array.from(document.querySelectorAll('.home-six-piece'))
+    .map((piece) => {
+      const card = document.querySelector('.home-grid .home-game[data-game="' + piece.dataset.game + '"]');
+      const art = card && card.querySelector('.home-game-art');
+      return {
+        game: piece.dataset.game,
+        piece: getComputedStyle(piece).backgroundColor,
+        card: art ? getComputedStyle(art).backgroundColor : ''
+      };
+    }));
+
+  expect(pieces.map((piece) => piece.game)).toEqual(['sudoku', 'ttt', 'merge', 'mines', 'water', 'fruit']);
+  pieces.forEach((piece) => {
+    expect(piece.card, 'the piece has a card to mirror').toMatch(/^rgb/);
+    expect(piece.piece, 'the piece wears the card colour').toBe(piece.card);
+  });
+});
+
 test('the held card tracks the pointer on a fixed layer while a placeholder holds its slot', async ({ page }) => {
   await openHub(page);
   const covers = page.locator('.home-grid .home-game');

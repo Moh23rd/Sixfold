@@ -37,6 +37,9 @@ tracking or server.
 - **The order is yours**: it is kept in `sixfold.hub.order.v1` and survives a
   reload. A saved order that no longer matches the six games is ignored, so a
   renamed game cannot blank the grid.
+- **The numbered mark follows the arrangement**: the six pieces at the top are
+  shortcuts, so each one opens the game now in its slot and wears that card's
+  colour. It used to keep both the build's order and the slot's colour.
 
 ### Edges
 

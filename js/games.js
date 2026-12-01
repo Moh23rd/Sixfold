@@ -996,6 +996,9 @@
 
     function persist() {
       save(HUB_ORDER_KEY, currentOrder());
+      // The six-piece mark is the same collection, so the shortcut piece in a
+      // slot has to follow the card that landed there.
+      try { window.dispatchEvent(new CustomEvent('sixfold:hub-order')); } catch (err) {}
     }
 
     // The box a card sits in with its transform taken off: layout, not paint.
@@ -1603,9 +1606,32 @@
       }, calmMotion() ? 80 : 320);
     }, 650);
   }
+  /* The numbered pieces are shortcuts into the collection, so they belong to
+     the reader's order rather than to the slots: piece 01 opens the game the
+     first card now holds. The colour comes from the card's own artwork, so the
+     mark follows the palette without a second table of colours to keep in
+     step, and a wallpaper palette that leaves the covers on the collection's
+     ramp leaves the mark with them. */
+  function syncSixPieces() {
+    const order = currentOrder();
+    sixPieces.forEach(function (piece, index) {
+      const game = order[index];
+      if (!game) return;
+      piece.dataset.game = game;
+      const card = coverFor(game);
+      const art = card && card.querySelector('.home-game-art');
+      if (art) piece.style.background = getComputedStyle(art).backgroundColor;
+    });
+  }
+  syncSixPieces();
+  window.addEventListener('sixfold:hub-order', syncSixPieces);
+  window.addEventListener('merge:appearance', syncSixPieces);
+
   function openSixGame(index) {
     if (sixLocked) return;
-    const game = SIX_GAMES[index];
+    // The saved arrangement can put a different game in this slot than the
+    // markup shipped with; the piece opens whatever card is there now.
+    const game = currentOrder()[index] || SIX_GAMES[index];
     if (game) openGame(game);
   }
   // The build animation used to hold its final transform until the class was
