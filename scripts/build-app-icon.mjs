@@ -45,37 +45,50 @@ const PLATE = '#211d18';
 // alpha channel is the shape.
 const MONO_INK = '#f7efe3';
 // Android's adaptive mask shows the inner 72dp of 108dp (radius 0.333) and its
-// safe zone is 66dp (0.306). The tiles reach 0.34 of the art's width, so the
-// art is drawn at 0.94: the mark lands inside the mask, and the plate itself
-// runs past it and is cropped by the launcher the way every other app's
-// background is.
+// safe zone is 66dp (0.306). The drawing is not centred on its plate and the
+// far tile reaches 0.404 of the art's width, so one fixed art scale cannot keep
+// the mark inside the mask: at 0.94 the sixth tile landed 0.380 from the centre
+// and a circular launcher cut its corner. The layers that sit under a launcher
+// mask are placed by the mark itself instead — measured from the drawn art, its
+// bounding box centred on the layer, its far corner on that layer's safe circle.
+// The plate still runs past the mask in every direction, so the launcher crops
+// plate colour and the rim stays out of sight.
 //
-// It used to be 0.6, chosen to keep the plate's rim inside the mask. That put
-// the whole plate inside the field as well, so a launcher drew a floating disc
-// of plate colour — its sheen a pale circle off the tiles — inside a flat
-// background of the same colour. The rim only read as a broken ring, which is
-// what the icon looked like at launcher size. Full-bleed removes the disc edge
-// from the picture: the plate is the background, and the mask crops it.
-// The maskable safe circle is 0.4, so that layer can keep the art larger.
+// It used to be a fixed 0.6, chosen to keep the plate's rim inside the mask.
+// That put the whole plate inside the field as well, so a launcher drew a
+// floating disc of plate colour — its sheen a pale circle off the tiles —
+// inside a flat background of the same colour. The rim only read as a broken
+// ring, which is what the icon looked like at launcher size. Full-bleed removes
+// the disc edge from the picture: the plate is the background, and the mask
+// crops it.
 // The maskable square (Android's installed web app, iOS's touch icon) is
 // cropped to a shape of the launcher's choosing, so it cannot be the rounded
 // plate: at 0.78 the art's rim and its sheen read as a second plate floating
 // inside the launcher's mask. It is the plate colour edge to edge, and the
-// mark alone is drawn over it at the same scale as the adaptive foreground, so
-// the installed web app and the APK carry the same picture.
+// mark alone is drawn over it, so the installed web app and the APK carry the
+// same picture.
+const MARK_SAFE = 0.306; // 66dp of 108dp
+const MARKABLE_SAFE = 0.4; // the maskable square's safe circle
 const LAYERS = [
   { file: 'assets/icon.png', art: 1 },
-  { file: 'assets/icon-maskable.png', art: 0.94, background: PLATE, markOnly: true },
+  {
+    file: 'assets/icon-maskable.png',
+    art: 0.94,
+    background: PLATE,
+    markOnly: true,
+    centre: true,
+    limit: MARKABLE_SAFE
+  },
   { file: 'assets/icon-adaptive-background.png', art: 0, background: PLATE },
-  { file: 'assets/icon-adaptive-foreground.png', art: 0.94 },
-  { file: 'assets/icon-adaptive-monochrome.png', art: 0.94, monochrome: true }
+  { file: 'assets/icon-adaptive-foreground.png', mark: MARK_SAFE, limit: MARK_SAFE },
+  { file: 'assets/icon-adaptive-monochrome.png', mark: MARK_SAFE, monochrome: true }
 ];
 
 const svg = fs.readFileSync(SOURCE).toString('base64');
 
-async function render(page, { art, background, monochrome, markOnly, file }) {
+async function render(page, { art, left, top, background, monochrome, markOnly, file }) {
   const dataUrl = await page.evaluate(
-    ({ svg, art, background, monochrome, markOnly, size, ink }) => {
+    ({ svg, art, left, top, background, monochrome, markOnly, size, ink }) => {
       const canvas = document.getElementById('icon');
       canvas.width = size;
       canvas.height = size;
@@ -92,10 +105,9 @@ async function render(page, { art, background, monochrome, markOnly, file }) {
       if (art > 0) {
         const image = document.getElementById('art');
         const side = size * art;
-        const at = (size - side) / 2;
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(image, at, at, side, side);
+        ctx.drawImage(image, left * size, top * size, side, side);
         // Drop the source's black backing. The plate never reaches black
         // (its darkest surface is #211d18), so only the square outside the
         // plate is cut; the ramp keeps the plate's antialiased corner soft
@@ -139,10 +151,63 @@ async function render(page, { art, background, monochrome, markOnly, file }) {
       }
       return canvas.toDataURL('image/png');
     },
-    { svg, art, background, monochrome, markOnly, size: SIZE, ink: MONO_INK }
+    { svg, art, left, top, background, monochrome, markOnly, size: SIZE, ink: MONO_INK }
   );
   fs.writeFileSync(path.join(ROOT, file), Buffer.from(dataUrl.split(',')[1], 'base64'));
   console.log('[app icon] ' + file);
+}
+
+/* The six tiles are the only saturated colours in the drawing — the cream tile,
+   the sparkle and the rim are not — so their box is the mark a launcher must
+   keep visible. The same measurement places the mask layers and then checks the
+   written PNGs, so a change to the artwork cannot quietly put a tile back under
+   the mask edge. */
+async function markBox(page, dataUrl, size) {
+  return page.evaluate(
+    async ({ dataUrl, size }) => {
+      const image = new Image();
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error('the icon artwork did not decode'));
+        image.src = dataUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0, size, size);
+      const data = ctx.getImageData(0, 0, size, size).data;
+      let minX = size;
+      let minY = size;
+      let maxX = -1;
+      let maxY = -1;
+      let far = 0;
+      const mid = size / 2;
+      for (let y = 0; y < size; y += 1) {
+        for (let x = 0; x < size; x += 1) {
+          const at = (y * size + x) * 4;
+          if (data[at + 3] < 8) continue;
+          const peak = Math.max(data[at], data[at + 1], data[at + 2]);
+          const low = Math.min(data[at], data[at + 1], data[at + 2]);
+          if (peak - low < 40) continue;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          const radius = Math.hypot(x - mid, y - mid) / size;
+          if (radius > far) far = radius;
+        }
+      }
+      // The bounding box's half-diagonal bounds every pixel in it, so a mark
+      // placed by this radius cannot reach past its safe circle.
+      return {
+        cx: (minX + maxX) / 2 / size,
+        cy: (minY + maxY) / 2 / size,
+        half: Math.hypot(maxX - minX, maxY - minY) / 2 / size
+      };
+    },
+    { dataUrl, size }
+  );
 }
 
 const browser = await chromium.launch();
@@ -168,10 +233,51 @@ try {
         });
   });
 
+  const artUrl = 'data:image/svg+xml;base64,' + svg;
+  const mark = await markBox(page, artUrl, 1024);
+  console.log(
+    `[app icon] the mark's box is ${(mark.half * 2).toFixed(4)} of the art across, centred at` +
+      ` (${mark.cx.toFixed(4)}, ${mark.cy.toFixed(4)})`
+  );
+
+  /* Centre the mark's box on the layer and, for a layer that fits the safe
+     circle, scale the drawing so the box's half-diagonal lands on it. A layer
+     that only needs centring keeps its art scale. */
+  function placement(layer) {
+    const art = layer.mark ? layer.mark / mark.half : layer.art;
+    const centred = layer.mark || layer.centre;
+    return {
+      art,
+      left: centred ? 0.5 - mark.cx * art : (1 - art) / 2,
+      top: centred ? 0.5 - mark.cy * art : (1 - art) / 2
+    };
+  }
+
   const monochromeOnly = process.argv.includes('--monochrome-only');
   for (const layer of LAYERS) {
     if (monochromeOnly && !layer.monochrome) continue;
-    await render(page, layer);
+    await render(page, { ...layer, ...placement(layer) });
+  }
+
+  for (const layer of LAYERS) {
+    if (!layer.limit || layer.monochrome) continue;
+    const written = 'data:image/png;base64,' + fs.readFileSync(path.join(ROOT, layer.file)).toString('base64');
+    const measured = await markBox(page, written, 512);
+    if (measured.half > layer.limit + 0.002) {
+      throw new Error(
+        `${layer.file}: the mark reaches ${measured.half.toFixed(3)} of the layer,` +
+          ` past the ${layer.limit} safe circle`
+      );
+    }
+    if (Math.abs(measured.cx - 0.5) > 0.02 || Math.abs(measured.cy - 0.5) > 0.02) {
+      throw new Error(
+        `${layer.file}: the mark is not centred (${measured.cx.toFixed(3)}, ${measured.cy.toFixed(3)})`
+      );
+    }
+    console.log(
+      `[app icon] ${layer.file}: the mark reaches ${measured.half.toFixed(3)} of the layer` +
+        ` (safe ${layer.limit}), centred at (${measured.cx.toFixed(3)}, ${measured.cy.toFixed(3)})`
+    );
   }
 } finally {
   await browser.close();

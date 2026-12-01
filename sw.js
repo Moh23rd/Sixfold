@@ -119,7 +119,7 @@ const SHELL = [
   './js/wordle-words.js?v=' + WORDLE_CODE,
   './i18n/wordle-i18n.js?v=' + WORDLE_CODE,
   './js/wordle.js?v=' + WORDLE_CODE,
-  './icons/icon-180.png?v=6.0.4',
+  './icons/icon-180.png?v=6.0.5',
   './icons/icon-192.png?v=6.0.3',
   // The boot splash draws the mark at up to 152 CSS px; its own 456px WebP
   // keeps that crisp at 3x for about 8 KiB.

@@ -57,6 +57,12 @@ tracking or server.
   the plate instead of a plate drawn inside another one.
 - **The maskable and iOS icon is the plate edge-to-edge with the mark alone**, so
   an installed app no longer shows a disc inside its own mask.
+- **The last tile stays inside the launcher mask**: the sixth tile reached 0.380
+  of an adaptive layer where a launcher keeps 0.333 visible, so a circular mask
+  cut its corner. The mask layers are now placed by the mark itself — its box
+  centred on the layer, its far corner on the 66dp safe circle — and the
+  generator measures the written layers and fails before it exits if a tile
+  reaches past the safe circle.
 
 ### Also here
 
