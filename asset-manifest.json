@@ -2,8 +2,8 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 122454,
-      "sha256": "61fbf748f500dbaaa85f945d60ed747f103b80a5d7a63d949138be1aa736e1d2"
+      "bytes": 122500,
+      "sha256": "ef860ad552a46f90dc54a362f06bf54c7a1d2881cabb1210c0c6e6676528049f"
     },
     {
       "path": "licenses.html",
@@ -17,8 +17,8 @@
     },
     {
       "path": "css/styles.css",
-      "bytes": 52945,
-      "sha256": "95bc18dd6e27becbe5a433464c429fca1a6b5f4cba310a43880bddaf4d4b1140"
+      "bytes": 52901,
+      "sha256": "9d3bfcde202bb1afc1b1e774e7d60f34d0619e3b796a009a211ba8cd152eabf2"
     },
     {
       "path": "js/theme.js",
@@ -57,28 +57,28 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 114268,
-      "sha256": "f083ac69d116334699383460dc1358ee619021232243d7684d789c5240bcf057"
+      "bytes": 114292,
+      "sha256": "7aa178c05011f71c624c3e0fb0b179c6c47953330ba94b1ae625abdb52320476"
     },
     {
       "path": "css/home.css",
-      "bytes": 37641,
-      "sha256": "bffbc60ab896edea7e61a1a3e0ae2fe5c8f26e022de554f5ac7e0e14797fd6a1"
+      "bytes": 37675,
+      "sha256": "c34071379c2fa1512d70b4af288cf2f7f6052ce22732e66035880255c6bc33e7"
     },
     {
       "path": "css/polish.css",
-      "bytes": 48609,
-      "sha256": "340f221f1c042fdbd4102cdfe61914f757267a610a8e0ea1631bfc2346c62184"
+      "bytes": 48480,
+      "sha256": "a5008a3786f839a33a289eae9f7413fdc268e3291e41c941bc2259804a8e9a4f"
     },
     {
       "path": "css/sudoku.css",
-      "bytes": 22868,
-      "sha256": "8e062a49bf890f560cc7e89de4ce678c0a20d089df7b170457c47670a1dcba08"
+      "bytes": 22942,
+      "sha256": "27d6c60a2af1837a0fbdb552420040585f45a2d1cb42846af222f379ccc6bff7"
     },
     {
       "path": "css/v5.css",
-      "bytes": 69723,
-      "sha256": "edb78ec75ad176fdcc2805e6f4fa3813a49a77893890d6cb0082b2cdf8be38c3"
+      "bytes": 69891,
+      "sha256": "d48ba5f0c9691920cfefb9b6af3f4a24f8cd236b83b7db6940afff9e3c0749a3"
     },
     {
       "path": "css/progressive-blur.css",
@@ -162,8 +162,8 @@
     },
     {
       "path": "icons/icon-180.png",
-      "bytes": 5058,
-      "sha256": "a85fe551c9417ad593ae8c1a15cf43931a7e873a9a5799996c80161ebd6f0f13"
+      "bytes": 5148,
+      "sha256": "219759e753918a174181512a7d7925d9736ed6f095abc30298a5cc552187f1d9"
     },
     {
       "path": "icons/icon-192.png",

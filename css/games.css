@@ -11,9 +11,17 @@ body[data-screen="mines"] .app {
   pointer-events: none;
 }
 
+/* Offsets are written longhand, never with `inset`: Chromium 83 (the AOSP
+   Android 10/11 WebView) drops the shorthand, and a fixed or absolute box with
+   auto offsets is sized by its content at its static position — the hub landed
+   1215px wide in a 320px window, with every control off-screen. See
+   docs/ANDROID.md, "Old WebView compatibility". */
 .hub {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 30;
   overflow-x: hidden;
   overflow-y: auto;
@@ -22,26 +30,6 @@ body[data-screen="mines"] .app {
   background: var(--page);
   color: var(--ink);
   -webkit-overflow-scrolling: touch;
-}
-
-/* `inset` needs Chromium 87, and the AOSP Android 10/11 WebView is Chromium 83:
-   it keeps `position: fixed` and drops the shorthand. A fixed box with auto
-   offsets is sized by its content and left at its static position, which the
-   body's centred flex row then centres — the hub measured 1215px wide in a
-   320px window and every control in it sat off-screen. The shell's full-window
-   layers the same way. Write the offsets longhand where that engine reads them;
-   on a current WebView the block does not apply. */
-@supports not (inset: 0) {
-  .hub,
-  .play-screen,
-  .fruit-over,
-  .water-pour-layer,
-  .victory-layer {
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-  }
 }
 
 /* The dark home stays on the same flat page colour as the phone chrome. */
@@ -432,7 +420,10 @@ html[data-motion="reduced"] .play-tool { transition: none; }
 
 .play-screen {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 31;
   overflow-x: hidden;
   overflow-y: auto;
@@ -689,7 +680,10 @@ html[data-theme="dark"] .play-screen { background: var(--page); }
 .water-board::after {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   pointer-events: none;
   background: radial-gradient(55% 55% at 50% 32%, rgba(255, 255, 255, 0.16), transparent 75%);
 }
@@ -940,7 +934,10 @@ html[data-theme="dark"] .water-glass {
 
 .water-pour-layer {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100vw;
   height: 100vh;
   z-index: 45;
@@ -1146,7 +1143,10 @@ html[data-motion="reduced"] .water-pour-layer { display: none; }
 
 .fruit-over {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -3161,7 +3161,10 @@ html[data-motion="reduced"] .hub-look { transition: none; }
 .games-home::after {
   content: "";
   position: absolute;
-  inset: -3px;
+  top: -3px;
+  right: -3px;
+  bottom: -3px;
+  left: -3px;
   border-radius: 14px;
 }
 
@@ -3713,7 +3716,10 @@ html[data-motion="reduced"] .coach.coach-in { animation: none; }
 .install-fix-close::after {
   content: "";
   position: absolute;
-  inset: -7px;
+  top: -7px;
+  right: -7px;
+  bottom: -7px;
+  left: -7px;
   border-radius: 12px;
 }
 
@@ -3990,7 +3996,10 @@ html[data-motion="reduced"] .whats-new-label::after { transition: none; }
 .whats-new-close::after {
   content: "";
   position: absolute;
-  inset: -8px;
+  top: -8px;
+  right: -8px;
+  bottom: -8px;
+  left: -8px;
   border-radius: 50%;
 }
 
@@ -4117,7 +4126,10 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
 .play-win::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
+  top: 0;
+  right: auto;
+  bottom: 0;
+  left: 0;
   width: 4px;
   background: var(--cart, var(--game-accent, var(--t64)));
 }
@@ -4306,7 +4318,10 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
    card pop. No overlay, no sound, no long takeover. */
 .victory-layer {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 260;
   overflow: hidden;
   pointer-events: none;

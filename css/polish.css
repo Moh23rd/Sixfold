@@ -426,7 +426,10 @@ html[data-theme="dark"] #wordle {
 
 .wordle-result {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: grid;
   place-items: center;
   padding: 10px;
@@ -688,7 +691,10 @@ html[data-theme="dark"] .sheet-card .wipe-open:hover {
      other result dialogs. */
   .fruit-over {
     position: fixed;
-    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     padding: 16px;
     z-index: 240;
   }
@@ -892,7 +898,10 @@ html[data-theme="dark"] .sheet-card .wipe-open:hover {
 }
 
 .play-feedback .play-win.has-win::before {
-  inset: 0 0 auto 0;
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
   width: auto;
   height: 4px;
   background: linear-gradient(90deg,
@@ -1057,7 +1066,10 @@ html.hidden-reveal-open body {
 
 .hidden-reveal {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 1100;
   display: grid;
   place-items: center;
@@ -1070,22 +1082,12 @@ html.hidden-reveal-open body {
 .hidden-reveal.is-open { opacity: 1; }
 .hidden-reveal.is-closing { opacity: 0; pointer-events: none; }
 
-/* Chromium 83 (the AOSP Android 10/11 WebView) does not parse `inset`, so the
-   reveal and its scrim would be content-sized instead of covering the window.
-   Same reason as .hub in games.css. */
-@supports not (inset: 0) {
-  .hidden-reveal,
-  .hidden-reveal-scrim {
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-  }
-}
-
 .hidden-reveal-scrim {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: color-mix(in srgb, var(--page) 70%, transparent);
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
@@ -1110,7 +1112,10 @@ html.hidden-reveal-open body {
 .hidden-reveal-card::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
   height: 4px;
   border-radius: 22px 22px 0 0;
   background: linear-gradient(90deg, #f3ecdf, #ee9563, #e7c364, #efb07a, #ec7c55, #e85f3b);

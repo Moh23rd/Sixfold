@@ -267,7 +267,10 @@ body::before,
 body::after {
   content: "";
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 0;
   pointer-events: none;
 }
@@ -403,7 +406,10 @@ html[data-motion="reduced"] .hint.is-warning { animation: none; }
 .grid,
 .tiles {
   position: absolute;
-  inset: var(--pad);
+  top: var(--pad);
+  right: var(--pad);
+  bottom: var(--pad);
+  left: var(--pad);
 }
 
 .grid {
@@ -484,7 +490,10 @@ html[data-motion="reduced"] .hint.is-warning { animation: none; }
 
 .overlay {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -708,7 +717,10 @@ html[data-motion="reduced"] .hint.is-warning { animation: none; }
 .result-again::after {
   content: "";
   position: absolute;
-  inset: -7px -4px;
+  top: -7px;
+  right: -4px;
+  bottom: -7px;
+  left: -4px;
   border-radius: inherit;
 }
 
@@ -882,7 +894,10 @@ html.sheet-open body { overflow: hidden; }
 
 .sheet {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 20;
   display: flex;
   align-items: flex-end;
@@ -891,23 +906,12 @@ html.sheet-open body { overflow: hidden; }
 
 .sheet[hidden] { display: none; }
 
-/* Chromium 83 (the AOSP Android 10/11 WebView) does not parse `inset`, so the
-   sheet and its veil keep auto offsets and are sized by their content instead of
-   covering the window. Same reason as .hub in games.css. */
-@supports not (inset: 0) {
-  .sheet,
-  .sheet-backdrop,
-  .overlay {
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-  }
-}
-
 .sheet-backdrop {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: rgba(18, 16, 13, 0.44);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
@@ -1653,7 +1657,12 @@ html[data-motion="reduced"] .sheet.is-closing .sheet-card {
   }
 
   .grid,
-  .tiles { inset: var(--pad); }
+  .tiles {
+    top: var(--pad);
+    right: var(--pad);
+    bottom: var(--pad);
+    left: var(--pad);
+  }
 
   .cell,
   .tile { border-radius: 12px; }

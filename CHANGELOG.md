@@ -274,9 +274,9 @@ release guards. Existing saves, daily history and backups upgrade in place.
   87), which the AOSP Android 10/11 images do not parse. A fixed box whose
   `inset` is dropped keeps auto offsets, so it is sized by its content and stays
   at its static position: the hub measured 1215 px wide in a 320 px window, and
-  a 1.5× system text size pushed every control in it off-screen. Those layers
-  now write their offsets longhand where `inset` is unavailable; a current
-  WebView is unchanged.
+  a 1.5× system text size pushed every control in it off-screen. Every offset in
+  the shell is now written longhand instead of with `inset`, so each layer is
+  where it belongs on that engine; a current WebView renders the same.
 - **The page no longer flashes under an IME**: the SystemBars native handler
   padded the DecorView, and Android 16 cleared that padding between inset
   passes, so the page height flipped by 48 px every few frames; typing in Hindi
