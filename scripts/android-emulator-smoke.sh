@@ -181,7 +181,10 @@ if ! npm run --silent native:apk:debug >"$build_log" 2>&1; then
 fi
 rm -f "$build_log"
 [ -f "$APK" ] || die "the build produced no $APK"
-stale=$(find js index.html licenses.html sw.js native/www android/app/src android/variables.gradle android/app/build.gradle capacitor.config.json package.json \
+# Sources only: `native/www` and the app's assets are regenerated copies, so their
+# mtimes move on every build and would flag a fresh APK as stale.
+stale=$(find js index.html licenses.html sw.js android/app/src/main/java android/app/src/main/AndroidManifest.xml \
+  android/variables.gradle android/app/build.gradle capacitor.config.json package.json \
   -type f -newer "$APK" -print -quit 2>/dev/null)
 [ -z "$stale" ] || die "$APK is older than $stale: the build did not refresh it, and this row will not install a stale app"
 note "the debug APK is newer than every source it is built from"
