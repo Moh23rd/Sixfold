@@ -26,17 +26,14 @@ find_node() {
     command -v node
     return 0
   fi
-  # The shims a version manager keeps current, and the paths a system package
-  # installs node to. A shim is preferred over a version install because it is
-  # the one the manager's own `use`/`default` selects.
+  # The shims a version manager keeps current. A shim is preferred over a
+  # version install because it is the one the manager's own `use`/`default`
+  # selects.
   for candidate in \
     "$HOME/.volta/bin/node" \
     "$HOME/.local/share/mise/shims/node" \
     "$HOME/.asdf/shims/node" \
-    "$HOME/.local/share/fnm/aliases/default/bin/node" \
-    /opt/homebrew/bin/node \
-    /usr/local/bin/node \
-    /usr/bin/node; do
+    "$HOME/.local/share/fnm/aliases/default/bin/node"; do
     if [ -x "$candidate" ]; then
       printf '%s\n' "$candidate"
       return 0
@@ -51,8 +48,19 @@ find_node() {
       [ -x "$install" ] && printf '%s\n' "$install"
     done | $VERSION_SORT | tail -n 1
   )
-  [ -n "$newest" ] || return 1
-  printf '%s\n' "$newest"
+  if [ -n "$newest" ]; then
+    printf '%s\n' "$newest"
+    return 0
+  fi
+  # A system package's node, which a PATH without /usr/bin would miss. Last,
+  # because a version manager is where a project's own node lives.
+  for candidate in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node; do
+    if [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
 }
 
 if [ -n "${SIXFOLD_NODE:-}" ] && [ ! -x "$SIXFOLD_NODE" ]; then

@@ -755,7 +755,8 @@ release guards. Existing saves, daily history and backups upgrade in place.
   manifest, shell pins and native pins, and `npm run hooks:install` wires it in
   as the pre-push hook. The hook looks for Node on PATH, then in a version
   manager's shims or installs, or at `SIXFOLD_NODE`, and refuses the push rather
-  than skipping the checks when it finds none.
+  than skipping the checks when it finds none. A fixture runs the hook itself
+  with stub guards and stub nodes, so a push that skips every check fails it.
 - **Current GitHub Actions**: checkout, setup-node and upload-artifact use v7,
   download-artifact v8, setup-java v6, setup-android v4 and cache v6. The
   emulator cache and the retry self-test run on every build.

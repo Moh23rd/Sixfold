@@ -102,6 +102,8 @@ jobs:
         run: npm run test:shell-pins
       - name: Prove the pin guard still fails on drift
         run: npm run test:shell-pins:fixture
+      - name: Prove the push hook runs the guards or refuses the push
+        run: npm run test:pre-push-hook
       - name: Test the launch death report
         run: npm run test:death-report
       - name: Test the Android attach retry
