@@ -263,6 +263,19 @@ when the phone is set the other way. Auto maps to the system mode and keeps
 following the phone; the `onCreate` fixed launch theme still covers API 24–30
 and the very first launch, before anything has been reported.
 
+The per-app mode is what the system delivers to the app, but it is the running
+activity's own theme that the WebView reads: WebView sets `prefers-color-scheme`
+from the theme's `isLightTheme`, and an activity kept across a day/night change
+holds the theme it built with until something re-resolves it. A phone turned dark
+mid-session could therefore reach the activity before the system applied the
+per-app override, and the WebView then reported the system's scheme while the
+page stayed light — the API 34 row's Light-appearance check failed that way in
+two of the four runs before the pin. `WindowSurfacePlugin.applyNightMode` now
+also pins `AppCompatDelegate`'s default night mode to the page's choice, which is
+the app-local override the activity's configuration is built from, so Light
+keeps the activity theme light for the whole session and Auto still follows the
+phone.
+
 Predictive back stays off. The flag only affects the back gesture — the home and
 recents transitions are the system's own and ignore it — and the app navigates in
 the WebView, so there is no meaningful preview to show. Capacitor's App plugin
@@ -749,8 +762,9 @@ Capacitor clears every plugin's listeners on each page start
 press. `MainActivity` now takes system back itself and calls the page's
 `window.SixfoldBack` handler, which no bridge reset can take away, and does not
 call `super`, so the plugin cannot swallow the same press a second time.
-`adb logcat -s SixfoldBack` records the listener count, `canGoBack`, and the
-handoff to the page.
+`adb logcat -s SixfoldBack` records the key's arrival and what the handoff to the
+page answered: `handled` when the page's own `window.SixfoldBack` handler ran,
+`missing` when the document never exported one.
 
 Because that failure is what ties the check to a delivered press, it has to be
 possible to reach it, on the input path that has dropped presses here: the

@@ -25,11 +25,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
-import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginHandle;
-
-import java.lang.reflect.Method;
 
 public class MainActivity extends BridgeActivity {
     private static final String EXTRA_ACTION = "sixfold.action";
@@ -278,16 +274,15 @@ public class MainActivity extends BridgeActivity {
 
     /* A press the page never hears leaves nothing behind: by the time it is
        missing, the input dispatcher has already handed the key to this window,
-       so the open question is whether the App plugin was ready to pass it on.
-       These lines answer exactly that at both ends of the app's own path — the
-       key arriving at the activity, and the activity's back running — with the
-       two values that decide the plugin's branch: its backButton listener count
-       and the WebView's canGoBack. Nothing here consumes or registers anything,
-       so the path under test is the path that ships. */
+       so the trail has to start at the activity. These lines record the key
+       arriving and what the page's own handler answered, which is the one fact
+       that separates a press the app swallowed from one it handed on. Nothing
+       here consumes or registers anything, so the path under test is the path
+       that ships. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) {
-            Log.i(BACK_LOG, "back key arrived: " + backState());
+            Log.i(BACK_LOG, "back key arrived");
         }
         return super.dispatchKeyEvent(event);
     }
@@ -311,39 +306,14 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         final boolean canGoBack = view.canGoBack();
-        Log.i(BACK_LOG, "back to the page: canGoBack=" + canGoBack + "; " + backState());
+        // The answer is read back from the WebView, so no listener registry can
+        // stand in for the page: 'handled' means the page's own handler ran,
+        // 'missing' that this document never exported one.
+        final String js = "(function () { var handler = window.SixfoldBack;" +
+            " if (typeof handler !== 'function') return 'missing';" +
+            " handler({ canGoBack: " + canGoBack + " }); return 'handled'; })()";
         view.evaluateJavascript(
-            "window.SixfoldBack&&window.SixfoldBack({canGoBack:" + canGoBack + "})", null);
-    }
-
-    /** The App plugin's backButton listener count and the WebView's canGoBack. */
-    private String backState() {
-        final Bridge bridge = getBridge();
-        final WebView view = bridge == null ? null : bridge.getWebView();
-        final String canGoBack = view == null ? "no WebView" : String.valueOf(view.canGoBack());
-        return "app plugin backButton listeners=" + backButtonListeners(bridge) + ", canGoBack=" + canGoBack;
-    }
-
-    private static String backButtonListeners(Bridge bridge) {
-        if (bridge == null) return "unknown (no bridge)";
-        try {
-            final PluginHandle handle = bridge.getPlugin("App");
-            final Plugin plugin = handle == null ? null : handle.getInstance();
-            if (plugin == null) return "unknown (no App plugin)";
-            // hasListeners is protected in Plugin: read it, never change it.
-            for (Class<?> type = plugin.getClass(); type != null; type = type.getSuperclass()) {
-                try {
-                    final Method method = type.getDeclaredMethod("hasListeners", String.class);
-                    method.setAccessible(true);
-                    return String.valueOf(method.invoke(plugin, "backButton"));
-                } catch (NoSuchMethodException missing) {
-                    // Walk up to the class that declares it.
-                }
-            }
-        } catch (Throwable error) {
-            return "unknown (" + error.getClass().getSimpleName() + ")";
-        }
-        return "unknown";
+            js, result -> Log.i(BACK_LOG, "back to the page: canGoBack=" + canGoBack + ", handler " + result));
     }
 
     @Override

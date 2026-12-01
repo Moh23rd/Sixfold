@@ -740,6 +740,49 @@ function describeAppearance(state) {
   );
 }
 
+/* The appearance after the phone's day/night setting moved, from the two layers
+   that decide it: the page's own resolved theme (with the preference it asked
+   the shell for) and the WebView's prefers-color-scheme, which WebView derives
+   from the activity theme's isLightTheme. A Light appearance holds in both, and
+   each one failing says something different — the page followed the system, or
+   the shell's theme did not. Android delivers the switch on its own schedule, so
+   a single sample at a fixed delay cannot tell a page still repainting from an
+   app that followed the system: poll, and only a state still dark at the
+   deadline fails. */
+function heldAppearance() {
+  return evaluate(
+    "(() => { const root = document.documentElement; let preference = '';" +
+      " try { preference = localStorage.getItem('merge2048.theme') || ''; } catch (err) {}" +
+      " return { scheme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'," +
+      " theme: root.dataset.theme || '', preference: preference," +
+      " page: getComputedStyle(root).getPropertyValue('--page').trim().toLowerCase() }; })()"
+  );
+}
+
+async function untilHeldLight() {
+  const deadline = Date.now() + 15000;
+  let seen = await heldAppearance();
+  while ((seen.theme !== 'light' || seen.scheme === 'dark') && Date.now() < deadline) {
+    await wait(500);
+    seen = await heldAppearance();
+  }
+  const stored = `, and the page's stored preference is ${seen.preference || 'unset'}`;
+  if (seen.theme !== 'light') {
+    fail(
+      `the app followed the system into dark while its own appearance was Light: the page is on the` +
+        ` ${seen.theme || 'unknown'} theme with --page ${seen.page || 'unset'} after 15s${stored}`
+    );
+  }
+  if (seen.scheme === 'dark') {
+    fail(
+      "the WebView's prefers-color-scheme followed the system into dark while the app stayed on the" +
+        ` light page (--page ${seen.page || 'unset'} after 15s${stored}): WebView reads that scheme` +
+        " from the activity theme, so the shell's own theme did not hold"
+    );
+  }
+  return seen;
+}
+
 function attach(url) {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url.replace('://localhost', '://127.0.0.1'));
@@ -1636,8 +1679,8 @@ async function assertLegalReturn(kind) {
         where =
           `the input dispatcher accepted the BACK down/up and dispatched it to this app's own window (${state.focused}), ` +
           "which drained it: the key reached the app, and the app's back path swallowed it before the shell's handler ran. " +
-          'The logcat\'s SixfoldBack lines record what the App plugin saw — its backButton listener count and the WebView\'s ' +
-          'canGoBack — as the key arrived and when the activity handled it';
+          "The logcat's SixfoldBack lines record the key's arrival and what the activity's handoff to the page answered — " +
+          "'handled' when the page's own handler ran, 'missing' when this document never exported one";
       } else if (state.backQueued) {
         where =
           `the input dispatcher accepted the BACK down/up but its focused window was ${state.focused || 'unknown'}, ` +
@@ -2455,16 +2498,17 @@ try {
     await settleDevice('switching the system to dark');
     await adbRetry(['shell', 'cmd', 'uimode', 'night', 'yes'], 'switching the system to dark');
     await settleDevice('switching the system to dark');
-    // Android 12+ takes an explicit appearance as the app's own night mode, so
-    // Light keeps the WebView light even when the phone turns dark — the same
-    // mode that resolves the launch splash before the page runs. Wait past the
-    // system change and prove the app held its surface instead of following it.
-    await wait(1500);
-    if (await evaluate("matchMedia('(prefers-color-scheme: dark)').matches")) {
-      fail('the app followed the system into dark while its own appearance was Light');
-    }
+    // Android 12+ takes an explicit appearance as the app's own night mode, and
+    // the activity theme is pinned to it, so Light keeps the page and the
+    // WebView light even when the phone turns dark — the same mode that resolves
+    // the launch splash before the page runs. Prove all three layers held their
+    // appearance instead of following the system, and name the one that did not.
+    const held = await untilHeldLight();
     await awaitStrip(lightPage, 'the status-bar band after the system turned dark');
-    log('the system turned dark and the app kept its own light appearance on the page colour');
+    log(
+      `the system turned dark and the app kept its own light appearance: --page ${lightPage},` +
+        ` page theme ${held.theme}, WebView scheme ${held.scheme}`
+    );
   } else {
     log('system night mode is not available on this API; skipping that configuration');
   }
