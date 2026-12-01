@@ -1317,6 +1317,40 @@ test('the wallpaper palette takes the phone colour and caches it', async ({ page
   expect(painted, 'the board follows the wallpaper').not.toBe(warmTile);
 });
 
+// The wallpaper colour belongs to the page. A cover is a thumbnail of a game,
+// and a single-hue wallpaper palette would paint all six covers the same shade,
+// so the hub artwork keeps the collection's Warm ramp while the page and the
+// board still follow the wallpaper.
+test('the wallpaper palette tints the page but leaves the hub thumbnails alone', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Capacitor = window.Capacitor || {};
+    window.Capacitor.Plugins = window.Capacitor.Plugins || {};
+    window.Capacitor.Plugins.WallpaperColors = {
+      colors: () => Promise.resolve({ primary: '#0a7d57' })
+    };
+  });
+  await openLook(page);
+
+  const painted = () => page.evaluate(() => {
+    const art = document.querySelector('.home-game--merge .home-game-art');
+    return {
+      page: getComputedStyle(document.documentElement).getPropertyValue('--page').trim(),
+      boardTile: getComputedStyle(document.documentElement).getPropertyValue('--t8').trim(),
+      artTile: getComputedStyle(art).getPropertyValue('--t8').trim()
+    };
+  });
+  const before = await painted();
+
+  await page.locator('[data-palette-opt="wallpaper"]').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('merge2048.palette'))).toBe('wallpaper');
+  await page.waitForFunction(() => !document.documentElement.classList.contains('is-theme-fading'));
+
+  const after = await painted();
+  expect(after.page, 'the page takes the wallpaper colour').not.toBe(before.page);
+  expect(after.boardTile, 'the board takes the wallpaper ramp').not.toBe(before.boardTile);
+  expect(after.artTile, 'the hub thumbnail keeps the collection ramp').toBe(before.artTile);
+});
+
 test('a browser without the wallpaper plugin does not offer the swatch', async ({ page }) => {
   await openLook(page);
   await expect(page.locator('[data-palette-opt="wallpaper"]')).toHaveCount(0);

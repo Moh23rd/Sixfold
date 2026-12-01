@@ -153,7 +153,9 @@ release guards. Existing saves, daily history and backups upgrade in place.
 - **Colour from the phone**: Look & feel offers a wallpaper palette on Android
   (the shell reports the wallpaper's anchors, and the palette uses the primary
   only: every ramp tile and accent is a lightness or saturation step of that
-  one hue, with the fruit and mine artwork recoloured to match) and a custom
+  one hue, with the fruit and mine artwork recoloured to match; the hub's cover
+  thumbnails keep the fixed Warm ramp instead, so one wallpaper hue cannot
+  flatten six covers into the same shade) and a custom
   colour card with a picker, a hex field and a live preview. Both persist per
   device, follow the interface language, and the fixed palette names are
   translated in all twelve catalogues.

@@ -316,13 +316,24 @@
     PAGE_VARS.forEach(function (name) {
       root.style.removeProperty(name);
     });
-    const palette = activePalette();
-    if (!palette.ramp && !palette.anchors && !palette.shift) return;
-
     const computed = getComputedStyle(root);
     const bases = PAGE_VARS.map(function (name) {
       return [name, computed.getPropertyValue(name).trim()];
     });
+    const palette = activePalette();
+    // The hub's cover thumbnails are the collection's artwork, not the page. A
+    // wallpaper palette is one hue, so those covers keep the page colour the
+    // card had before the tint (home.css reads this pair) while everything
+    // around them still follows the wallpaper.
+    if (palette.anchors) {
+      root.style.setProperty('--cover-page', computed.getPropertyValue('--page').trim());
+      root.style.setProperty('--cover-panel', computed.getPropertyValue('--panel').trim());
+    } else {
+      root.style.removeProperty('--cover-page');
+      root.style.removeProperty('--cover-panel');
+    }
+    if (!palette.ramp && !palette.anchors && !palette.shift) return;
+
     bases.forEach(function (pair) {
       if (!/^#[0-9a-f]{6,8}$/i.test(pair[1])) return;
       root.style.setProperty(pair[0], tintSurface(pair[1], palette));
@@ -634,6 +645,25 @@
       palette.inkLow || (palette.ramp ? hslToHex(0, 0.16, 0.38) :
         palette.shift ? hslToHex(34 + palette.shift, 0.11, 0.46) : '#857a6b')
     );
+
+    // The hub's cover thumbnails are the collection's own artwork. A wallpaper
+    // palette is a single hue by design, and painting all six covers from it
+    // flattened them into one shade, so they keep the fixed Warm ramp while the
+    // page and the boards follow the wallpaper. Any other palette leaves the
+    // pair unset, and home.css mirrors the ramp just applied.
+    const fixedCovers = Boolean(palette.anchors);
+    for (let i = 0; i < WARM.length; i++) {
+      const cover = '--cover-t' + (2 << i);
+      if (fixedCovers) root.style.setProperty(cover, WARM[i]);
+      else root.style.removeProperty(cover);
+    }
+    for (let i = 0; i < GAME_ACCENTS.length; i++) {
+      const cover = '--cover-g' + (i + 1);
+      if (fixedCovers) root.style.setProperty(cover, GAME_ACCENTS[i]);
+      else root.style.removeProperty(cover);
+    }
+    if (fixedCovers) root.style.setProperty('--cover-ink-tile-low', '#857a6b');
+    else root.style.removeProperty('--cover-ink-tile-low');
 
     if (persist) {
       try {
