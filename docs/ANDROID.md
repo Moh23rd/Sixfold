@@ -72,7 +72,12 @@ async generators, `for await`, `Element.toggleAttribute()` (Chromium 69) or
 `Promise.allSettled()` (Chromium 76). `ResizeObserver`, `visualViewport`,
 `requestIdleCallback`, `Intl.Segmenter` and the clipboard API are optional and
 guarded, and the fullscreen toggle uses the `webkit*` methods where that is all
-the engine has.
+the engine has. The emulator assertion's own probes are held to the API 30
+engine the same way: `npm run test:webview-floor` parses every string the
+assertion evaluates in the page as ES2020 and flags an API newer than Chromium
+83 unless that probe guards the use — the return probe's
+`Element.getAnimations()` is the one allowance, and it must keep the
+`typeof Element.prototype.getAnimations` check the allowance names.
 
 The stylesheets are newer than that WebView. `color-mix()` (Chromium 111),
 `:focus-visible` (86), flex `gap` (84), `min()`/`max()`/`clamp()` (79),
