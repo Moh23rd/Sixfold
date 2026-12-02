@@ -19,10 +19,9 @@
 // The mark is centred from its measured ink box (cream tile and sparkle
 // included), not from the drawing's canvas, so no corner sits under the mask.
 //
-// The SVG draws a black square behind its plate. That square is dropped here:
-// a launcher masks the icon to its own squircle or circle, and a square left
-// under the mask reads as a second frame inside the plate. Only the plate's own
-// corner is transparent, so iOS, Android and a browser tab all show one shape.
+// The SVG's plate is a circle on a transparent canvas; there is no square
+// behind it to drop. A launcher masks the icon to its own squircle or circle,
+// so iOS, Android and a browser tab all show the plate's own shape.
 //
 //   node scripts/build-app-icon.mjs
 //   python3 scripts/build-static-icons.py --write
@@ -45,28 +44,17 @@ const PLATE = '#211d18';
 // alpha channel is the shape.
 const MONO_INK = '#f7efe3';
 // Android's adaptive mask shows the inner 72dp of 108dp (radius 0.333) and its
-// safe zone is 66dp (0.306). The drawing is not centred on its plate and the
-// far tile reaches 0.404 of the art's width, so one fixed art scale cannot keep
-// the mark inside the mask: at 0.94 the sixth tile landed 0.380 from the centre
-// and a circular launcher cut its corner. The layers that sit under a launcher
-// mask are placed by the mark itself instead — measured from the drawn art, its
-// bounding box centred on the layer, its far corner on that layer's safe circle.
-// The plate still runs past the mask in every direction, so the launcher crops
-// plate colour and the rim stays out of sight.
+// safe zone is 66dp (0.306). A fixed art scale cannot keep the mark inside the
+// mask: the drawing's mark is a hair off its plate's centre and its far tile
+// reaches 0.404 of the art's width. The mask layers are placed by the mark
+// instead — measured from the drawn art, its box centred on the layer, its far
+// corner on the layer's safe circle. The flat plate still runs past the mask in
+// every direction, so the launcher crops one colour and never sees an edge.
 //
-// It used to be a fixed 0.6, chosen to keep the plate's rim inside the mask.
-// That put the whole plate inside the field as well, so a launcher drew a
-// floating disc of plate colour — its sheen a pale circle off the tiles —
-// inside a flat background of the same colour. The rim only read as a broken
-// ring, which is what the icon looked like at launcher size. Full-bleed removes
-// the disc edge from the picture: the plate is the background, and the mask
-// crops it.
 // The maskable square (Android's installed web app, iOS's touch icon) is
-// cropped to a shape of the launcher's choosing, so it cannot be the rounded
-// plate: at 0.78 the art's rim and its sheen read as a second plate floating
-// inside the launcher's mask. It is the plate colour edge to edge, and the
-// mark alone is drawn over it, so the installed web app and the APK carry the
-// same picture.
+// cropped to a shape of the launcher's choosing, so it is the plate colour edge
+// to edge with only the mark drawn over it; the installed web app and the APK
+// carry the same picture.
 const MARK_SAFE = 0.306; // 66dp of 108dp
 const MARKABLE_SAFE = 0.4; // the maskable square's safe circle
 const LAYERS = [

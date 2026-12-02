@@ -77,7 +77,7 @@ wordmark, and the same geometry at every size:
 | Light | background `#f6f1e8`, ink `#3b3833`, rule `#dad6cd` |
 | Dark | background `#1a1918`, ink `#f1eae0`, rule `#42403c` |
 
-The startup links use `?v=6.0.4`. Bump that suffix if the images change.
+The startup links use `?v=6.1.1`. Bump that suffix if the images change.
 `icons/icon-1024.png` is the rounded launcher mark, rendered from
 `assets/icon.png`; the iOS launch images have no separate artwork.
 

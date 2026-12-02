@@ -7,7 +7,7 @@
   -->
   <circle cx="512" cy="512" r="508" fill="#211d18"/>
 
-  <g transform="translate(-8 0)">
+  <g transform="translate(-3.5 4)">
     <!-- Flat tile shadows, one darker offset each; no blur and no gradient. -->
     <g fill="#15110e" opacity="0.55">
       <rect x="224" y="411" width="162" height="164" rx="34"/>
