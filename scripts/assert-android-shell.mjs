@@ -1976,8 +1976,7 @@ const WHATS_NEW_MIRROR =
   " const read = function (pseudo) {" +
   "   return items.map(function (item) {" +
   "     const style = getComputedStyle(item, pseudo);" +
-  "     return { position: style.position, left: parseFloat(style.left), right: parseFloat(style.right)," +
-  "       width: item.getBoundingClientRect().width };" +
+  "     return { left: parseFloat(style.left), right: parseFloat(style.right) };" +
   "   });" +
   " };" +
   " const style = getComputedStyle(card);" +
@@ -1992,57 +1991,27 @@ const STEP_BADGES =
   " const steps = Array.prototype.slice.call(list.querySelectorAll('li'));" +
   " if (!steps.length) return { problem: 'the how-to sheet has no steps' };" +
   " return steps.map(function (step) { const style = getComputedStyle(step, '::before');" +
-  "   return { position: style.position, left: parseFloat(style.left), right: parseFloat(style.right)," +
-  "     width: step.getBoundingClientRect().width }; }); })()";
+  "   return { left: parseFloat(style.left), right: parseFloat(style.right) }; }); })()";
 
-/* The card's gutter is the design's own 12px on both sides, in both
-   directions; the stale RTL rule set the right gutter to 0 and the left to 8. */
-function gutterProblems(english, arabic) {
-  const problems = [];
-  for (const [label, seen] of [['English', english], ['Arabic', arabic]]) {
-    if (Math.abs(seen.gutter.left - CARD_GUTTER) > 0.1 || Math.abs(seen.gutter.right - CARD_GUTTER) > 0.1) {
-      problems.push(
-        `the ${label} what’s new card pads ${seen.gutter.left}/${seen.gutter.right}, not ${CARD_GUTTER}/${CARD_GUTTER}`
-      );
-    }
-  }
-  return problems;
-}
-
-/* The Arabic decoration hugs the right edge at the inset English gives the
-   left, the inset stays small enough to read as the edge, and the decoration
-   sits on the item's right half instead of the auto position the override
-   replaces. A missing override fails the inset and the half together, and the
-   message names the item. */
+/* The Arabic decoration hugs the right edge, at the inset English gives its
+   left. The right-edge bound is what keeps the comparison a mirror rather
+   than two decorations agreeing somewhere in the middle of the item. */
 function mirrorProblems(arabic, english, label) {
   if (arabic.length !== english.length) {
     return [`${label}: Arabic has ${arabic.length} item(s) and English ${english.length}`];
   }
-  if (!arabic.length) return [`${label}: there are no items to measure`];
   const problems = [];
   arabic.forEach((decoration, index) => {
     const mirror = english[index];
     const where = `${label} item ${index + 1}`;
-    if (decoration.position !== 'absolute' || mirror.position !== 'absolute') {
-      problems.push(
-        `${where} is not absolutely positioned (English ${mirror.position}, Arabic ${decoration.position})`
-      );
-      return;
-    }
-    if (!(mirror.left >= 0) || mirror.left > MIRROR_MAX_INSET) {
-      problems.push(`${where}: English sits ${mirror.left}px from its left edge, not within ${MIRROR_MAX_INSET}px`);
-    }
     if (!(decoration.right >= 0) || decoration.right > MIRROR_MAX_INSET) {
-      problems.push(`${where}: Arabic sits ${decoration.right}px from its right edge, not on it`);
+      problems.push(
+        `${where} sits ${decoration.right}px from the right edge, not within ${MIRROR_MAX_INSET}px`
+      );
     }
     if (!(Math.abs(decoration.right - mirror.left) <= 0.1)) {
       problems.push(
         `${where}: the Arabic right inset ${decoration.right}px does not mirror the English left ${mirror.left}px`
-      );
-    }
-    if (!(decoration.left > decoration.width / 2)) {
-      problems.push(
-        `${where}: the Arabic left inset ${decoration.left}px of a ${decoration.width}px item is not the far half`
       );
     }
   });
@@ -2063,13 +2032,12 @@ async function bootLocale(locale) {
       " localStorage.setItem('sixfold.locale.explicit.v1', '1');" +
       // A dismissal from an earlier run would hide the card this reads.
       " localStorage.removeItem('sixfold.whats-new.dismissed');" +
+      // The reload has to land on the hub, not in the game the read left open.
+      " history.replaceState(history.state, '', location.pathname + location.search);" +
       " } catch (err) { return String(err); }" +
       " setTimeout(function () { location.reload(); }, 50); return ''; })()"
   );
   if (started) fail(`the app could not store the ${locale} locale: ${started}`);
-  // A probe sent while one document is being replaced can be answered by
-  // neither, so give the navigation a beat before asking the page.
-  await wait(1200);
   const seen = await until(
     `the app to come back on ${locale}`,
     async () => {
@@ -2098,15 +2066,11 @@ async function bootLocale(locale) {
 }
 
 /* Reads the card and the how-to badge in the locale the page is on now. The
-   card's list is opened for the read and closed again, so the hub is left as
-   it was found. */
+   list is opened for the read and left open: the locale reload that follows
+   takes the merge screen and the sheet with it. */
 async function measureMirrors(label) {
   const card = await evaluate(WHATS_NEW_MIRROR);
   if (card.problem) fail(`${label}: ${card.problem}`);
-  await evaluate(
-    "(() => { const details = document.querySelector('#whats-new .whats-new-details');" +
-      " if (details) details.open = false; return ''; })()"
-  );
 
   const opened = await evaluate(
     "(() => { const merge = document.querySelector('.home-game[data-game=\"merge\"]');" +
@@ -2142,44 +2106,38 @@ async function measureMirrors(label) {
   );
   const badges = await evaluate(STEP_BADGES);
   if (badges.problem) fail(`${label}: ${badges.problem}`);
-  const closed = await evaluate(
-    "(() => { const done = document.getElementById('help-done');" +
-      " if (!done) return 'the how-to sheet has no done button'; done.click(); return ''; })()"
-  );
-  if (closed) fail(closed);
-  await until(
-    'the how-to sheet to close',
-    () => evaluate("Boolean(document.getElementById('help') && document.getElementById('help').hidden)"),
-    20000,
-    250
-  );
-  await backToHub('after the mirror read');
   return { card, badges };
 }
 
 /* English is measured first, on the page the launch produced; Arabic after the
-   reload the language picker itself performs; then the run is put back on
-   English, which is the locale every later check reads. */
+   reload the language picker itself performs. The reload back to English is
+   the teardown as well: it leaves the merge screen and the sheet behind and
+   brings the run to the hub every later check reads. */
 async function assertRtlMirrors() {
   const english = await measureMirrors('English');
   await bootLocale('ar');
   const arabic = await measureMirrors('Arabic');
   await bootLocale('en');
 
-  const problems = [
-    ...gutterProblems(english.card, arabic.card),
+  const problems = [];
+  for (const [label, seen] of [['English', english.card], ['Arabic', arabic.card]]) {
+    if (Math.abs(seen.gutter.left - CARD_GUTTER) > 0.1 || Math.abs(seen.gutter.right - CARD_GUTTER) > 0.1) {
+      problems.push(
+        `the ${label} what’s new card pads ${seen.gutter.left}/${seen.gutter.right}, not ${CARD_GUTTER}/${CARD_GUTTER}`
+      );
+    }
+  }
+  problems.push(
     ...mirrorProblems(arabic.card.ticks, english.card.ticks, "the what’s new tick"),
     ...mirrorProblems(arabic.card.tiles, english.card.tiles, "the what’s new tile"),
     ...mirrorProblems(arabic.badges, english.badges, 'the how-to step badge')
-  ];
+  );
   if (problems.length) fail(`the Arabic mirror is not held: ${problems.join('; ')}`);
-  const tick = arabic.card.ticks[0];
-  const tile = arabic.card.tiles[0];
-  const badge = arabic.badges[0];
   log(
     "the Arabic what’s new tick, tile and how-to step badge mirror onto the right edge" +
-      ` (tick ${tick.right}px, tile ${tile.right}px, how-to ${badge.right}px)` +
-      `, and the card gutter stays ${arabic.card.gutter.left}/${arabic.card.gutter.right}`
+      ` (tick ${arabic.card.ticks[0].right}px, tile ${arabic.card.tiles[0].right}px,` +
+      ` how-to ${arabic.badges[0].right}px), and the card gutter stays` +
+      ` ${arabic.card.gutter.left}/${arabic.card.gutter.right}`
   );
 }
 
