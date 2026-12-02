@@ -27,7 +27,11 @@
         through Android's system back, lands settled: no launch layer is built
         again and no hub entrance replays over the screen the reader left. The
         system-back way also proves the press was delivered, and that proof can
-        be made to fail on purpose (scripts/test-back-press-selftest.sh).
+        be made to fail on purpose (scripts/test-back-press-selftest.sh);
+    10. Arabic mirrors the what's new tick, the tile behind it and the how-to
+        step badge onto the right edge, and the card's gutter stays 12/12 on
+        both sides — the same guard tests/rtl-offsets.spec.js makes, on the
+        WebView whose engine is the reason those offsets are physical.
 
    Run it with an emulator attached and the debug APK already built. */
 
@@ -1940,6 +1944,245 @@ async function setFontScale(value) {
   }
 }
 
+/* ---------- the Arabic mirror ---------- */
+
+/* The what's new tick, the tile behind it and the how-to step badge are placed
+   with physical `left`/`right` offsets, because the API 30 WebView drops the
+   logical properties; each decoration is therefore a base rule plus a
+   `[dir="rtl"]` override, and the two halves can drift apart with nothing
+   visible in English. The card's gutter is the same shape of pair: a stale
+   `[dir="rtl"]` padding written for an earlier, asymmetric card kept winning
+   on specificity and left the Arabic gutters at 0/8 while the refreshed card
+   pads 12/12 on every side.
+
+   Every read is resolved geometry, never stylesheet text: `getComputedStyle`
+   reports used pixels for the anchoring side and the derived inset for the
+   other, so a rule that is shadowed, or that never applies, cannot pass. The
+   list and the how-to sheet are opened for the reads because a collapsed list
+   has no boxes to place the decorations against. */
+const MIRROR_MAX_INSET = 8; // px: further in than this no longer reads as the edge
+const CARD_GUTTER = 12; // `.whats-new { padding: 10px 12px }`
+
+const WHATS_NEW_MIRROR =
+  "(() => {" +
+  " const card = document.getElementById('whats-new');" +
+  " if (!card) return { problem: 'the hub has no what’s new card' };" +
+  " if (card.hidden) return { problem: 'the what’s new card is not showing, so its gutter and decorations cannot be measured' };" +
+  " const details = card.querySelector('.whats-new-details');" +
+  " if (details) details.open = true;" +
+  " const list = card.querySelector('.whats-new-list');" +
+  " const items = list ? Array.prototype.slice.call(list.querySelectorAll('li')) : [];" +
+  " if (!items.length) return { problem: 'the what’s new list has no items' };" +
+  " const read = function (pseudo) {" +
+  "   return items.map(function (item) {" +
+  "     const style = getComputedStyle(item, pseudo);" +
+  "     return { position: style.position, left: parseFloat(style.left), right: parseFloat(style.right)," +
+  "       width: item.getBoundingClientRect().width };" +
+  "   });" +
+  " };" +
+  " const style = getComputedStyle(card);" +
+  " return { gutter: { left: parseFloat(style.paddingLeft), right: parseFloat(style.paddingRight) }," +
+  "   ticks: read('::after'), tiles: read('::before') }; })()";
+
+/* `.steps li::before` is the numbered badge: `left: 0` in the base rule and
+   `left: auto; right: 0` under `[dir="rtl"]`. */
+const STEP_BADGES =
+  "(() => { const list = document.getElementById('help-steps');" +
+  " if (!list) return { problem: 'the game has no how-to steps' };" +
+  " const steps = Array.prototype.slice.call(list.querySelectorAll('li'));" +
+  " if (!steps.length) return { problem: 'the how-to sheet has no steps' };" +
+  " return steps.map(function (step) { const style = getComputedStyle(step, '::before');" +
+  "   return { position: style.position, left: parseFloat(style.left), right: parseFloat(style.right)," +
+  "     width: step.getBoundingClientRect().width }; }); })()";
+
+/* The card's gutter is the design's own 12px on both sides, in both
+   directions; the stale RTL rule set the right gutter to 0 and the left to 8. */
+function gutterProblems(english, arabic) {
+  const problems = [];
+  for (const [label, seen] of [['English', english], ['Arabic', arabic]]) {
+    if (Math.abs(seen.gutter.left - CARD_GUTTER) > 0.1 || Math.abs(seen.gutter.right - CARD_GUTTER) > 0.1) {
+      problems.push(
+        `the ${label} what’s new card pads ${seen.gutter.left}/${seen.gutter.right}, not ${CARD_GUTTER}/${CARD_GUTTER}`
+      );
+    }
+  }
+  return problems;
+}
+
+/* The Arabic decoration hugs the right edge at the inset English gives the
+   left, the inset stays small enough to read as the edge, and the decoration
+   sits on the item's right half instead of the auto position the override
+   replaces. A missing override fails the inset and the half together, and the
+   message names the item. */
+function mirrorProblems(arabic, english, label) {
+  if (arabic.length !== english.length) {
+    return [`${label}: Arabic has ${arabic.length} item(s) and English ${english.length}`];
+  }
+  if (!arabic.length) return [`${label}: there are no items to measure`];
+  const problems = [];
+  arabic.forEach((decoration, index) => {
+    const mirror = english[index];
+    const where = `${label} item ${index + 1}`;
+    if (decoration.position !== 'absolute' || mirror.position !== 'absolute') {
+      problems.push(
+        `${where} is not absolutely positioned (English ${mirror.position}, Arabic ${decoration.position})`
+      );
+      return;
+    }
+    if (!(mirror.left >= 0) || mirror.left > MIRROR_MAX_INSET) {
+      problems.push(`${where}: English sits ${mirror.left}px from its left edge, not within ${MIRROR_MAX_INSET}px`);
+    }
+    if (!(decoration.right >= 0) || decoration.right > MIRROR_MAX_INSET) {
+      problems.push(`${where}: Arabic sits ${decoration.right}px from its right edge, not on it`);
+    }
+    if (!(Math.abs(decoration.right - mirror.left) <= 0.1)) {
+      problems.push(
+        `${where}: the Arabic right inset ${decoration.right}px does not mirror the English left ${mirror.left}px`
+      );
+    }
+    if (!(decoration.left > decoration.width / 2)) {
+      problems.push(
+        `${where}: the Arabic left inset ${decoration.left}px of a ${decoration.width}px item is not the far half`
+      );
+    }
+  });
+  return problems;
+}
+
+/* Puts the app on a locale the way the picker does: the stored choice, marked
+   explicit, then a reload — the one path that keeps the catalog, the document
+   direction, the script face and the icon in step. The reload is started off
+   the evaluation's own turn, because navigating inside the expression takes
+   the context away before its answer is delivered, and the wait proves the
+   new document by its own time origin rather than by sleeping a fixed time. */
+async function bootLocale(locale) {
+  const before = await evaluate('performance.timeOrigin');
+  const started = await evaluate(
+    "(() => { try {" +
+      " localStorage.setItem('sixfold.locale.v1', " + JSON.stringify(locale) + ");" +
+      " localStorage.setItem('sixfold.locale.explicit.v1', '1');" +
+      // A dismissal from an earlier run would hide the card this reads.
+      " localStorage.removeItem('sixfold.whats-new.dismissed');" +
+      " } catch (err) { return String(err); }" +
+      " setTimeout(function () { location.reload(); }, 50); return ''; })()"
+  );
+  if (started) fail(`the app could not store the ${locale} locale: ${started}`);
+  // A probe sent while one document is being replaced can be answered by
+  // neither, so give the navigation a beat before asking the page.
+  await wait(1200);
+  const seen = await until(
+    `the app to come back on ${locale}`,
+    async () => {
+      let now;
+      try {
+        now = await evaluate(
+          "(() => ({ origin: performance.timeOrigin, lang: document.documentElement.lang || ''," +
+            " dir: document.documentElement.dir || ''," +
+            " home: document.documentElement.classList.contains('home-ready') }))()"
+        );
+      } catch (error) {
+        if (error instanceof EmulatorLost) throw error;
+        return null;
+      }
+      if (!now || now.origin === before || !now.home || now.lang !== locale) return null;
+      return now;
+    },
+    30000,
+    300
+  );
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  if (seen.dir !== direction) {
+    fail(`the app came back on ${locale} with dir ${seen.dir || 'unset'}, not ${direction}`);
+  }
+  log(`the app reloaded on ${locale} (${seen.dir})`);
+}
+
+/* Reads the card and the how-to badge in the locale the page is on now. The
+   card's list is opened for the read and closed again, so the hub is left as
+   it was found. */
+async function measureMirrors(label) {
+  const card = await evaluate(WHATS_NEW_MIRROR);
+  if (card.problem) fail(`${label}: ${card.problem}`);
+  await evaluate(
+    "(() => { const details = document.querySelector('#whats-new .whats-new-details');" +
+      " if (details) details.open = false; return ''; })()"
+  );
+
+  const opened = await evaluate(
+    "(() => { const merge = document.querySelector('.home-game[data-game=\"merge\"]');" +
+      " if (!merge) return 'the hub has no merge card'; merge.click(); return ''; })()"
+  );
+  if (opened) fail(opened);
+  await until(
+    'the merge screen and its how-to button',
+    () =>
+      evaluate(
+        "(() => { if (document.body.dataset.screen !== 'merge') return null;" +
+          " const button = document.getElementById('how-to');" +
+          " return button && button.getBoundingClientRect().width > 0 ? true : null; })()"
+      ),
+    30000,
+    250
+  );
+  const help = await evaluate(
+    "(() => { const button = document.getElementById('how-to');" +
+      " if (!button) return 'the merge screen has no how-to button'; button.click(); return ''; })()"
+  );
+  if (help) fail(help);
+  await until(
+    'the how-to sheet with its steps',
+    () =>
+      evaluate(
+        "(() => { const sheet = document.getElementById('help');" +
+          " if (!sheet || sheet.hidden) return null;" +
+          " return sheet.querySelectorAll('#help-steps li').length ? true : null; })()"
+      ),
+    20000,
+    250
+  );
+  const badges = await evaluate(STEP_BADGES);
+  if (badges.problem) fail(`${label}: ${badges.problem}`);
+  const closed = await evaluate(
+    "(() => { const done = document.getElementById('help-done');" +
+      " if (!done) return 'the how-to sheet has no done button'; done.click(); return ''; })()"
+  );
+  if (closed) fail(closed);
+  await until(
+    'the how-to sheet to close',
+    () => evaluate("Boolean(document.getElementById('help') && document.getElementById('help').hidden)"),
+    20000,
+    250
+  );
+  await backToHub('after the mirror read');
+  return { card, badges };
+}
+
+/* English is measured first, on the page the launch produced; Arabic after the
+   reload the language picker itself performs; then the run is put back on
+   English, which is the locale every later check reads. */
+async function assertRtlMirrors() {
+  const english = await measureMirrors('English');
+  await bootLocale('ar');
+  const arabic = await measureMirrors('Arabic');
+  await bootLocale('en');
+
+  const problems = [
+    ...gutterProblems(english.card, arabic.card),
+    ...mirrorProblems(arabic.card.ticks, english.card.ticks, "the what’s new tick"),
+    ...mirrorProblems(arabic.card.tiles, english.card.tiles, "the what’s new tile"),
+    ...mirrorProblems(arabic.badges, english.badges, 'the how-to step badge')
+  ];
+  if (problems.length) fail(`the Arabic mirror is not held: ${problems.join('; ')}`);
+  const tick = arabic.card.ticks[0];
+  const tile = arabic.card.tiles[0];
+  const badge = arabic.badges[0];
+  log(
+    "the Arabic what’s new tick, tile and how-to step badge mirror onto the right edge" +
+      ` (tick ${tick.right}px, tile ${tile.right}px, how-to ${badge.right}px)` +
+      `, and the card gutter stays ${arabic.card.gutter.left}/${arabic.card.gutter.right}`
+  );
+}
+
 // Reattach on a dropped socket, then repeat the expression: the first target
 // can be replaced while Capacitor loads the page, which used to end the run.
 async function evaluate(expression, awaitPromise = false) {
@@ -2249,6 +2492,12 @@ try {
     `the page fills the ${geometry.metrics.height}px window and the bars reach it:` +
       ` --safe-area-inset-top ${geometry.seen.top}, --safe-area-inset-bottom ${geometry.seen.bottom}`
   );
+
+  // The Playwright guard for these offsets runs on Chromium; this is the
+  // WebView a phone runs, and the engine its physical offsets exist for. The
+  // check reloads the app to read Arabic through the locale picker's own path
+  // and leaves it back on English.
+  await assertRtlMirrors();
 
   /* The status-bar band is the page's own colour in both appearances, not only
      whichever one this run started in. Light and dark cross the bridge as
