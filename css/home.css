@@ -772,6 +772,11 @@ html.perf-lite .home-ticker-track { animation: none; transform: none; }
     0 3px 0 var(--home-hard);
   animation: none;
   transition: none;
+  /* The card follows the document, not the finger's hit testing: leaving it
+     hit-testable made it eat the hover and press styles of whatever it passed
+     over and, on Android, kept the long-press menu alive. */
+  pointer-events: none;
+  touch-action: none;
 }
 
 /* The slot a lifted card leaves behind. Invisible, but it holds the row, so

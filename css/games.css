@@ -199,13 +199,16 @@ body[data-screen="mines"] .app {
 }
 
 /* Number Merge reuses the fruit cluster's geometry so both thumbnails sit in
-   the same frame at every breakpoint. */
+   the same frame at every breakpoint. The face and ring are the board's own
+   paintNumber() colours for that tier — a pale light-step face, the chain
+   colour as a ring and dark ink — so the card cannot show a colour the game
+   never draws. */
 .mini-num {
   position: absolute;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--mini-accent) 24%, #f6f1e8);
+  background: radial-gradient(circle at 35% 28%, #fffaf1, var(--mini-light) 70%);
   box-shadow: inset 0 0 0 3px var(--mini-accent);
   color: #2c2723;
   font-style: normal;
@@ -214,11 +217,11 @@ body[data-screen="mines"] .app {
   letter-spacing: -0.02em;
 }
 
-.n1 { width: 34px; height: 34px; left: 59px; top: 84px; font-size: 13px; --mini-accent: var(--g1, #d95151); }
-.n2 { width: 42px; height: 42px; left: 88px; top: 58px; font-size: 15px; --mini-accent: var(--g2, #e98a36); }
-.n3 { width: 52px; height: 52px; left: 38px; top: 38px; font-size: 17px; --mini-accent: var(--g3, #76a84c); }
-.n4 { width: 44px; height: 44px; left: 6px; top: 72px; font-size: 14px; --mini-accent: var(--g5, #5b8fd5); }
-.n5 { width: 30px; height: 30px; left: 116px; top: 22px; font-size: 10px; --mini-accent: var(--g6, #8b63b9); }
+.n1 { width: 34px; height: 34px; left: 59px; top: 84px; font-size: 13px; --mini-accent: #ca4b55; --mini-light: #f0918d; }
+.n2 { width: 42px; height: 42px; left: 88px; top: 58px; font-size: 15px; --mini-accent: #d9565c; --mini-light: #f4a09b; }
+.n3 { width: 52px; height: 52px; left: 38px; top: 38px; font-size: 17px; --mini-accent: #8e63b2; --mini-light: #cba7e1; }
+.n4 { width: 44px; height: 44px; left: 6px; top: 72px; font-size: 14px; --mini-accent: #e58a35; --mini-light: #f5be69; }
+.n5 { width: 30px; height: 30px; left: 116px; top: 22px; font-size: 10px; --mini-accent: #e07b2c; --mini-light: #f5ad5b; }
 
 html[data-fruit-numbers="on"] .mini-fruit-cluster { display: none; }
 html:not([data-fruit-numbers="on"]) .mini-number-cluster { display: none; }
@@ -3275,8 +3278,11 @@ html[data-motion="reduced"] .games-home { transition: none; }
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--sa-bottom) + 22px);
-  z-index: 70;
+  /* Clear of the navigation bar even when the shell reports no bottom inset:
+     a three-button bar is taller than the old 22px, and a pill drawn behind it
+     read as no pill at all. */
+  bottom: max(calc(var(--sa-bottom) + 26px), 34px);
+  z-index: 90;
   max-width: min(86vw, 360px);
   padding: 11px 17px;
   border-radius: 999px;
@@ -4157,10 +4163,13 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   box-shadow: 0 4px 0 color-mix(in srgb, var(--ink) 9%, transparent), 0 26px 44px -30px rgba(0, 0, 0, 0.45);
 }
 
-/* The home thumbnail follows the refined fruit set: cherry, orange, grapes,
-   pear and strawberry, each with its own silhouette and stem. */
+/* The home thumbnail is the board's first five fruits, in chain order and in
+   the exact colours paintFruit() draws: cherry, strawberry, grapes, dekopon
+   and persimmon. The old set borrowed the six game accents (orange, teal,
+   blue, pink), so the card advertised fruit the game never shows. */
 .mini-fruit {
   border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, var(--fruit-light), var(--fruit-color) 58%, var(--fruit-deep));
   box-shadow: inset -4px -5px 0 rgba(0, 0, 0, 0.14), inset 3px 4px 0 rgba(255, 255, 255, 0.2);
 }
 
@@ -4176,13 +4185,16 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   transform: rotate(-35deg);
 }
 
+/* Cherry (#ca4b55 / #f0918d / #872a35) — a pair, as the board draws them. */
 .f1 {
   width: 30px;
   height: 30px;
   left: 60px;
   top: 86px;
-  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--g7) 64%, #fff), var(--g1) 60%, color-mix(in srgb, var(--g1) 68%, #000));
-  box-shadow: 13px 5px 0 -3px var(--g2), inset -4px -5px 0 rgba(0, 0, 0, 0.16);
+  --fruit-color: #ca4b55;
+  --fruit-light: #f0918d;
+  --fruit-deep: #872a35;
+  box-shadow: 13px 5px 0 -3px #b8454f, inset -4px -5px 0 rgba(0, 0, 0, 0.16);
 }
 
 .f1::before {
@@ -4198,12 +4210,15 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   transform: rotate(-8deg);
 }
 
+/* Strawberry (#d9565c / #f4a09b / #962a38). */
 .f2 {
   width: 38px;
   height: 38px;
   left: 92px;
   top: 56px;
-  background: radial-gradient(circle at 33% 28%, color-mix(in srgb, var(--g7) 60%, #fff), var(--g2) 58%, color-mix(in srgb, var(--g2) 64%, #000));
+  --fruit-color: #d9565c;
+  --fruit-light: #f4a09b;
+  --fruit-deep: #962a38;
 }
 
 .f2::before {
@@ -4218,21 +4233,22 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   transform: rotate(-24deg);
 }
 
+/* Grapes (#8e63b2 / #cba7e1 / #5c397a), a bunch in the same two purples. */
 .f3 {
   width: 48px;
   height: 48px;
   left: 36px;
   top: 32px;
   border-radius: 46% 54% 48% 52%;
-  background-color: var(--g4);
+  background-color: #5c397a;
   background-image:
-    radial-gradient(circle at 29% 22%, var(--g7) 0 19%, transparent 20%),
-    radial-gradient(circle at 56% 18%, var(--g5) 0 19%, transparent 20%),
-    radial-gradient(circle at 22% 46%, var(--g5) 0 19%, transparent 20%),
-    radial-gradient(circle at 48% 44%, var(--g7) 0 20%, transparent 21%),
-    radial-gradient(circle at 72% 43%, var(--g2) 0 18%, transparent 19%),
-    radial-gradient(circle at 37% 68%, var(--g5) 0 19%, transparent 20%),
-    radial-gradient(circle at 63% 69%, var(--g7) 0 18%, transparent 19%);
+    radial-gradient(circle at 29% 22%, #cba7e1 0 19%, transparent 20%),
+    radial-gradient(circle at 56% 18%, #9a72bd 0 19%, transparent 20%),
+    radial-gradient(circle at 22% 46%, #9a72bd 0 19%, transparent 20%),
+    radial-gradient(circle at 48% 44%, #cba7e1 0 20%, transparent 21%),
+    radial-gradient(circle at 72% 43%, #8e63b2 0 18%, transparent 19%),
+    radial-gradient(circle at 37% 68%, #9a72bd 0 19%, transparent 20%),
+    radial-gradient(circle at 63% 69%, #cba7e1 0 18%, transparent 19%);
   box-shadow: inset -5px -6px 0 rgba(0, 0, 0, 0.18);
 }
 
@@ -4248,13 +4264,16 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   transform: rotate(-30deg);
 }
 
+/* Dekopon (#e58a35 / #f5be69 / #a55418). */
 .f4 {
   width: 40px;
   height: 46px;
   left: 6px;
   top: 68px;
   border-radius: 48% 48% 46% 46% / 42% 42% 58% 58%;
-  background: radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--g7) 68%, #fff), var(--g3) 55%, color-mix(in srgb, var(--g3) 64%, #000));
+  --fruit-color: #e58a35;
+  --fruit-light: #f5be69;
+  --fruit-deep: #a55418;
 }
 
 .f4::before {
@@ -4269,15 +4288,20 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   transform: rotate(7deg);
 }
 
+/* Persimmon (#e07b2c / #f5ad5b / #a54b13). */
 .f5 {
   width: 30px;
   height: 32px;
   left: 114px;
   top: 24px;
   border-radius: 50% 50% 46% 46% / 44% 44% 58% 58%;
-  background-color: var(--g6);
-  background-image: radial-gradient(var(--g7) 0 1px, transparent 1.4px);
+  background-color: #e07b2c;
+  background-image: radial-gradient(#f5ad5b 0 1px, transparent 1.4px);
   background-size: 7px 8px;
+  --fruit-color: #e07b2c;
+  --fruit-light: #f5ad5b;
+  --fruit-deep: #a54b13;
+  box-shadow: inset -4px -5px 0 rgba(0, 0, 0, 0.14), inset 3px 4px 0 rgba(255, 255, 255, 0.2);
 }
 
 .f5::before {

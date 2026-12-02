@@ -106,11 +106,14 @@
       toast(localize('Couldn’t save the image.'));
       return;
     }
+    // The card is already built, so the pill goes up now rather than after the
+    // gallery write. A native save is a chunked bridge write that can take a
+    // second or more on a large card; waiting for it made the hub look as if
+    // the button had done nothing. A failure replaces the message.
+    const success = isNativeShell() ? 'Saved to your gallery.' : 'Image downloaded.';
+    toast(localize(success));
     window.MergeShareCard.save(file).then(function (saved) {
-      const message = saved
-        ? (isNativeShell() ? 'Saved to your gallery.' : 'Image downloaded.')
-        : 'Couldn’t save the image.';
-      toast(localize(message));
+      if (!saved) toast(localize('Couldn’t save the image.'));
     });
   }
 
@@ -1211,6 +1214,13 @@
       cover.style.margin = '0';
       cover.style.transition = 'none';
       cover.style.willChange = 'transform';
+      // The card leaves the hub's scroller for the body. A fixed box inside the
+      // hub inherits the hub's containing block whenever the shell or the
+      // overscroll stretch puts a transform on it, which is why the card and
+      // its thumbnail vanished or jumped on some drags. On the body there is
+      // no transformed ancestor, so the viewport coordinates it is given are
+      // the ones it is painted at.
+      document.body.appendChild(cover);
       hold.slots = slotBoxes();
       place();
       if (window.MergeHaptics && window.MergeHaptics.tap) window.MergeHaptics.tap();
@@ -1223,6 +1233,7 @@
       if (hold.frame) window.cancelAnimationFrame(hold.frame);
       if (hold.release) window.cancelAnimationFrame(hold.release);
       if (hold.blockScroll) window.removeEventListener('touchmove', hold.blockScroll);
+      if (hold.context) document.removeEventListener('contextmenu', hold.context);
       document.removeEventListener('pointermove', hold.move);
       document.removeEventListener('pointerup', hold.end);
       document.removeEventListener('pointercancel', hold.end);
@@ -1383,12 +1394,21 @@
         if (keyEvent.key === 'Escape') settle();
       };
 
+      // A long press on a card must not hand the gesture to Android's text
+      // selection or its context menu; either takes the pointer away and the
+      // card never lifts. The CSS already drops the callout, this covers the
+      // engines that still fire the menu.
+      hold.context = function (menuEvent) {
+        if (hold) menuEvent.preventDefault();
+      };
+
       // While a card is off the grid the page must not scroll under it, and
       // touch scrolling would otherwise take the gesture away from us.
       hold.blockScroll = function (touchEvent) {
         if (hold && hold.lifted) touchEvent.preventDefault();
       };
       document.addEventListener('touchmove', hold.blockScroll, { passive: false });
+      document.addEventListener('contextmenu', hold.context);
       document.addEventListener('pointermove', hold.move);
       document.addEventListener('pointerup', hold.end);
       document.addEventListener('pointercancel', hold.end);

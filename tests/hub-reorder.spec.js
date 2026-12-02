@@ -248,8 +248,11 @@ test.describe('real touch', () => {
     // The card is still held, still in its own slot, and the grid is intact.
     await expect(page.locator('.home-game.is-lifted')).toHaveCount(1);
     await expect(page.locator('.home-game-ghost')).toHaveCount(1);
-    await expect(page.locator('.home-grid .home-game')).toHaveCount(6);
-    expect((await readOrder(page)).order).toEqual(ORDER);
+    // The held card is fixed on the body while it is off the grid, so all six
+    // still exist and the five resting ones keep their order.
+    await expect(page.locator('.home-game')).toHaveCount(6);
+    await expect(page.locator('.home-grid .home-game')).toHaveCount(5);
+    expect((await readOrder(page)).order).toEqual(ORDER.filter((id) => id !== 'merge'));
 
     // ...and it lets go when the finger that lifted it does.
     await session.end([finger]);
