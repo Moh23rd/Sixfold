@@ -218,6 +218,46 @@ test('the band ramps from the system bar to nothing at its inner edge', async ({
   expect(ramp[ramp.length - 1]).toBeGreaterThan(crisp * 0.8);
 });
 
+// The bottom band is tuned separately because it is shorter and hangs off the
+// navigation bar instead of the status bar. The 6.1 regression flattened both
+// bands onto one edge, so each band's slice order is measured on its own.
+test('the bottom band ramps from the navigation bar to the content', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { top: 47, bottom: 34, left: 0, right: 0 }
+  });
+  await page.goto('/');
+  const band = page.locator('.progressive-blur--bottom');
+  await expect(band).toBeVisible();
+  await expect(page.locator('#boot-splash')).toBeHidden();
+  const box = await band.boundingBox();
+  const slices = await band.locator('span').evaluateAll((elements) =>
+    elements.map((element) => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        top: rect.top,
+        bottom: rect.bottom,
+        height: rect.height,
+        blur: style.webkitBackdropFilter || style.backdropFilter
+      };
+    })
+  );
+
+  expect(slices.map((slice) => slice.blur)).toEqual(['blur(0.6px)', 'blur(2.2px)', 'blur(8px)']);
+  // The lightest slice starts at the content edge, the deepest reaches the
+  // navigation bar, and the middle slice bridges them.
+  expect(slices[0].top).toBeCloseTo(box.y, 0);
+  expect(slices[2].bottom).toBeCloseTo(box.y + box.height, 0);
+  expect(slices[2].top).toBeGreaterThan(slices[1].top + 1);
+  expect(slices[2].top).toBeLessThan(slices[1].bottom - 1);
+  expect(slices[1].top).toBeLessThan(slices[0].bottom - 1);
+  [0.45, 0.55, 0.5].forEach((share, index) => {
+    expect(slices[index].height / box.height).toBeCloseTo(share, 1);
+  });
+});
+
 // The standalone legal page has its own edge blur because it does not load the
 // app shell. The GPL is kept behind a native disclosure so the page opens on
 // the licenses that are actually short enough to scan.
@@ -329,6 +369,42 @@ test('the legal page follows the saved theme, motion and language', async ({ pag
   }));
   expect(wallpaper.page).not.toBe(custom.page);
   expect(wallpaper.chrome).toBe(wallpaper.page);
+});
+
+// Custom and Wallpaper are resolved at runtime from a seed. The legal page
+// rebuilds the same tint from the same base panel, so its page and panel have
+// to land on the app's exact colours, not merely on a colour that changed.
+test('the legal page paints the app’s own surfaces for custom and wallpaper', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/licenses.html');
+  const read = () => page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    return {
+      page: style.getPropertyValue('--page').trim(),
+      panel: style.getPropertyValue('--panel').trim()
+    };
+  });
+
+  for (const theme of ['light', 'dark']) {
+    for (const palette of ['custom', 'wallpaper']) {
+      await page.evaluate(({ theme, palette }) => {
+        localStorage.setItem('merge2048.theme', theme);
+        localStorage.setItem('merge2048.palette', palette);
+        localStorage.setItem('merge2048.palette.custom', '#3f8f5f');
+        localStorage.setItem('merge2048.palette.wallpaper', '#8a3ff0');
+        localStorage.setItem('merge2048.palette.wallpaper.colors', JSON.stringify(['#8a3ff0', '#3f8f5f']));
+      }, { theme, palette });
+
+      await page.goto('/');
+      await expect(page.locator('#boot-splash')).toBeHidden();
+      const app = await read();
+      await page.goto('/licenses.html');
+      const legal = await read();
+
+      expect(legal.page, theme + ' / ' + palette + ' page').toBe(app.page);
+      expect(legal.panel, theme + ' / ' + palette + ' panel').toBe(app.panel);
+    }
+  }
 });
 
 // Merge is a play screen too, including its full-bleed desktop grid.
