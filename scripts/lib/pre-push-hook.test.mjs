@@ -55,12 +55,13 @@ function commandWrapper(name) {
   return ['#!/bin/sh', `exec '${real}' "$@"`, ''].join('\n');
 }
 
-// The five scripts the hook runs, in the order it runs them, with the arguments
+// The six scripts the hook runs, in the order it runs them, with the arguments
 // each one gets. A change here is a change to what a push is checked against,
 // so the fixture has to be told about it deliberately.
 const GUARDS = [
   'scripts/check-i18n.mjs',
   'scripts/check-webview-floor.mjs',
+  'scripts/check-css-inset.mjs',
   'scripts/asset-manifest.mjs --check',
   'scripts/check-shell-pins.mjs',
   'scripts/check-native-pins.mjs'
@@ -149,9 +150,12 @@ test('a red guard stops the push before the guards after it', (t) => {
   const { bin, node, run, onPath } = fixture(t);
   node(join(bin, 'node'), 'node-on-path');
 
-  const result = run({ PATH: onPath(), FAIL_SCRIPT: 'scripts/check-shell-pins.mjs' });
+  const failing = 'scripts/check-shell-pins.mjs';
+  const result = run({ PATH: onPath(), FAIL_SCRIPT: failing });
   assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.deepEqual(result.calls, callsFrom('node-on-path').slice(0, 4));
+  // Everything up to and including the red guard ran; nothing after it did.
+  const stoppedAt = GUARDS.findIndex((guard) => guard.startsWith(failing));
+  assert.deepEqual(result.calls, callsFrom('node-on-path').slice(0, stoppedAt + 1));
   assert.match(result.stderr, /the stub guard is red/);
 });
 
