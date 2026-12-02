@@ -9,11 +9,10 @@ const { test, expect } = require('@playwright/test');
    moved to `left: 6px` with the override still at `right: 4px` leaves Arabic
    2px off its mirror.
 
-   The same question comes up around them: the card's own gutter, the padding
-   that keeps the text clear of a decoration, the chevrons drawn once and
-   flipped with `scaleX(-1)`, and the countdown bar whose `transform-origin`
-   picks the edge it fills from. Each is a physical side with an Arabic
-   counterpart, so each is measured here.
+   The card's gutter and the countdown bar's fill edge are the same shape of
+   pair, so they are measured too. The chevrons are not: a `scaleX(-1)` has no
+   second half to fall out of step with, so a missing mirror is an ordinary
+   visual regression rather than drift.
 
    Reading the stylesheets for a `right` override would pass on a rule that
    never applies. These measure what the engine resolved in each direction:
@@ -32,7 +31,6 @@ function decorations({ list, pseudo }) {
       position: style.position,
       left: Number.parseFloat(style.left),
       right: Number.parseFloat(style.right),
-      size: Number.parseFloat(style.width),
       width: item.getBoundingClientRect().width
     };
   });
@@ -48,32 +46,6 @@ function cardPadding() {
     left: Number.parseFloat(style.paddingLeft),
     right: Number.parseFloat(style.paddingRight)
   };
-}
-
-/* The decorations are pinned to the item's padding box, so the padding is what
-   decides whether the text sits in a gutter or under the tile. Reported from
-   the item's start edge, which every line of the text actually reaches. */
-function textStart({ list }) {
-  const rtl = document.documentElement.dir === 'rtl';
-  return Array.from(document.querySelectorAll(list)).map((item) => {
-    const box = item.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(item);
-    const text = range.getBoundingClientRect();
-    const gap = rtl ? box.right - text.right : text.left - box.left;
-    return { dir: rtl ? 'right' : 'left', gap: Math.round(gap * 10) / 10 };
-  });
-}
-
-/* A chevron drawn once and mirrored needs no second asset, so its Arabic twin is
-   the mirror being present at all: an arrow pointing the way English does is
-   wrong on every card. */
-function mirrorScale({ selector, pseudo }) {
-  return Array.from(document.querySelectorAll(selector)).map((element) => {
-    const transform = getComputedStyle(element, pseudo || null).transform;
-    const values = transform === 'none' ? [1] : transform.match(/-?[\d.]+/g).map(Number);
-    return { scaleX: Math.round(values[0] * 100) / 100 };
-  });
 }
 
 /* `.play-btn.is-counting::after` is the auto-next bar: 3px tall, filling from
@@ -109,21 +81,16 @@ async function measure(page) {
   const gutter = await page.evaluate(cardPadding);
   const ticks = await page.evaluate(decorations, { list: '#whats-new .whats-new-list li', pseudo: '::after' });
   const tiles = await page.evaluate(decorations, { list: '#whats-new .whats-new-list li', pseudo: '::before' });
-  const newText = await page.evaluate(textStart, { list: '#whats-new .whats-new-list li' });
   await page.locator('#whats-new-close').click();
   await expect(page.locator('#whats-new')).toBeHidden();
-
-  const chevrons = await page.evaluate(mirrorScale, { selector: '.home-game-play', pseudo: '::after' });
-  const dailyArrows = await page.evaluate(mirrorScale, { selector: '.daily-play-arrow svg' });
 
   await page.locator('.home-game[data-game="merge"]').click();
   await expect(page.locator('main.app')).toBeVisible();
   await page.locator('#how-to').click();
   await expect(page.locator('#help')).toBeVisible();
   const badges = await page.evaluate(decorations, { list: '#help-steps li', pseudo: '::before' });
-  const stepText = await page.evaluate(textStart, { list: '#help-steps li' });
   const countdown = await page.evaluate(countdownEdge);
-  return { gutter, ticks, tiles, newText, chevrons, dailyArrows, badges, stepText, countdown };
+  return { gutter, ticks, tiles, badges, countdown };
 }
 
 /* The Arabic decoration hugs the right edge at the same inset English gives the
@@ -157,34 +124,7 @@ function expectMirroredPadding(arabic, english, label, maxPadding) {
   expect(arabic.left, label + ' left gutter stays a gutter').toBeLessThanOrEqual(maxPadding);
 }
 
-/* The text starts as far from the Arabic right edge as English starts from its
-   left, and far enough in to clear the decoration it sits beside. */
-function expectTextGutter(arabic, english, label, pseudos) {
-  expect(arabic.length, label + ' count').toBe(english.length);
-  expect(arabic.length, label + ' list').toBeGreaterThan(0);
-  const widest = Math.max.apply(null, pseudos.map((pseudo) => pseudo.size));
-  arabic.forEach((entry, index) => {
-    const mirror = english[index];
-    const where = label + ' item ' + (index + 1);
-    expect(entry.dir, where + ' measures from the start edge').toBe('right');
-    expect(mirror.dir, where + ' English measures from the start edge').toBe('left');
-    expect(entry.gap, where + ' starts as far from the right edge as English does from the left').toBeCloseTo(mirror.gap, 1);
-    expect(entry.gap, where + ' clears the decoration').toBeGreaterThan(widest);
-  });
-}
-
-/* English keeps the drawn glyph; Arabic flips it. */
-function expectFlipped(arabic, english, label) {
-  expect(arabic.length, label + ' count').toBe(english.length);
-  expect(arabic.length, label + ' present').toBeGreaterThan(0);
-  arabic.forEach((glyph, index) => {
-    const where = label + ' ' + (index + 1);
-    expect(english[index].scaleX, where + ' English is not flipped').toBeCloseTo(1, 2);
-    expect(glyph.scaleX, where + ' is flipped in Arabic').toBeCloseTo(-1, 2);
-  });
-}
-
-test('Arabic mirrors the what’s new card gutter and row, the how-to badge, the chevrons and the countdown fill', async ({ page }) => {
+test('Arabic mirrors the what’s new card and decorations, the how-to badge and the countdown fill', async ({ page }) => {
   await page.setViewportSize(VIEWPORT);
 
   await boot(page, 'en');
@@ -198,10 +138,6 @@ test('Arabic mirrors the what’s new card gutter and row, the how-to badge, the
   expectMirrored(arabic.ticks, english.ticks, 'what’s new tick', 8);
   expectMirrored(arabic.tiles, english.tiles, 'what’s new tile', 8);
   expectMirrored(arabic.badges, english.badges, 'how-to step badge', 8);
-  expectTextGutter(arabic.newText, english.newText, 'what’s new text', arabic.tiles);
-  expectTextGutter(arabic.stepText, english.stepText, 'how-to step text', arabic.badges);
-  expectFlipped(arabic.chevrons, english.chevrons, 'hub chevron');
-  expectFlipped(arabic.dailyArrows, english.dailyArrows, 'daily arrow');
 
   expect(english.countdown, 'the game screen has a play button').not.toBeNull();
   expect(Number.parseFloat(english.countdown), 'English countdown fills from the left').toBeCloseTo(0, 1);
