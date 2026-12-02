@@ -77,7 +77,7 @@ wordmark, and the same geometry at every size:
 | Light | background `#f6f1e8`, ink `#3b3833`, rule `#dad6cd` |
 | Dark | background `#1a1918`, ink `#f1eae0`, rule `#42403c` |
 
-The startup links use `?v=6.1.1`. Bump that suffix if the images change.
+The startup links use `?v=6.1.2`. Bump that suffix if the images change.
 `icons/icon-1024.png` is the rounded launcher mark, rendered from
 `assets/icon.png`; the iOS launch images have no separate artwork.
 
@@ -95,7 +95,7 @@ sparkle. The plate is one colour with no ring, sheen or vignette, so a launcher
 mask crops a single surface instead of a disc drawn inside it. The source is
 `assets/icon-source.svg`; the build renders it, it is not redrawn by hand.
 There is no per-language icon and no `applyIcon` browser path. The web and
-splash links use `?v=6.1.1`; change that suffix when the art changes.
+splash links use `?v=6.1.2`; change that suffix when the art changes.
 
 The master render is 2048 px (`SIZE` in `scripts/build-app-icon.mjs`), so the
 largest launcher asset a device asks for — 432 px for an xxxhdpi adaptive

@@ -24,9 +24,9 @@ const GAME_CODE = '5.3.6';
 const WORDLE_CODE = '5.3.4-wordle';
 const SUDOKU_GAME_CODE = '5.3.6';
 const LOCALE_FONT = '5.1.4';
-const GAMES_CSS = '5.3.32';
+const GAMES_CSS = '5.3.33';
 const POLISH_CSS = '4.0.14';
-const GAMES_JS = '5.6.6';
+const GAMES_JS = '5.6.7';
 const SUDOKU_CSS = '4.0.7';
 const V5_CSS = '5.6.11';
 const BLUR_CSS = '1.9.1';
@@ -119,11 +119,11 @@ const SHELL = [
   './js/wordle-words.js?v=' + WORDLE_CODE,
   './i18n/wordle-i18n.js?v=' + WORDLE_CODE,
   './js/wordle.js?v=' + WORDLE_CODE,
-  './icons/icon-180.png?v=6.1.1',
-  './icons/icon-192.png?v=6.1.1',
+  './icons/icon-180.png?v=6.1.2',
+  './icons/icon-192.png?v=6.1.2',
   // The boot splash draws the mark at up to 152 CSS px; its own 456px WebP
   // keeps that crisp at 3x for about 8 KiB.
-  './icons/mark-456.webp?v=6.1.1',
+  './icons/mark-456.webp?v=6.1.2',
   // The 512px and 1024px icons are install/manifest art, not shell UI. The
   // manifest fetches them when needed; keeping the large icon art out of the
   // offline shell leaves room for the sixfold scripts and fonts.
