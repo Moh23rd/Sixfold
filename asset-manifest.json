@@ -3,7 +3,7 @@
     {
       "path": "index.html",
       "bytes": 122500,
-      "sha256": "20d207f94b22a109185342c1e91811989c6b506e0dc1baa38ca6701b968f89b4"
+      "sha256": "a864ffb17de7fedcf3098c379688d39b25fd075ba1e62328d33b142a2610a10d"
     },
     {
       "path": "licenses.html",
@@ -57,8 +57,8 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 114484,
-      "sha256": "15a911e930a1fd52d9b533dac67ed53623251b442f1b99f8108bc39159bd4816"
+      "bytes": 114463,
+      "sha256": "1b012162ff09ca45208f40d4d3243e7a4cadaa6ebdb3a42d976011f632da33f6"
     },
     {
       "path": "css/home.css",

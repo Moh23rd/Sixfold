@@ -3950,7 +3950,6 @@ html[data-motion="reduced"] .whats-new-label::after { transition: none; }
 
 .whats-new-list li {
   position: relative;
-  padding-left: 9px;
 }
 
 .whats-new-list li::before {
