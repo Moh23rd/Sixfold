@@ -401,14 +401,23 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The row rebuilds the APK, so it needs the same JDK as the Android job;
+      # the runner's default JDK 17 cannot compile the module's Java 21 source.
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools'
       - run: npm ci
-      # Reuse the signed artifact the Android job already proved. Building a
-      # second APK here would spend one build per API level and could diverge
-      # from the artifact users actually install.
+      # The smoke rebuilds the APK from this checkout (it refuses an APK older than
+      # the sources), so the row installs the code under test. The Android job's
+      # signed artifact is downloaded so a build that failed there is visible
+      # here too, and so the two rows package the same shell.
       - name: Download debug APK
         uses: actions/download-artifact@v8
         with:

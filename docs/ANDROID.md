@@ -579,6 +579,12 @@ like a clean night: a `Flake watchdog` workflow runs at 07:07 UTC, and when no
 `flake-watchdog` issue and fails, then comments and closes that issue once a
 run appears again. Neither is part of the required check.
 
+The emulator job is given JDK 21 as well as the SDK: each row rebuilds the APK from
+its own checkout (the smoke refuses an APK older than the sources), so the row
+installs the code under test and the module's Java 21 source compiles. The
+Android job's signed artifact is still downloaded first, so a build that failed
+there is visible in the same row.
+
 The emulator job now runs the installed APK through API **24, 26, 33, 34 and 36**,
 one matrix entry per level, on `ubuntu-24.04`. The guest uses the `swangle`
 renderer so `screencap` does not crash the host SwiftShader GLES thread. API 24
@@ -602,7 +608,8 @@ answers costs three seconds instead of the whole forty-second window, and the
 poll retries 300 ms later, so the rest of the window goes to a probe that can
 still answer. The timing line the row logs names how many probes went
 unanswered. Each job downloads the signed APK from the Android
-job instead of rebuilding it, so all API levels install the same artifact.
+job and then rebuilds it from its own checkout, so every API level installs the
+same shell sources and the artifact from the Android job is still visible.
 
 A row's boot phase is the part of the smoke a hosted runner can lose before
 anything about the app is known, so the smoke retries it: a boot whose guest
