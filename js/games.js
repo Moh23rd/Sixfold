@@ -114,6 +114,10 @@
     toast(localize(success));
     window.MergeShareCard.save(file).then(function (saved) {
       if (!saved) toast(localize('Couldn’t save the image.'));
+    }).catch(function () {
+      // A rejected bridge write must take the success pill back down: the card
+      // was built but the file never landed.
+      toast(localize('Couldn’t save the image.'));
     });
   }
 

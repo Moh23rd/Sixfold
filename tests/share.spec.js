@@ -126,6 +126,18 @@ test('the card carries the launcher art itself, not a redrawing of it', async ({
   expect(seen.dark, 'the mark is painted on the card').toBeGreaterThan(400);
 });
 
+test('a rejected gallery write takes the success pill back down', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await openPage(page);
+  await page.evaluate(() => {
+    window.MergeShareCard.save = () => Promise.reject(new Error('gallery unavailable'));
+  });
+  await page.evaluate(({ title, text, data }) => window.MergeShare.result(title, text, data), WATER_SORT);
+  await expect(page.locator('#toast')).toHaveText('Couldn’t save the image.');
+  expect(pageErrors).toEqual([]);
+});
+
 test('the hub saves the collection card', async ({ page }) => {
   await openPage(page);
   const downloadPromise = page.waitForEvent('download');

@@ -57,8 +57,8 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 115456,
-      "sha256": "2a9a715c3e9a5f35091c3513e32f7d95e6a5a6814108dd17a55735467876d032"
+      "bytes": 115494,
+      "sha256": "818e644ef041f4f595c499297e69f0526806ec0587764d0d7479455a2e183f71"
     },
     {
       "path": "css/home.css",
@@ -97,8 +97,8 @@
     },
     {
       "path": "js/games.js",
-      "bytes": 203211,
-      "sha256": "5e8e58f3b6b2d273acdebed5462aeebafe7a35f22cdfdcd503feeb28fc2af36f"
+      "bytes": 203417,
+      "sha256": "5feab468dd1ee666a634c2bfe65eb3b34b595500036b7e9880417c18e326bee7"
     },
     {
       "path": "js/daily.js",
@@ -162,18 +162,18 @@
     },
     {
       "path": "icons/icon-180.png",
-      "bytes": 4648,
-      "sha256": "91a153b4ec4239d0b442615b9be589487a3f25dd25aedb4bac47423480dc8ea8"
+      "bytes": 4660,
+      "sha256": "3e6a2e764b67b7d798cc6276e49f56c6707834da9b4b0b5fead1ced73010190a"
     },
     {
       "path": "icons/icon-192.png",
-      "bytes": 11283,
-      "sha256": "2cd6cd975f33e22b04879d5402dff9d900dbf0ca4e48ad3c8fdb8c325a6a17a2"
+      "bytes": 11178,
+      "sha256": "6ef3928ad137cc75288b334bdb49c09d35a4f984564a71c6130e44dac49c5258"
     },
     {
       "path": "icons/mark-456.webp",
-      "bytes": 9914,
-      "sha256": "16ac70c1d14cee60e5eed76870fb1a7016cff6b3cfc6c0776b860ba3d3227787"
+      "bytes": 10030,
+      "sha256": "281cd607d92670ca61f1b89ef3a4fb41cb4582091dadbdca3d341459d1d64cc3"
     },
     {
       "path": "fonts/google-sans-flex.woff2",

@@ -208,7 +208,7 @@ body[data-screen="mines"] .app {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, #fffaf1, var(--mini-light) 70%);
+  background: radial-gradient(circle at 32% 28%, #fffaf1 0%, var(--mini-light) 70%, var(--mini-light) 100%);
   box-shadow: inset 0 0 0 3px var(--mini-accent);
   color: #2c2723;
   font-style: normal;
@@ -4169,7 +4169,7 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
    blue, pink), so the card advertised fruit the game never shows. */
 .mini-fruit {
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, var(--fruit-light), var(--fruit-color) 58%, var(--fruit-deep));
+  background: radial-gradient(circle at 31% 28%, var(--fruit-light) 0%, var(--fruit-color) 56%, var(--fruit-deep) 100%);
   box-shadow: inset -4px -5px 0 rgba(0, 0, 0, 0.14), inset 3px 4px 0 rgba(255, 255, 255, 0.2);
 }
 
@@ -4194,7 +4194,7 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   --fruit-color: #ca4b55;
   --fruit-light: #f0918d;
   --fruit-deep: #872a35;
-  box-shadow: 13px 5px 0 -3px #b8454f, inset -4px -5px 0 rgba(0, 0, 0, 0.16);
+  box-shadow: 13px 5px 0 -3px #872a35, inset -4px -5px 0 rgba(0, 0, 0, 0.16);
 }
 
 .f1::before {
@@ -4233,7 +4233,7 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   transform: rotate(-24deg);
 }
 
-/* Grapes (#8e63b2 / #cba7e1 / #5c397a), a bunch in the same two purples. */
+/* Grapes (#8e63b2 / #cba7e1 / #5c397a), a bunch in the chain's own purples. */
 .f3 {
   width: 48px;
   height: 48px;
@@ -4243,11 +4243,11 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   background-color: #5c397a;
   background-image:
     radial-gradient(circle at 29% 22%, #cba7e1 0 19%, transparent 20%),
-    radial-gradient(circle at 56% 18%, #9a72bd 0 19%, transparent 20%),
-    radial-gradient(circle at 22% 46%, #9a72bd 0 19%, transparent 20%),
+    radial-gradient(circle at 56% 18%, #8e63b2 0 19%, transparent 20%),
+    radial-gradient(circle at 22% 46%, #8e63b2 0 19%, transparent 20%),
     radial-gradient(circle at 48% 44%, #cba7e1 0 20%, transparent 21%),
     radial-gradient(circle at 72% 43%, #8e63b2 0 18%, transparent 19%),
-    radial-gradient(circle at 37% 68%, #9a72bd 0 19%, transparent 20%),
+    radial-gradient(circle at 37% 68%, #5c397a 0 19%, transparent 20%),
     radial-gradient(circle at 63% 69%, #cba7e1 0 18%, transparent 19%);
   box-shadow: inset -5px -6px 0 rgba(0, 0, 0, 0.18);
 }

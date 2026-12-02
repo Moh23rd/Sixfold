@@ -252,6 +252,12 @@ test.describe('real touch', () => {
     // still exist and the five resting ones keep their order.
     await expect(page.locator('.home-game')).toHaveCount(6);
     await expect(page.locator('.home-grid .home-game')).toHaveCount(5);
+    // The fixed card has to live on the body: inside the hub it inherits the
+    // overscroll stretch as its containing block and jumps or clips.
+    expect(await page.evaluate(() => {
+      const lifted = document.querySelector('.home-game.is-lifted');
+      return lifted ? lifted.parentElement === document.body : false;
+    })).toBe(true);
     expect((await readOrder(page)).order).toEqual(ORDER.filter((id) => id !== 'merge'));
 
     // ...and it lets go when the finger that lifted it does.
@@ -259,6 +265,10 @@ test.describe('real touch', () => {
     await expect(page.locator('.home-game.is-lifted')).toHaveCount(0);
     await expect(page.locator('.home-game-ghost')).toHaveCount(0);
     await expect(page.locator('.home-grid .home-game')).toHaveCount(6);
+    expect(await page.evaluate(() => {
+      const cover = document.querySelector('.home-game[data-game="merge"]');
+      return cover ? cover.closest('.home-grid') !== null : false;
+    })).toBe(true);
     expect((await readOrder(page)).order).toEqual(ORDER);
   });
 
