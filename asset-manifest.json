@@ -3,12 +3,12 @@
     {
       "path": "index.html",
       "bytes": 122500,
-      "sha256": "a864ffb17de7fedcf3098c379688d39b25fd075ba1e62328d33b142a2610a10d"
+      "sha256": "1d922d388d9b2483150562c78278f212714f18f98821997e262b286113b8614c"
     },
     {
       "path": "licenses.html",
-      "bytes": 56895,
-      "sha256": "83b66a759b94dd61579e9e8cfeea11ccf8266fa2cb9d71dc614e720be81bb085"
+      "bytes": 57614,
+      "sha256": "963e17d0f27e4b8c1bbbe939380652ca3ce9334e914f513a7a5a6f7a58c11119"
     },
     {
       "path": "LICENSE",
@@ -57,13 +57,13 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 114463,
-      "sha256": "1b012162ff09ca45208f40d4d3243e7a4cadaa6ebdb3a42d976011f632da33f6"
+      "bytes": 115456,
+      "sha256": "2a9a715c3e9a5f35091c3513e32f7d95e6a5a6814108dd17a55735467876d032"
     },
     {
       "path": "css/home.css",
-      "bytes": 37675,
-      "sha256": "c34071379c2fa1512d70b4af288cf2f7f6052ce22732e66035880255c6bc33e7"
+      "bytes": 37939,
+      "sha256": "f8979bb80577a30b5af0c3707134ec1a72ea40c971dca5c11aec2c0d71d25b48"
     },
     {
       "path": "css/polish.css",
@@ -82,8 +82,8 @@
     },
     {
       "path": "css/progressive-blur.css",
-      "bytes": 7572,
-      "sha256": "d1c4f7f11e34c6c036a8045f7340a8360a6cef83317a3fc7ebb5db91ca421f8e"
+      "bytes": 7945,
+      "sha256": "9e848970b99d2d145cc5b54eb62f73b86bd7b77fb73c0463d382785b4964e846"
     },
     {
       "path": "js/settings.js",
@@ -97,8 +97,8 @@
     },
     {
       "path": "js/games.js",
-      "bytes": 201917,
-      "sha256": "148d5699082ae556422a5327c361c82040299c9f8ddfb946e5c8db301d75da9f"
+      "bytes": 203211,
+      "sha256": "5e8e58f3b6b2d273acdebed5462aeebafe7a35f22cdfdcd503feeb28fc2af36f"
     },
     {
       "path": "js/daily.js",
@@ -162,18 +162,18 @@
     },
     {
       "path": "icons/icon-180.png",
-      "bytes": 5148,
-      "sha256": "219759e753918a174181512a7d7925d9736ed6f095abc30298a5cc552187f1d9"
+      "bytes": 4648,
+      "sha256": "91a153b4ec4239d0b442615b9be589487a3f25dd25aedb4bac47423480dc8ea8"
     },
     {
       "path": "icons/icon-192.png",
-      "bytes": 16316,
-      "sha256": "2f84a2523054982f9cf55d457c34aa78c8ccfd863afd0b88d7cccee340a29aa1"
+      "bytes": 11283,
+      "sha256": "2cd6cd975f33e22b04879d5402dff9d900dbf0ca4e48ad3c8fdb8c325a6a17a2"
     },
     {
       "path": "icons/mark-456.webp",
-      "bytes": 19056,
-      "sha256": "6d9aac546d3fb5294a2500fa938c595bdc27699491dda59189187af57b4fa643"
+      "bytes": 9914,
+      "sha256": "16ac70c1d14cee60e5eed76870fb1a7016cff6b3cfc6c0776b860ba3d3227787"
     },
     {
       "path": "fonts/google-sans-flex.woff2",

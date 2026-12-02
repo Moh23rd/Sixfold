@@ -90,12 +90,12 @@ the icon, so a new iPad size cannot silently bring the soft tile back.
 ## Launcher icon
 
 The browser favicon, Apple touch icon and Android launcher all use one static
-mark: a dark plate holding the six merge tiles, a gold tile and a sparkle. The
-plate runs to the edge of its own drawing with no border or ring around it, so a
-launcher mask meets the art instead of a frame. The source is
+mark: a flat `#211d18` plate holding the six merge tiles, a gold tile and a
+sparkle. The plate is one colour with no ring, sheen or vignette, so a launcher
+mask crops a single surface instead of a disc drawn inside it. The source is
 `assets/icon-source.svg`; the build renders it, it is not redrawn by hand.
 There is no per-language icon and no `applyIcon` browser path. The web and
-splash links use `?v=6.0.3`; change that suffix when the art changes.
+splash links use `?v=6.1.1`; change that suffix when the art changes.
 
 The master render is 2048 px (`SIZE` in `scripts/build-app-icon.mjs`), so the
 largest launcher asset a device asks for — 432 px for an xxxhdpi adaptive
@@ -113,14 +113,15 @@ plate runs past the mask and is cropped by the launcher) and
 `assets/icon-adaptive-monochrome.png` (the bright shapes alone, for Android 13+
 themed icons).
 
-The two square layers — maskable and adaptive — must not draw the plate's rim
-inside the launcher's mask. Drawn at 0.78 the maskable layer kept the whole
-plate, rim and sheen in the picture, so a launcher painted a second, circular
-plate floating inside its own squircle; at 0.94 the adaptive foreground keeps
-the rim past the 72dp mask and the launcher crops it. The maskable layer takes
-the same 0.94 and drops the plate with a luminance cut instead of scaling it
-down, so the installed web app, iOS's touch icon and the APK all show the same
-picture: the plate colour to the edge, the mark centred.
+The two square layers — maskable and adaptive — must not draw a second plate
+inside the launcher's mask. The plate is flat, so the maskable layer paints the
+field in `#211d18` and draws only the mark (a luminance cut removes the plate
+from the art). The adaptive foreground is the same mark fitted to the 66dp safe
+circle over the flat background layer. The mark is centred by its measured ink
+box, not by the drawing's canvas, so the cream tile and the sparkle are part of
+the measurement and a launcher mask crops no corner. The installed web app,
+iOS's touch icon and the APK therefore all show one picture: a single plate
+colour to the edge and a centred mark.
 Rebuild the layers and every derived size:
 
 ```sh
@@ -151,11 +152,11 @@ the launcher cannot be replaced by a language-following or inset version.
 ## Boot splash mark
 
 The web boot splash draws the mark at up to 152 CSS px, so it loads
-`icons/mark-456.webp` (456 px, 3× the largest display size) from the same
-`assets/icon.png` master instead of upscaling the 32 px header icon.
-`assets:icons` resizes it to 456 px and encodes WebP at quality 80: about
-29 KiB for the gradient artwork, where a PNG of the same size would add well
-over 100 KiB to the offline shell. That is why the icon class of the cache
+`icons/mark-456.webp` (456 px, 3× the largest
+display size) from the same `assets/icon.png` master instead of upscaling the
+32 px header icon. `assets:icons` resizes it to 456 px and encodes WebP at
+quality 80: a few KiB for the flat artwork, where a PNG of the same size would
+add much more to the offline shell. That is why the icon class of the cache
 budget is 88 KiB.
 `icons/icon-192.png` stays for the header, favicon and the rest of the shell.
 

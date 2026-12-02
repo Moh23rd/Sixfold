@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Render the launcher layers from the checked-in icon artwork.
 //
-// The art is `assets/icon-source.svg`: a dark plate holding the merge tiles and
-// a sparkle, with a cream ring that runs to the plate's edges. One drawing feeds
-// five layers, because a launcher mask sees a different part of it at every
-// shape:
+// The art is `assets/icon-source.svg`: one flat `#211d18` plate holding the
+// merge tiles, a gold tile and a sparkle. No ring, sheen or vignette, so a
+// launcher mask crops a single colour. One drawing feeds five layers, because a
+// launcher mask sees a different part of it at every shape:
 //
 //   assets/icon.png                     the art as drawn, rounded plate included
 //   assets/icon-maskable.png            full-bleed plate field, mark inside the
@@ -14,10 +14,10 @@
 //   assets/icon-adaptive-monochrome.png the bright shapes alone, for Android's
 //                                       themed icons
 //
-// The ring reaches the edge of the art, so the maskable and adaptive layers
-// scale the whole drawing down instead of letting a circular mask slice it. The
-// plate colour is then the field behind it: the plate's own rounded corners sit
-// on the same colour, so only the ring and the tiles read.
+// The maskable and adaptive layers keep the plate past the mask and draw the
+// mark over the flat field, so the launcher never sees a second plate edge.
+// The mark is centred from its measured ink box (cream tile and sparkle
+// included), not from the drawing's canvas, so no corner sits under the mask.
 //
 // The SVG draws a black square behind its plate. That square is dropped here:
 // a launcher masks the icon to its own squircle or circle, and a square left
@@ -125,10 +125,10 @@ async function render(page, { art, left, top, background, monochrome, markOnly, 
       if (!monochrome && !markOnly) return canvas.toDataURL('image/png');
 
       // One ink (monochrome) or the drawing's own colours (markOnly), shaped
-      // by the drawing's brightness: the plate's gradient is dark and the
-      // tiles, ring and sparkle are not, so a luminance cut keeps the mark and
-      // drops the plate surface it was drawn on. The soft edge keeps the mark
-      // from stepping at small sizes.
+      // by the drawing's brightness: the plate is dark and the tiles and
+      // sparkle are not, so a luminance cut keeps the mark and drops the plate
+      // surface it was drawn on. The soft edge keeps the mark from stepping at
+      // small sizes.
       const pixels = ctx.getImageData(0, 0, size, size);
       const data = pixels.data;
       const inkRgb = [1, 3, 5].map((at) => parseInt(ink.slice(at, at + 2), 16));
@@ -157,11 +157,10 @@ async function render(page, { art, left, top, background, monochrome, markOnly, 
   console.log('[app icon] ' + file);
 }
 
-/* The six tiles are the only saturated colours in the drawing — the cream tile,
-   the sparkle and the rim are not — so their box is the mark a launcher must
-   keep visible. The same measurement places the mask layers and then checks the
-   written PNGs, so a change to the artwork cannot quietly put a tile back under
-   the mask edge. */
+/* The six tiles and the sparkle are the mark a launcher must keep visible: the
+   saturated colours plus the cream ones. The same measurement places the mask
+   layers and then checks the written PNGs, so a change to the artwork cannot
+   quietly put a tile back under the mask edge. */
 async function markBox(page, dataUrl, size) {
   return page.evaluate(
     async ({ dataUrl, size }) => {
@@ -189,7 +188,11 @@ async function markBox(page, dataUrl, size) {
           if (data[at + 3] < 8) continue;
           const peak = Math.max(data[at], data[at + 1], data[at + 2]);
           const low = Math.min(data[at], data[at + 1], data[at + 2]);
-          if (peak - low < 40) continue;
+          // Saturated tiles and the cream ones are both the mark. A saturation
+          // cut alone dropped the cream tile and the sparkle, so the measured
+          // box was the coloured tiles only and centring it pushed the cream
+          // corner toward the mask. Light pixels are mark; the plate is dark.
+          if (peak - low < 40 && peak < 120) continue;
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
