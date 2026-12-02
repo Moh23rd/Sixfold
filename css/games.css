@@ -3892,8 +3892,6 @@ html[data-motion="reduced"] .coach.coach-in { animation: none; }
 
 .whats-new[hidden] { display: none; }
 
-[dir="rtl"] .whats-new { padding-right: 0; padding-left: 8px; }
-
 .whats-new-details { flex: 1; min-width: 0; }
 
 .whats-new-label {
