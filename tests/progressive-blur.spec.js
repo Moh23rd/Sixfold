@@ -91,25 +91,32 @@ for (const testCase of CASES) {
           };
         })
       );
-      expect(slices.map((slice) => slice.blur)).toEqual(['blur(1.6px)', 'blur(4.5px)', 'blur(11px)']);
+      expect(slices.map((slice) => slice.blur)).toEqual(['blur(0.6px)', 'blur(2.2px)', 'blur(8px)']);
       slices.forEach((slice) => {
         expect(slice.mask).toContain('linear-gradient');
         expect(slice.height).toBeGreaterThan(0);
       });
-      // The ramp hangs off the system bar: the lightest layer spans the band,
-      // the next two cover less of it, and the deepest is only the outer 40%.
-      // That is what compounds the blur at the bar and thins it to nothing at
-      // the band's inner edge, instead of one deep pass with a cut-off.
-      const bandHeight = (await topBand.boundingBox()).height;
+      // The slices sit at different depths in the band, not on one edge: the
+      // whisper covers the content-side 40%, the body starts 22% down, and the
+      // deep pass hangs off the system bar. Stacking all three on the same edge
+      // is what flattened the 6.1 ramp into a single sheet of frost.
+      const bandBox = await topBand.boundingBox();
+      const bandHeight = bandBox.height;
       slices.forEach((slice) => expect(slice.height).toBeLessThanOrEqual(bandHeight + 0.5));
-      expect(slices[0].height).toBeGreaterThan(slices[1].height);
-      expect(slices[1].height).toBeGreaterThan(slices[2].height);
-      expect(slices[0].height).toBeCloseTo(bandHeight, 0);
-      const anchored = await topBand.locator('span').evaluateAll((elements) =>
-        elements.map((element) => Math.round(element.getBoundingClientRect().top))
+      const boxes = await topBand.locator('span').evaluateAll((elements) =>
+        elements.map((element) => {
+          const box = element.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom, height: box.height };
+        })
       );
-      expect(new Set(anchored)).toEqual(new Set([Math.round(anchored[0])]));
-      expect(anchored[0]).toBe(Math.round((await topBand.boundingBox()).y));
+      // The deepest slice reaches the bar, and the lightest reaches the content
+      // edge; the middle one overlaps both, so no seam can show between them.
+      expect(boxes[2].top).toBeCloseTo(bandBox.y, 0);
+      expect(boxes[0].bottom).toBeCloseTo(bandBox.y + bandHeight, 0);
+      expect(boxes[2].bottom).toBeGreaterThan(boxes[1].top - 1);
+      expect(boxes[1].bottom).toBeGreaterThan(boxes[0].top - 1);
+      expect(boxes[2].top).toBeLessThan(boxes[1].top - 1);
+      expect(boxes[1].top).toBeLessThan(boxes[0].top - 1);
 
       // Let the screen's entrance animation finish before measuring resting
       // positions: a sliding screen reports its content away from the band
@@ -225,7 +232,7 @@ test('the legal page blurs its edges and keeps the GPL collapsible', async ({ pa
   const details = page.locator('#gpl-text');
   await expect(details).not.toHaveAttribute('open', '');
   await expect(page.locator('.edge-blur--top')).toBeVisible();
-  await expect(page.locator('.edge-blur--top > span').first()).toHaveCSS('backdrop-filter', 'blur(1.6px)');
+  await expect(page.locator('.edge-blur--top > span').first()).toHaveCSS('backdrop-filter', 'blur(0.6px)');
   // Each band feathers toward its own edge. Reusing the top band's direction
   // left the navigation bar sharp and peaked the blur mid-band.
   const direction = await page.locator('.edge-blur--bottom').evaluate((el) =>

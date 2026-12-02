@@ -2,13 +2,18 @@
    Progressive blur
    --------------------------------------------------------------------------
    Content dissolves as it scrolls under the phone's transparent status and
-   navigation bars. CSS still has no gradient blur, so the ramp is a stack of
-   three backdrop-filter layers, each anchored at the bar and fading out toward
-   the content: the deepest pass covers the outer 40% of the band, the next 68%,
-   the lightest all of it. Because every layer filters what is behind it —
-   including the layers already there — the blur compounds toward the bar and
-   thins to nothing at the band's inner edge, so a row of controls fades under
-   the chrome instead of meeting a line.
+   navigation bars. CSS still has no gradient blur, so the ramp is three
+   backdrop-filter layers whose masked windows sit at different depths in the
+   band: a whisper at the content edge, the band's body, and the deep pass under
+   the system bar. Each layer fades in over its own slice, so the blur rises
+   toward the chrome and lands on zero exactly at the band's inner edge instead
+   of meeting a line.
+
+   The slices overlap by design. The 6.1 rewrite stacked all three layers on
+   the same edge, which compounded their radii into one flat sheet of frost and
+   left the band's middle too weak to read as a ramp. The offsets below are the
+   6.0 geometry that the band shipped with, kept separate for the top and
+   bottom bands because their heights differ.
 
    The band is only as tall as the chrome it protects, so at rest nothing on
    screen is touched. The layers are decorative: no motion, no pointer target,
@@ -98,11 +103,8 @@
     height: min(var(--pb-band-bottom), 72px);
   }
 
-  /* Three passes, each painting only the slice it fades across. The previous
-     six full-height layers each re-read the whole band, so the two deepest
-     radii covered six times the area they needed; that is what made scrolling
-     and screen changes stutter. Slicing keeps the ramp, at roughly a third of
-     the blur work. */
+  /* Three passes, each painting only the slice it fades across, so the ramp
+     costs a third of the blur work of the six full-height layers it replaced. */
   .progressive-blur > span {
     position: absolute;
     right: 0;
@@ -117,33 +119,38 @@
     mask-size: 100% 100%;
   }
 
-  /* Each layer hangs off the bar, not off the content: the deepest pass is
-     only as tall as the outer 40% of the band, and the lightest spans all of
-     it. `--pb-fade` is where that layer reaches its full radius, measured from
-     the content side, so every layer hands over to the next one below it and
-     the ramp lands on zero exactly at the band's inner edge. */
+  /* Inner edge: a whisper of blur, fading in from the content side. */
   .progressive-blur > span:nth-child(1) {
-    --pb-blur: 1.6px;
-    --pb-fade: 78%;
-    height: 100%;
-  }
-
-  .progressive-blur > span:nth-child(2) {
-    --pb-blur: 4.5px;
-    --pb-fade: 62%;
-    height: 68%;
-  }
-
-  .progressive-blur > span:nth-child(3) {
-    --pb-blur: 11px;
-    --pb-fade: 55%;
+    --pb-blur: 0.6px;
+    --pb-fade: 65%;
     height: 40%;
   }
 
-  /* The two bands mirror each other: slices hang off the system bar at the top
-     and off the navigation bar at the bottom, and the mask direction follows. */
-  .progressive-blur--top > span { top: 0; }
-  .progressive-blur--bottom > span { bottom: 0; }
+  /* Middle: the band's body, still much lighter than the edge. */
+  .progressive-blur > span:nth-child(2) {
+    --pb-blur: 2.2px;
+    --pb-fade: 60%;
+    height: 50%;
+  }
+
+  /* Outer edge, under the system bar: the deepest blur, on half the band. */
+  .progressive-blur > span:nth-child(3) {
+    --pb-blur: 8px;
+    --pb-fade: 55%;
+    height: 45%;
+  }
+
+  /* The two bands are different heights (the top carries the feather), so
+     their slices are tuned separately. A slice hangs off its own edge of the
+     band: the top band grows up from the content, the bottom band down from
+     the navigation bar. */
+  .progressive-blur--top > span:nth-child(1) { bottom: 0; }
+  .progressive-blur--top > span:nth-child(2) { bottom: 28%; }
+  .progressive-blur--top > span:nth-child(3) { bottom: 55%; }
+
+  .progressive-blur--bottom > span:nth-child(1) { top: 0; height: 45%; --pb-fade: 60%; }
+  .progressive-blur--bottom > span:nth-child(2) { top: 25%; height: 55%; --pb-fade: 50%; }
+  .progressive-blur--bottom > span:nth-child(3) { top: 50%; height: 50%; --pb-fade: 45%; }
 
   /* A sheet already blurs the whole page behind it, so skip the extra passes
      while one is open. */
