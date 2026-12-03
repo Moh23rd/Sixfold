@@ -3144,13 +3144,14 @@ try {
       console.error('::error::no platform kill explains it, so it is reported as an app failure');
       process.exit(1);
     }
-    // A platform removal is not the app's failure: the smoke repeats the boot
-    // and that repeat decides the row. Reporting it as an error left a green
-    // run with red annotations on every push, so the diagnostics are warnings
-    // and only a repeat that fails is annotated as an error.
+    // A platform removal is not the app's failure: the smoke repeats the
+    // assertion on the same boot and that repeat decides the row. Reporting it
+    // as an error left a green run with red annotations on every push, so the
+    // diagnostics are warnings and only a repeat that fails is annotated as an
+    // error.
     console.warn(`::warning::${error.message}`);
     if (evidence.line) console.warn(`::warning::the platform's record: ${evidence.line}`);
-    console.warn('::warning::the platform removed the app; the smoke will repeat this boot');
+    console.warn('::warning::the platform removed the app; the smoke will repeat the assertion on this boot');
     process.exit(APP_REMOVED);
   }
   if (error instanceof EmulatorLost) {
