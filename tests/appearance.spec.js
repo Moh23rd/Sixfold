@@ -1406,6 +1406,65 @@ test('the wallpaper ramp uses only the primary colour Android extracts', async (
   }
 });
 
+// A mine and a flag are signals, not decoration. The wallpaper palette tints
+// the board and every accent, and the mine field used to take its red from the
+// first accent — so a green wallpaper painted the mines green. Meaningful red
+// now comes from its own token, which no palette moves.
+test('a wallpaper palette leaves the mine field’s red alone', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Capacitor = window.Capacitor || {};
+    window.Capacitor.Plugins = window.Capacitor.Plugins || {};
+    window.Capacitor.Plugins.WallpaperColors = {
+      colors: () => Promise.resolve({ primary: '#0a7d57' })
+    };
+  });
+  await openLook(page);
+  const before = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    return {
+      danger: style.getPropertyValue('--danger').trim(),
+      tile: style.getPropertyValue('--t64').trim()
+    };
+  });
+
+  await page.locator('[data-palette-opt="wallpaper"]').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('merge2048.palette'))).toBe('wallpaper');
+  await page.waitForFunction(() => !document.documentElement.classList.contains('is-theme-fading'));
+
+  await page.goto('/#mines');
+  await page.waitForSelector('#mines-board .mines-cell');
+  await page.locator('#mines-flag-toggle').click();
+  const cell = page.locator('#mines-board .mines-cell').first();
+  await cell.click();
+  await expect(cell).toHaveClass(/is-flagged/);
+
+  const signal = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    const hex = style.getPropertyValue('--danger').trim();
+    const n = parseInt(hex.slice(1), 16);
+    return {
+      danger: hex,
+      tile: style.getPropertyValue('--t64').trim(),
+      rgb: 'rgb(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ')'
+    };
+  });
+
+  expect(signal.danger, 'the signal red is not a palette token').toBe(before.danger);
+  // The cell cross-fades its colour, so read the settled value rather than the
+  // frame the click landed in.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const flagged = document.querySelector('.mines-cell.is-flagged');
+          return flagged ? getComputedStyle(flagged).color : '';
+        }),
+      { message: 'the flag keeps that red' }
+    )
+    .toBe(signal.rgb);
+  expect(signal.tile, 'the wallpaper still tints the tiles').not.toBe(before.tile);
+});
+
 test('Red replaces the retired Mono palette', async ({ page }) => {
   await openLook(page);
   await expect(page.locator('[data-palette-opt="mono"]')).toHaveCount(0);

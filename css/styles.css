@@ -111,6 +111,12 @@
   --sheet-bg: #fbf7f0;
   /* The near-full warning stays red regardless of the tile palette. */
   --warn: #c94b35;
+  /* Signal red for marks that carry meaning rather than decoration: a mine, a
+     flag, the square that ended a field. The tile and accent tokens are
+     recoloured by the selected palette, so a wallpaper palette would otherwise
+     turn a mine into a shade of the wallpaper. */
+  --danger: #c9372a;
+  --danger-ink: #fff7f3;
   --line: rgba(94, 76, 45, 0.12);
   --seg-bg: rgba(255, 255, 255, 0.6);
 
@@ -196,6 +202,9 @@ html[data-theme="dark"] {
   --sheet-bg: #24211d;
   /* A lighter red keeps the dot legible on a dark page. */
   --warn: #ff9b84;
+  /* Still a red on the dark page, dark enough for the chalk ink on top. */
+  --danger: #e0523c;
+  --danger-ink: #fff7f3;
   --line: rgba(255, 255, 255, 0.1);
   --seg-bg: rgba(255, 255, 255, 0.08);
 }

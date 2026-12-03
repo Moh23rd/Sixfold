@@ -4,36 +4,43 @@
     and a sparkle. No ring, sheen or vignette: the plate is #211d18 edge to
     edge, so a launcher mask crops a single colour and the mark is the only
     thing in the picture. Tile shadows are flat offsets, not gradients.
+
+    The fold is a 3 x 2 block of 180px tiles, 22px apart, seated so the mark's
+    visual mass sits on the plate's centre: the five settled tiles are the
+    bottom two-thirds, and the gold tile hovers 64px over the slot it is about
+    to fill. Centring the drawing's bounding box alone left the weight of the
+    five tiles down and to the left, which read as an icon drawn off-centre in
+    its circle; the block plus a short hop keeps the box and the mass together.
   -->
   <circle cx="512" cy="512" r="508" fill="#211d18"/>
 
-  <g transform="translate(-3.5 4)">
+  <g>
     <!-- Flat tile shadows, one darker offset each; no blur and no gradient. -->
     <g fill="#15110e" opacity="0.55">
-      <rect x="224" y="411" width="162" height="164" rx="34"/>
-      <rect x="398" y="411" width="153" height="163" rx="33"/>
-      <rect x="229" y="589" width="157" height="156" rx="32"/>
-      <rect x="398" y="587" width="148" height="156" rx="31"/>
-      <rect x="561" y="587" width="150" height="150" rx="31"/>
-      <rect x="651" y="295" width="150" height="147" rx="32" transform="rotate(10 726 368)"/>
+      <rect x="220" y="348" width="180" height="180" rx="38"/>
+      <rect x="422" y="348" width="180" height="180" rx="38"/>
+      <rect x="220" y="550" width="180" height="180" rx="38"/>
+      <rect x="422" y="550" width="180" height="180" rx="38"/>
+      <rect x="624" y="550" width="180" height="180" rx="38"/>
+      <rect x="624" y="284" width="180" height="180" rx="38" transform="rotate(9 714 374)"/>
     </g>
 
     <!-- The six-piece fold, in the collection's own tile colours. -->
-    <rect x="224" y="403" width="162" height="164" rx="34" fill="#f6f1e8"/>
-    <rect x="398" y="403" width="153" height="163" rx="33" fill="#ec7c55"/>
-    <rect x="229" y="581" width="157" height="156" rx="32" fill="#efb07a"/>
-    <rect x="398" y="579" width="148" height="156" rx="31" fill="#e85f3b"/>
-    <rect x="561" y="579" width="150" height="150" rx="31" fill="#ec6845"/>
+    <rect x="220" y="340" width="180" height="180" rx="38" fill="#f6f1e8"/>
+    <rect x="422" y="340" width="180" height="180" rx="38" fill="#ec7c55"/>
+    <rect x="220" y="542" width="180" height="180" rx="38" fill="#efb07a"/>
+    <rect x="422" y="542" width="180" height="180" rx="38" fill="#e85f3b"/>
+    <rect x="624" y="542" width="180" height="180" rx="38" fill="#ec6845"/>
 
-    <!-- The next tile, still in the air. -->
-    <rect x="651" y="287" width="150" height="147" rx="32" fill="#e6c364" transform="rotate(10 726 360)"/>
+    <!-- The next tile, still in the air over the empty slot. -->
+    <rect x="624" y="276" width="180" height="180" rx="38" fill="#e6c364" transform="rotate(9 714 366)"/>
 
-    <!-- The sparkle that makes the fold a set. -->
-    <path d="M632 446
-             C636 470 646 480 670 484
-             C646 488 636 498 632 522
-             C628 498 618 488 594 484
-             C618 480 628 470 632 446 Z"
+    <!-- The sparkle that makes the fold a set, in the gap the tile will land in. -->
+    <path d="M700 472
+             C703 493 711 501 732 504
+             C711 507 703 515 700 536
+             C697 515 689 507 668 504
+             C689 501 697 493 700 472 Z"
           fill="#f6f1e8"/>
   </g>
 </svg>

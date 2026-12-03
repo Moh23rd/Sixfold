@@ -15,8 +15,8 @@ const ASSET = '5.0.1';
 // Haptics has its own suffix: its patterns change without touching the other
 // shared-baseline scripts, and an installed app must pick the new pulse up.
 const HAPTICS_JS = '6.0.20';
-const SHARE_CARD = '5.3.5';
-const STYLE_ASSET = '5.5.0';
+const SHARE_CARD = '5.3.6';
+const STYLE_ASSET = '5.5.1';
 const FONT_ASSET = '5.0.2';
 const THEME_JS = '6.1.2';
 const OVERSCROLL_JS = '6.0.5';
@@ -24,13 +24,13 @@ const GAME_CODE = '5.3.6';
 const WORDLE_CODE = '5.3.4-wordle';
 const SUDOKU_GAME_CODE = '5.3.6';
 const LOCALE_FONT = '5.1.4';
-const GAMES_CSS = '5.3.33';
+const GAMES_CSS = '5.3.34';
 const POLISH_CSS = '4.0.14';
-const GAMES_JS = '5.6.7';
+const GAMES_JS = '5.6.8';
 const SUDOKU_CSS = '4.0.7';
 const V5_CSS = '5.6.11';
-const BLUR_CSS = '1.9.1';
-const HOME_CSS = '4.2.5';
+const BLUR_CSS = '1.9.2';
+const HOME_CSS = '4.2.6';
 const DAILY_CODE = '5.4.7';
 const PROFILE_CODE = '1.0.1';
 const BADGES_CODE = '1.1.2';
@@ -119,11 +119,11 @@ const SHELL = [
   './js/wordle-words.js?v=' + WORDLE_CODE,
   './i18n/wordle-i18n.js?v=' + WORDLE_CODE,
   './js/wordle.js?v=' + WORDLE_CODE,
-  './icons/icon-180.png?v=6.1.2',
-  './icons/icon-192.png?v=6.1.2',
+  './icons/icon-180.png?v=6.1.3',
+  './icons/icon-192.png?v=6.1.3',
   // The boot splash draws the mark at up to 152 CSS px; its own 456px WebP
   // keeps that crisp at 3x for about 8 KiB.
-  './icons/mark-456.webp?v=6.1.2',
+  './icons/mark-456.webp?v=6.1.3',
   // The 512px and 1024px icons are install/manifest art, not shell UI. The
   // manifest fetches them when needed; keeping the large icon art out of the
   // offline shell leaves room for the sixfold scripts and fonts.

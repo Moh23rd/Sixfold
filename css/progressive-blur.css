@@ -15,6 +15,15 @@
    6.0 geometry that the band shipped with, kept separate for the top and
    bottom bands because their heights differ.
 
+   The radii and the falloff are tuned for a material, not a smear: the inner
+   slice barely touches the content (1.2px over the last third, fading over most
+   of its own height), the body carries a short 4.5px hand-off, and only the
+   strip under the system bar is fully frosted (14px). That pass also lifts
+   saturation, so colour stays in the glass instead of the blur averaging it
+   into grey — the haze a reader reads as "mushy" is as much desaturation as
+   radius. Each slice holds full opacity for the last part of its falloff, so
+   the deep pass is a settled surface rather than a gradient that never lands.
+
    The band is only as tall as the chrome it protects, so at rest nothing on
    screen is touched. The layers are decorative: no motion, no pointer target,
    and nothing at all where backdrop-filter is missing or transparency is
@@ -119,25 +128,28 @@
     mask-size: 100% 100%;
   }
 
-  /* Inner edge: a whisper of blur, fading in from the content side. */
+  /* Inner edge: a whisper of blur over the content's own edge. */
   .progressive-blur > span:nth-child(1) {
-    --pb-blur: 0.6px;
-    --pb-fade: 65%;
-    height: 40%;
+    --pb-blur: 1.2px;
+    --pb-fade: 72%;
+    height: 34%;
   }
 
-  /* Middle: the band's body, still much lighter than the edge. */
+  /* Middle: the band's body, a short hand-off rather than a wide soft area. */
   .progressive-blur > span:nth-child(2) {
-    --pb-blur: 2.2px;
-    --pb-fade: 60%;
-    height: 50%;
+    --pb-blur: 4.5px;
+    --pb-fade: 55%;
+    height: 46%;
   }
 
-  /* Outer edge, under the system bar: the deepest blur, on half the band. */
+  /* Outer edge, under the system bar: the full frost. Saturation rides with
+     the radius so the strip keeps the content's colour instead of going grey. */
   .progressive-blur > span:nth-child(3) {
-    --pb-blur: 8px;
-    --pb-fade: 55%;
-    height: 45%;
+    --pb-blur: 14px;
+    --pb-fade: 38%;
+    height: 52%;
+    -webkit-backdrop-filter: blur(var(--pb-blur)) saturate(1.45);
+    backdrop-filter: blur(var(--pb-blur)) saturate(1.45);
   }
 
   /* The two bands are different heights (the top carries the feather), so
@@ -145,12 +157,12 @@
      band: the top band grows up from the content, the bottom band down from
      the navigation bar. */
   .progressive-blur--top > span:nth-child(1) { bottom: 0; }
-  .progressive-blur--top > span:nth-child(2) { bottom: 28%; }
-  .progressive-blur--top > span:nth-child(3) { bottom: 55%; }
+  .progressive-blur--top > span:nth-child(2) { bottom: 26%; }
+  .progressive-blur--top > span:nth-child(3) { bottom: 48%; }
 
-  .progressive-blur--bottom > span:nth-child(1) { top: 0; height: 45%; --pb-fade: 60%; }
-  .progressive-blur--bottom > span:nth-child(2) { top: 25%; height: 55%; --pb-fade: 50%; }
-  .progressive-blur--bottom > span:nth-child(3) { top: 50%; height: 50%; --pb-fade: 45%; }
+  .progressive-blur--bottom > span:nth-child(1) { top: 0; height: 40%; --pb-fade: 72%; }
+  .progressive-blur--bottom > span:nth-child(2) { top: 24%; height: 50%; --pb-fade: 55%; }
+  .progressive-blur--bottom > span:nth-child(3) { top: 46%; height: 54%; --pb-fade: 38%; }
 
   /* A sheet already blurs the whole page behind it, so skip the extra passes
      while one is open. */

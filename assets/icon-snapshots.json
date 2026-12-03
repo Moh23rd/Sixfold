@@ -1,55 +1,55 @@
 {
   "source": "assets/icon.png",
-  "sourceSha256": "7d88cf3236382afbe8cbcd0b2d330d927ae92541fa76dbb8ff7b2e1da10f8945",
+  "sourceSha256": "42731bf76a2e16f611d2f82f53d37869950b45372d09d5cdc8cddde12f8ab8fa",
   "sources": {
-    "assets/icon.png": "7d88cf3236382afbe8cbcd0b2d330d927ae92541fa76dbb8ff7b2e1da10f8945",
-    "assets/icon-maskable.png": "43c678570699d607c4a4ff2e09edf7f7e602449933b10db4e2e0b023edeedec6",
+    "assets/icon.png": "42731bf76a2e16f611d2f82f53d37869950b45372d09d5cdc8cddde12f8ab8fa",
+    "assets/icon-maskable.png": "453834d109dd447cca2fb09896b35ad1d1c4d93e67b5a98380d150015644a92f",
     "assets/icon-adaptive-background.png": "a215c28aac1ff65e722b5d71df91502478874922221dabfb1d464ebf1d5d9307",
-    "assets/icon-adaptive-foreground.png": "54e899f3dc570f2a8c4b38bd73ee6a4d6571dd13f7d260f647bf0e8ba684afe6",
-    "assets/icon-adaptive-monochrome.png": "405d102cc2d583a841659f6779cc94c965a99c09474554755d299d69121801d5"
+    "assets/icon-adaptive-foreground.png": "021e309491b1acd53a6b8d1168d0ffe6bb7b2e1198571c5d2d28230584905e65",
+    "assets/icon-adaptive-monochrome.png": "048c33fe8708694f76d3ee26de8fd2624d70fd08265b0be5a7bc75a5a59ab9cf"
   },
   "files": [
     {
       "path": "android/app/src/main/res/drawable-hdpi/splash_icon.webp",
       "width": 432,
       "height": 432,
-      "bytes": 7724,
-      "sha256": "5747eeecae1576ed4555274488288e80cd01013ff1315d1ce4435fc83562e5ab"
+      "bytes": 8050,
+      "sha256": "d16d1c4e633a47e3f338e148b0d6d191e36b25bbf68aa9ea9da99fcecd34f3d6"
     },
     {
       "path": "android/app/src/main/res/drawable-ldpi/splash_icon.webp",
       "width": 216,
       "height": 216,
-      "bytes": 3800,
-      "sha256": "c3bd0cc3eac161c26c5e170ae47d2e45a3640ee18d8e40b43c780f9ba4b2957f"
+      "bytes": 4040,
+      "sha256": "3955c1ad83e85005da8d7a229a975107c13cababf95b130b0e116997379824c9"
     },
     {
       "path": "android/app/src/main/res/drawable-mdpi/splash_icon.webp",
       "width": 288,
       "height": 288,
-      "bytes": 5108,
-      "sha256": "76073061093e15e0893a8c159fe5593f3d9ee4a074a47502fc4f01dcc1dcdd7e"
+      "bytes": 5242,
+      "sha256": "9dadf8a85969af72d0bb2f965e1f82d26c11193d8b625b60968b79a155a3b8b0"
     },
     {
       "path": "android/app/src/main/res/drawable-xhdpi/splash_icon.webp",
       "width": 576,
       "height": 576,
-      "bytes": 10704,
-      "sha256": "3e946d349978019ddb5a7a4d70079c171133e585a96b780b368b68caa3c51ed8"
+      "bytes": 10990,
+      "sha256": "715aa9888b2acb66201f311ecdf03c2d7d0b3b70e16d4a23c4fc0cacc59fff16"
     },
     {
       "path": "android/app/src/main/res/drawable-xxhdpi/splash_icon.webp",
       "width": 864,
       "height": 864,
-      "bytes": 16326,
-      "sha256": "ecf98eacf0a4ffacee07c9b63c9a34df20da15b5bdb84b046cccefaf7653dac5"
+      "bytes": 16964,
+      "sha256": "0d889bec0b7fffb23ed658fa8753de820c040bcba054b85bdab1232a533fc38a"
     },
     {
       "path": "android/app/src/main/res/drawable-xxxhdpi/splash_icon.webp",
       "width": 1152,
       "height": 1152,
-      "bytes": 22196,
-      "sha256": "21bb558109376612203afbcdd9d44f901b9d823ca7e5a18a3f53af0477f7fba3"
+      "bytes": 22958,
+      "sha256": "86f107dea2b9ba56c280de1cccc0e189d8be1a1f337d4fafde0042dd97ba0d8e"
     },
     {
       "path": "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
@@ -65,8 +65,8 @@
       "path": "android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
       "width": 72,
       "height": 72,
-      "bytes": 3763,
-      "sha256": "f343aca64aed9ef6eb697838d2e050ffa5c9cdcb5e48dcb073460f119f2b30fc"
+      "bytes": 3890,
+      "sha256": "05997612df0286b4b7bfad2f3f9904ce04403fdddcb959871deb4c93d82075de"
     },
     {
       "path": "android/app/src/main/res/mipmap-hdpi/ic_launcher_background.png",
@@ -79,29 +79,29 @@
       "path": "android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png",
       "width": 162,
       "height": 162,
-      "bytes": 8334,
-      "sha256": "feafe75c92282708c5ccce11afc8d2ee3a7e2b114b863dd70e2e39ca594e4b5c"
+      "bytes": 8769,
+      "sha256": "6741d8db4b9d6bd861be377b293ce2ba857c2c23f5c3cdebe6769fd0ff7f6ed3"
     },
     {
       "path": "android/app/src/main/res/mipmap-hdpi/ic_launcher_monochrome.png",
       "width": 162,
       "height": 162,
-      "bytes": 3610,
-      "sha256": "5c2c790a405035bd75378e6b239c555652360800d00cbc8951df45c60e5ff9f7"
+      "bytes": 3798,
+      "sha256": "5031b9e434b7c1084b96bdb6deebabf68e8a9e14ed6f3144729a231c95ec68be"
     },
     {
       "path": "android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
       "width": 72,
       "height": 72,
-      "bytes": 3712,
-      "sha256": "7739b4bfe7f40157623aff5d11e5a3cf4cc1a4c707b707479943f1075da47df7"
+      "bytes": 3801,
+      "sha256": "edfbf8aedd1d6ca42dd475394699c0ff0cb047f69167145f995d9efc60dabf78"
     },
     {
       "path": "android/app/src/main/res/mipmap-ldpi/ic_launcher.png",
       "width": 36,
       "height": 36,
-      "bytes": 1834,
-      "sha256": "fa05b6369d9fbf1809ce34559159bbc0aa51d67b85369c828eaf48d43cd4effa"
+      "bytes": 1900,
+      "sha256": "ca2b19d2bbf5a895b975b5c37dc5ec0b7d92b8bc0b2413c0ab79c015567f3d32"
     },
     {
       "path": "android/app/src/main/res/mipmap-ldpi/ic_launcher_background.png",
@@ -114,29 +114,29 @@
       "path": "android/app/src/main/res/mipmap-ldpi/ic_launcher_foreground.png",
       "width": 81,
       "height": 81,
-      "bytes": 4104,
-      "sha256": "c25a03c7e6cec187fb2e83da16aebc88e56916fe0098811d579eb02e4529d4a2"
+      "bytes": 4431,
+      "sha256": "03c94ab98a84a67d04210714d119170834fe567454730cc90ce8d2a52e92973d"
     },
     {
       "path": "android/app/src/main/res/mipmap-ldpi/ic_launcher_monochrome.png",
       "width": 81,
       "height": 81,
-      "bytes": 1873,
-      "sha256": "e37fc8f1b82cc9534f119686cec6c18eca59d765b4caeeeecd5165c43aaeedd3"
+      "bytes": 2099,
+      "sha256": "ce8a617cc40350fe449cd6d7878aea9e4f0bc050cd51464101358156d33204f2"
     },
     {
       "path": "android/app/src/main/res/mipmap-ldpi/ic_launcher_round.png",
       "width": 36,
       "height": 36,
-      "bytes": 1841,
-      "sha256": "71ea51fb1ab13d641b45e76320707fd4da826a1c84bf106ede7c3ef4681f9cfd"
+      "bytes": 1968,
+      "sha256": "7a8a2380093c7f7a2242d8190797e0edeaea62b8f5f718d8eff70c5b5d478b33"
     },
     {
       "path": "android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
       "width": 48,
       "height": 48,
-      "bytes": 2505,
-      "sha256": "19880ebba4523720a0a8455ce3d011f98747d36cf1163f67dc9ec6230fd1a2e7"
+      "bytes": 2653,
+      "sha256": "65dd87836f502f530386bc77d3183e18dc589411a2db1802aedbeb4ec1b2619b"
     },
     {
       "path": "android/app/src/main/res/mipmap-mdpi/ic_launcher_background.png",
@@ -149,29 +149,29 @@
       "path": "android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png",
       "width": 108,
       "height": 108,
-      "bytes": 5526,
-      "sha256": "dac9208ef9e47bb92df1b5db7313b43b704534880d1f60a8a1330f2075fe001e"
+      "bytes": 5826,
+      "sha256": "55a1ef379ba22230727e4a1194fc829f4a2921ae43211abed422fe5e571e3d9c"
     },
     {
       "path": "android/app/src/main/res/mipmap-mdpi/ic_launcher_monochrome.png",
       "width": 108,
       "height": 108,
-      "bytes": 2459,
-      "sha256": "b2397fa0074631717de50afae5a430edef1e7ec5216277050ff57e4c388616d1"
+      "bytes": 2641,
+      "sha256": "edb7ce4887b3ddcdae64da9e94193b83dab84879c331e273846cef004c1c5563"
     },
     {
       "path": "android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
       "width": 48,
       "height": 48,
-      "bytes": 2463,
-      "sha256": "3ab7a8d7e7bcae50aa5732358f9bed745e81d2f3912c0aadea74e141eed4255f"
+      "bytes": 2625,
+      "sha256": "9b0e52e7349ecf0f74534f350ace5ae32122599943aa53b75d449a5560adf66c"
     },
     {
       "path": "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
       "width": 96,
       "height": 96,
-      "bytes": 5065,
-      "sha256": "057130d0d8caaedd7e4bbd93c1e541ed457213f45ffa45c74ad02298995931b0"
+      "bytes": 5294,
+      "sha256": "ad213be91830bd1472bd4d5e40b85b56f9de98df0d8aed34a3ef6f68f2907383"
     },
     {
       "path": "android/app/src/main/res/mipmap-xhdpi/ic_launcher_background.png",
@@ -184,29 +184,29 @@
       "path": "android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png",
       "width": 216,
       "height": 216,
-      "bytes": 11166,
-      "sha256": "1bb53d64e20cf77633770a7d5f523cb70b9a6fc0187e5f40b2bae52699336eb2"
+      "bytes": 11705,
+      "sha256": "19c4ca0f45fe171bb3c8ff27f81676f131152faaa7ad0686404dc8d8952d8667"
     },
     {
       "path": "android/app/src/main/res/mipmap-xhdpi/ic_launcher_monochrome.png",
       "width": 216,
       "height": 216,
-      "bytes": 4841,
-      "sha256": "432edfd554274f62ba14fae6c63321c0ea15ba7b67e391b5f8ca48476e630d23"
+      "bytes": 5197,
+      "sha256": "0249f95330bb469d8b7ef24664ef1b5a452e9543d482add1b543623dc2f72e50"
     },
     {
       "path": "android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
       "width": 96,
       "height": 96,
-      "bytes": 5019,
-      "sha256": "b5b2a131434d992b0bfa214d0cd2b05cb6a117e83ea45a591e2e80a0869732d7"
+      "bytes": 5377,
+      "sha256": "6fa35e4cd23269a933d066c8765b19148b09716e2552256a3350e6859738cf8f"
     },
     {
       "path": "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
       "width": 144,
       "height": 144,
-      "bytes": 7770,
-      "sha256": "4167771006a4bd319fb335d6edaa234e94bb0a3ce2eb0bfacf875a1f28205efb"
+      "bytes": 8162,
+      "sha256": "09ff1ff1199a9aed3e06107912c2823c407c79b8e490cd10db250c5676674bb6"
     },
     {
       "path": "android/app/src/main/res/mipmap-xxhdpi/ic_launcher_background.png",
@@ -219,29 +219,29 @@
       "path": "android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png",
       "width": 324,
       "height": 324,
-      "bytes": 17316,
-      "sha256": "4d83f619c6d16663fbf99c2716a275e6af922748bfd39fe8f785d246c10826e7"
+      "bytes": 17916,
+      "sha256": "8c2659c2ac4d83bc5d442aa5673b51cd1f59fa99f2c4e531c1ab82a2f067ac53"
     },
     {
       "path": "android/app/src/main/res/mipmap-xxhdpi/ic_launcher_monochrome.png",
       "width": 324,
       "height": 324,
-      "bytes": 7650,
-      "sha256": "b778aa79b4b8c636e9e81a906177eedae1261499215d1102419eb7aab73231ab"
+      "bytes": 8234,
+      "sha256": "3dbaf30c2396f260e954b2ce3a89cea4bce66ea003d00508daa3e32337054a8d"
     },
     {
       "path": "android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
       "width": 144,
       "height": 144,
-      "bytes": 7938,
-      "sha256": "3b73c3adb1217d80ea986f8c539b9b455f3dca2ff942c59ef9f2bf0cdc666ccc"
+      "bytes": 8488,
+      "sha256": "d4e8f8512fb8e9e21a79b71f7ff788ed93d97fe52046bd8052ed54a459a936e8"
     },
     {
       "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
       "width": 192,
       "height": 192,
-      "bytes": 10560,
-      "sha256": "4987c87bca3e1b7949403a0cc2bb810ef7c52c5cb7653275901854bfd9454d9d"
+      "bytes": 11063,
+      "sha256": "12c9198678d0cbc9f724ab7015b0e8148e0a0d3f54d01a8220412a63f935e0e5"
     },
     {
       "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_background.png",
@@ -254,22 +254,22 @@
       "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
       "width": 432,
       "height": 432,
-      "bytes": 23465,
-      "sha256": "638f25229c53dcfe8a92c486006f66d6c471dce11d067620e7dc6b6afd8549b9"
+      "bytes": 24715,
+      "sha256": "e53397b2073e06102bccec76ab0c3e471183744767b04bf13faec540c40dde32"
     },
     {
       "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png",
       "width": 432,
       "height": 432,
-      "bytes": 10187,
-      "sha256": "a1287371ca84cd4935ff11f02bb1f456dedfed9ac96cd0e590d0d8375f2bc663"
+      "bytes": 11571,
+      "sha256": "c42ff3a1ba610002930ebb8ed616decf2d2de1e7c7ad48fd6075c9f1135c0df4"
     },
     {
       "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
       "width": 192,
       "height": 192,
-      "bytes": 10536,
-      "sha256": "1d3884206567a9bcff4db8d61ee2d4612865a294e19a6d88b734e1da183655f4"
+      "bytes": 11266,
+      "sha256": "5f310cd0c1baaa7150714516bcc872b56981d81a2f9a9ca3f337a932769825e0"
     },
     {
       "path": "android/app/src/main/res/values/ic_launcher_background.xml",
@@ -280,50 +280,50 @@
       "path": "icons/icon-1024.png",
       "width": 1024,
       "height": 1024,
-      "bytes": 72077,
-      "sha256": "b46b40e6930a46fbda0e6d4d465d6d48d40b75cbe06b02868e652521e43b251a"
+      "bytes": 74511,
+      "sha256": "96d57defc9bbfc4606467533522ead9367f2a63df6fe0f3f2c7f4fff5733f3d0"
     },
     {
       "path": "icons/icon-180.png",
       "width": 180,
       "height": 180,
-      "bytes": 4660,
-      "sha256": "3e6a2e764b67b7d798cc6276e49f56c6707834da9b4b0b5fead1ced73010190a"
+      "bytes": 5230,
+      "sha256": "5a380d1937ffc4c1af2b41f11363b517cdf918a72fdbdaca144eb348da62207e"
     },
     {
       "path": "icons/icon-192.png",
       "width": 192,
       "height": 192,
-      "bytes": 11178,
-      "sha256": "6ef3928ad137cc75288b334bdb49c09d35a4f984564a71c6130e44dac49c5258"
+      "bytes": 11904,
+      "sha256": "c28603310b697ea1d824c961741f3aae435763a9ce00279a5b6855b5c938b7a5"
     },
     {
       "path": "icons/icon-512.png",
       "width": 512,
       "height": 512,
-      "bytes": 33067,
-      "sha256": "0dc3f5e2da7ef6145ad2bc04844ace4f352a0207e0f98d5f9eae7d48208e3da6"
+      "bytes": 34350,
+      "sha256": "bed61762468c8c2d9038aa31854b203c4f1c99144ec508eaa35c772ca425668f"
     },
     {
       "path": "icons/icon-maskable-1024.png",
       "width": 1024,
       "height": 1024,
-      "bytes": 32053,
-      "sha256": "bd732bd38517da4034eafe9999ada497d810317d1d192adc28fb05370008319a"
+      "bytes": 34230,
+      "sha256": "9ac1839c64084e99a637947a1f02d44dc1843b654efa010fccde18e8c8dd72cd"
     },
     {
       "path": "icons/icon-maskable-512.png",
       "width": 512,
       "height": 512,
-      "bytes": 14529,
-      "sha256": "1790cebda857d408344b3a10e77d92f541f3ad69f4ddecce01527a8846505152"
+      "bytes": 15589,
+      "sha256": "767aa284bbfb513d1cef1a3772dbfed655046e4da2a99b2da0ac84068083117c"
     },
     {
       "path": "icons/mark-456.webp",
       "width": 456,
       "height": 456,
-      "bytes": 10030,
-      "sha256": "281cd607d92670ca61f1b89ef3a4fb41cb4582091dadbdca3d341459d1d64cc3"
+      "bytes": 10260,
+      "sha256": "c847dbb1950dc60cc3d1265ad2a1987c4b4256794c365ed6ffeea39d51dc2d9a"
     }
   ]
 }

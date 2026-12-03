@@ -302,8 +302,8 @@ html:not([data-fruit-numbers="on"]) .mini-number-cluster { display: none; }
 }
 
 .mini-mines .mines-open { color: var(--g5, #4e79c4); background: color-mix(in srgb, var(--page) 52%, var(--panel)); }
-.mini-mines .mines-flag { color: var(--t64); }
-.mini-mines .mines-mine { color: var(--g1); background: color-mix(in srgb, var(--g1) 18%, var(--panel)); }
+.mini-mines .mines-flag { color: var(--danger); }
+.mini-mines .mines-mine { color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, var(--panel)); }
 
 .game-tag {
   color: var(--muted);
@@ -567,6 +567,21 @@ html[data-theme="dark"] .play-screen { background: var(--page); }
 
 .result-share svg { width: 16px; height: 16px; display: block; }
 .result-share:hover { background: var(--card); }
+
+/* A save button confirms in place while the card is drawn, so a tap has an
+   answer before the toast arrives. The hub's pill has its own richer swap in
+   home.css; these are the labelled result buttons. */
+.result-share[data-save="busy"],
+.daily-share[data-save="busy"],
+.overlay-save[data-save="busy"] { opacity: 0.55; transform: scale(0.94); }
+
+.result-share[data-save="done"],
+.daily-share[data-save="done"],
+.overlay-save[data-save="done"] { border-color: var(--ink); }
+
+html[data-motion="reduced"] .result-share,
+html[data-motion="reduced"] .daily-share,
+html[data-motion="reduced"] .overlay-save { transition: none; }
 .result-share:active { transform: scale(0.94); }
 .result-share:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
@@ -1383,14 +1398,14 @@ html[data-theme="dark"] .ttt-cell { box-shadow: inset 0 1px 0 rgba(255, 255, 255
   touch-action: manipulation;
 }
 
-.mines-flag-toggle span { color: var(--t64); font-size: 14px; line-height: 1; }
+.mines-flag-toggle span { color: var(--danger); font-size: 14px; line-height: 1; }
 .mines-flag-toggle.is-on {
   background: var(--ink);
   color: var(--page);
   box-shadow: var(--btn-shadow);
 }
 
-.mines-flag-toggle.is-on span { color: var(--t8); }
+.mines-flag-toggle.is-on span { color: var(--page); }
 
 .mines-board-wrap {
   width: min(100%, 360px);
@@ -1450,7 +1465,7 @@ html[data-theme="dark"] .ttt-cell { box-shadow: inset 0 1px 0 rgba(255, 255, 255
 
 .mines-cell.is-open:not(.is-empty):hover { background: color-mix(in srgb, var(--page) 54%, var(--panel)); }
 .mines-cell.is-empty { background: color-mix(in srgb, var(--page) 35%, var(--panel)); }
-.mines-cell.is-flagged { color: var(--t64); font-size: clamp(14px, 4.4vw, 19px); }
+.mines-cell.is-flagged { color: var(--danger); font-size: clamp(14px, 4.4vw, 19px); }
 .mines-cell.is-flagged::after { content: ""; position: absolute; }
 
 .mines-cell.has-1 { color: #4e79c4; }
@@ -1472,15 +1487,15 @@ html[data-theme="dark"] .mines-cell.has-7 { color: #f2e9dc; }
 html[data-theme="dark"] .mines-cell.has-8 { color: #bdb2a3; }
 
 .mines-cell.is-mine {
-  background: color-mix(in srgb, var(--g1) 22%, var(--panel));
-  color: var(--g1);
+  background: color-mix(in srgb, var(--danger) 20%, var(--panel));
+  color: var(--danger);
   font-size: clamp(14px, 4.4vw, 19px);
 }
 
 .mines-cell.is-detonated {
-  background: var(--g1);
-  color: #fff7f3;
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, #fff7f3 55%, transparent);
+  background: var(--danger);
+  color: var(--danger-ink);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--danger-ink) 55%, transparent);
 }
 
 .mines-cell.is-wrong {

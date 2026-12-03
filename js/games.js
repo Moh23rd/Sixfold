@@ -75,6 +75,44 @@
   // files the PNG into the photo gallery and a browser downloads it instead.
   let toastTimer = 0;
 
+  // The button that asked for the save, so it can answer the tap itself: the
+  // hub's pill holds a pressed shape while the card is drawn and then settles
+  // into a check. A result card passes no source, so the element that had focus
+  // when the tap landed is the button.
+  function shareButton(source) {
+    if (source && source.closest) {
+      const direct = source.closest('.hub-share, .result-share, .daily-share, .overlay-save');
+      if (direct) return direct;
+    }
+    const active = document.activeElement;
+    return active && active.closest
+      ? active.closest('.hub-share, .result-share, .daily-share, .overlay-save')
+      : null;
+  }
+
+  const SAVE_CONFIRM_MS = 1500;
+  const saveTimers = new WeakMap();
+
+  function saveState(button, state, hold) {
+    if (!button) return;
+    const pending = saveTimers.get(button);
+    if (pending) {
+      window.clearTimeout(pending);
+      saveTimers.delete(button);
+    }
+    if (state) button.dataset.save = state;
+    else delete button.dataset.save;
+    if (state === 'busy') button.setAttribute('aria-busy', 'true');
+    else button.removeAttribute('aria-busy');
+    if (!hold) return;
+    saveTimers.set(button, window.setTimeout(function () {
+      saveTimers.delete(button);
+      if (!button.isConnected) return;
+      delete button.dataset.save;
+      button.removeAttribute('aria-busy');
+    }, hold));
+  }
+
   function toast(message) {
     const el = $('toast');
     if (!el) return;
@@ -91,7 +129,12 @@
     }, 2300);
   }
 
-  async function saveCard(data) {
+  async function saveCard(data, source) {
+    const button = shareButton(source);
+    // The pressed shape lands in the same frame as the tap, before any drawing:
+    // a save used to be silent until the 1080px card had been built.
+    saveState(button, 'busy');
+    if (button && window.MergeHaptics && window.MergeHaptics.tap) window.MergeHaptics.tap();
     let file = null;
     try {
       // The async path waits for the card's launcher mark to decode, so a save
@@ -103,6 +146,7 @@
       file = null;
     }
     if (!file || !window.MergeShareCard || !window.MergeShareCard.save) {
+      saveState(button, 'error', SAVE_CONFIRM_MS);
       toast(localize('Couldn’t save the image.'));
       return;
     }
@@ -111,12 +155,16 @@
     // second or more on a large card; waiting for it made the hub look as if
     // the button had done nothing. A failure replaces the message.
     const success = isNativeShell() ? 'Saved to your gallery.' : 'Image downloaded.';
+    saveState(button, 'done', SAVE_CONFIRM_MS);
     toast(localize(success));
     window.MergeShareCard.save(file).then(function (saved) {
-      if (!saved) toast(localize('Couldn’t save the image.'));
+      if (saved) return;
+      saveState(button, 'error', SAVE_CONFIRM_MS);
+      toast(localize('Couldn’t save the image.'));
     }).catch(function () {
       // A rejected bridge write must take the success pill back down: the card
       // was built but the file never landed.
+      saveState(button, 'error', SAVE_CONFIRM_MS);
       toast(localize('Couldn’t save the image.'));
     });
   }
@@ -142,13 +190,13 @@
     return { app: true, file: 'sixfold-collection', title: 'Sixfold', badge: badge };
   }
 
-  function shareApp() {
-    saveCard(shareAppData());
+  function shareApp(event) {
+    saveCard(shareAppData(), event && event.currentTarget);
   }
 
-  function shareDaily() {
+  function shareDaily(event) {
     if (!window.SixfoldDaily || !window.SixfoldDaily.shareData) return;
-    saveCard(window.SixfoldDaily.shareData());
+    saveCard(window.SixfoldDaily.shareData(), event && event.currentTarget);
   }
 
   window.MergeShare = {

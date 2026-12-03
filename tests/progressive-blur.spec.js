@@ -91,15 +91,21 @@ for (const testCase of CASES) {
           };
         })
       );
-      expect(slices.map((slice) => slice.blur)).toEqual(['blur(0.6px)', 'blur(2.2px)', 'blur(8px)']);
+      expect(slices.map((slice) => slice.blur)).toEqual([
+        'blur(1.2px)',
+        'blur(4.5px)',
+        'blur(14px) saturate(1.45)'
+      ]);
       slices.forEach((slice) => {
         expect(slice.mask).toContain('linear-gradient');
         expect(slice.height).toBeGreaterThan(0);
       });
       // The slices sit at different depths in the band, not on one edge: the
-      // whisper covers the content-side 40%, the body starts 22% down, and the
+      // whisper covers the content-side 34%, the body starts 26% down, and the
       // deep pass hangs off the system bar. Stacking all three on the same edge
-      // is what flattened the 6.1 ramp into a single sheet of frost.
+      // is what flattened the 6.1 ramp into a single sheet of frost. Only the
+      // deep pass carries the saturation, so frost keeps its colour without
+      // three passes compounding into a lamp.
       const bandBox = await topBand.boundingBox();
       const bandHeight = bandBox.height;
       slices.forEach((slice) => expect(slice.height).toBeLessThanOrEqual(bandHeight + 0.5));
@@ -245,7 +251,11 @@ test('the bottom band ramps from the navigation bar to the content', async ({ pa
     })
   );
 
-  expect(slices.map((slice) => slice.blur)).toEqual(['blur(0.6px)', 'blur(2.2px)', 'blur(8px)']);
+  expect(slices.map((slice) => slice.blur)).toEqual([
+    'blur(1.2px)',
+    'blur(4.5px)',
+    'blur(14px) saturate(1.45)'
+  ]);
   // The lightest slice starts at the content edge, the deepest reaches the
   // navigation bar, and the middle slice bridges them.
   expect(slices[0].top).toBeCloseTo(box.y, 0);
@@ -253,7 +263,7 @@ test('the bottom band ramps from the navigation bar to the content', async ({ pa
   expect(slices[2].top).toBeGreaterThan(slices[1].top + 1);
   expect(slices[2].top).toBeLessThan(slices[1].bottom - 1);
   expect(slices[1].top).toBeLessThan(slices[0].bottom - 1);
-  [0.45, 0.55, 0.5].forEach((share, index) => {
+  [0.4, 0.5, 0.54].forEach((share, index) => {
     expect(slices[index].height / box.height).toBeCloseTo(share, 1);
   });
 });
