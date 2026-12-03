@@ -53,10 +53,11 @@ The APK does not bundle a browser engine: it renders in whatever Android System
 WebView the device has. Real phones update that component through the Play
 Store, but the API 24 and 26 CI images ship a Chromium 69 WebView, so the shell
 has a compatibility floor that is audited in source. The emulator matrix runs API
-24 and 26 as launch checks, and the full WebView assertions on 33, 34 and 36. The
-emulator job stays on `ubuntu-24.04`: on the 26.04 image the software-rendered
-guest is lost mid-assertion (API 33's qemu disappears, and the newer WebViews
-trip Android's 5s input-dispatch ANR while painting their first frame).
+24 and 26 as launch checks, and the full WebView assertions on 30, 33, 34 and
+36. The emulator job stays on `ubuntu-24.04`: on the 26.04 image the
+software-rendered guest is lost mid-assertion (API 33's qemu disappears, and the
+newer WebViews trip Android's 5s input-dispatch ANR while painting their first
+frame).
 
 The guest renders with `swangle`, not the emulator's older SwiftShader GLES
 path: emulator 37's GLES renderer segfaults in its host `RenderThread` when
@@ -102,8 +103,9 @@ unresolved, so missing tints, spacing and sheet geometry are expected. A
 fallback sheet would have to restate the layout primitives across all seven
 stylesheets, which is a second design rather than a small patch, so the API 26
 emulator entry stays launch-only: it proves the APK installs and reaches first
-paint, while API 33, 34 and 36 run the full assertions. Real API 26 devices update
-WebView through the Play Store and are not limited to the emulator's engine.
+paint, while API 30, 33, 34 and 36 run the full assertions. Real API 26 devices
+update WebView through the Play Store and are not limited to the emulator's
+engine.
 
 The smoke records the engine it actually got. After the first paint every API
 row prints the WebView's Chromium version from `navigator.userAgent`, so a
@@ -229,8 +231,10 @@ a masked `backdrop-filter`, reports `CSS.supports()` as true, and paints nothing
 for it: the API 30 row measured a 0.0000 drop on both appearances, and promoting
 the layers with `translateZ(0)` changed nothing. That engine limit is reported
 as a notice and the measurement is skipped there, so a pre-31 row goes on to the
-appearance switch it exists to prove. A device on Android 10 or 11 with an
-updated WebView is measured like any other.
+appearance switch it exists to prove. The row is in the emulator matrix on the
+AOSP `default` image, so the pre-31 layout and appearance switch are checked on
+every push. A device on Android 10 or 11 with an updated WebView is measured
+like any other.
 
 The geometry wait measures the display once and then polls only the page. Each
 poll used to run `wm size` and `wm density` inside a 20 s window, and each adb
@@ -348,8 +352,9 @@ unchanged: there the layer is the only launch screen, and it keeps its hold so
 the progress rail finishes before the lift.
 
 Edge-to-edge needs a device or emulator check, especially around display
-cutouts and gesture navigation. CI covers API 24, 26, 33, 34 and 36; a release
-visual check should still include a cutout device and gesture navigation.
+cutouts and gesture navigation. CI covers API 24, 26, 30, 33, 34 and 36; a
+release visual check should still include a cutout device and gesture
+navigation.
 
 ### Android 14 and below
 
@@ -517,10 +522,10 @@ an equivalent command when npm is available.
 
 After it passes, check that the home screen is visible, the header clears the
 status bar/cutout, the bottom controls clear the gesture bar, and one game can
-be opened and played. CI installs and launches the APK on API 24, 26, 33, 34
-and 36; API 24 and 26 prove the launch, and API 33, 34 and 36 run the full
-WebView assertions. Use a physical cutout device when native layout or system-bar
-behavior changes.
+be opened and played. CI installs and launches the APK on API 24, 26, 30, 33,
+34 and 36; API 24 and 26 prove the launch, and API 30, 33, 34 and 36 run the
+full WebView assertions. Use a physical cutout device when native layout or
+system-bar behavior changes.
 
 ## CI verification
 
@@ -585,16 +590,17 @@ installs the code under test and the module's Java 21 source compiles. The
 Android job's signed artifact is still downloaded first, so a build that failed
 there is visible in the same row.
 
-The emulator job now runs the installed APK through API **24, 26, 33, 34 and 36**,
-one matrix entry per level, on `ubuntu-24.04`. The guest uses the `swangle`
-renderer so `screencap` does not crash the host SwiftShader GLES thread. API 24
-and 26 prove the APK installs and the activity reaches its first paint, but do
-not run the WebView assertions: both images ship a Chromium 69 WebView, and the
-stylesheets need newer ones (flex gap, `min()`/`max()`/`clamp()`,
-`aspect-ratio`, `dvh`, `color-mix()`), so a full run there would assert a
-degraded layout. API 33, 34 and 36 run the full shell checks, including the About
-sheet's first-frame paint trace, the device-side check for the delayed-blur
-regression, and the return from the legal page through both its own
+The emulator job now runs the installed APK through API **24, 26, 30, 33, 34
+and 36**, one matrix entry per level, on `ubuntu-24.04`. The guest uses the
+`swangle` renderer so `screencap` does not crash the host SwiftShader GLES
+thread. API 24 and 26 prove the APK installs and the activity reaches its first
+paint, but do not run the WebView assertions: both images ship a Chromium 69
+WebView, and the stylesheets need newer ones (flex gap,
+`min()`/`max()`/`clamp()`, `aspect-ratio`, `dvh`, `color-mix()`), so a full run
+there would assert a degraded layout. API 30, 33, 34 and 36 run the full shell
+checks, including the
+About sheet's first-frame paint trace, the device-side check for the
+delayed-blur regression, and the return from the legal page through both its own
 "Back to Sixfold" link and Android's system back button. The legal page is a
 document of its own, so each return loads the app again; the check fails unless
 that load lands the hub settled, with no launch layer in the DOM and no hub
@@ -622,10 +628,10 @@ re-run as the only remedy. Only setup repeats: the assertions run once per
 boot, a failed check still ends the row, and a lost guest or a removed app is
 retried exactly as before.
 
-The rows do not all boot the same image. API 34 and 36 run the AOSP `default`
-image, which has no Play services: the GMS fonts provider that used to die
-under the app and take it off the screen does not exist there, so that flake
-is gone at its source rather than only retried. API 33 stays on `google_apis`:
+The rows do not all boot the same image. API 30, 34 and 36 run the AOSP
+`default` image, which has no Play services: the GMS fonts provider that used
+to die under the app and take it off the screen does not exist there, so that
+flake is gone at its source rather than only retried. API 33 stays on `google_apis`:
 its AOSP image ships Chromium 101, which paints one Sudoku digit 2px past its
 cell at system scale 2.0, and real API 33 phones update WebView through the
 Play Store, so the older engine would assert a layout no current device has.

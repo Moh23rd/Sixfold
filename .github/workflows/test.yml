@@ -355,7 +355,7 @@ jobs:
           # The API 24 and 26 images ship a Chromium 69 WebView, below the
           # stylesheets' floor (inset, flex gap, min()/max()/clamp(),
           # aspect-ratio, dvh, color-mix()). Both prove the APK installs and the
-          # activity reaches its first paint; API 33, 34 and 36 run the full
+          # activity reaches its first paint; API 30, 33, 34 and 36 run the full
           # WebView assertions.
           - api: 24
             launch_only: true
@@ -363,6 +363,18 @@ jobs:
           - api: 26
             launch_only: true
             image_tag: google_apis
+          # 30 is the Android 10/11 WebView the longhand offsets exist for:
+          # Chromium 83 drops the `inset` shorthand, and a fixed box with auto
+          # offsets is then sized by its content at its static position (the
+          # image laid the hub out 1215 px wide in a 320 px window). The full
+          # pass is what fails when that comes back, so the row runs the
+          # assertions, not just the launch. Its band measurement and entrance
+          # replay report a notice and skip (no masked backdrop-filter, no
+          # Element.getAnimations). The AOSP `default` image keeps the GMS
+          # provider that can die under the app out of the row.
+          - api: 30
+            launch_only: false
+            image_tag: default
           # 33 stays on google_apis: its AOSP image ships Chromium 101, and the
           # full pass fails the Sudoku cell check there (a digit painted 2px
           # wider than the cell at system scale 2.0). Real API 33 phones update
@@ -432,13 +444,13 @@ jobs:
       # most of this job's wall clock. The script only installs what is missing,
       # so caching those two directories is enough to skip the download. The
       # key carries the image tag and a version suffix; changing either makes
-      # the affected rows download a fresh image (switching to -v1 refilled all
-      # five at once), so bump it only for a change to the cached paths or the
-      # SDK's install layout. The restore keys degrade instead of missing: the
-      # same API and tag at an older version first (the exact image), then any
-      # tag or version for that API (at least the emulator plus whatever image
-      # was cached). A version bump then costs an incremental install, not a
-      # full download on every row.
+      # the affected rows download a fresh image (switching to -v1 refilled
+      # every row at once), so bump it only for a change to the cached paths or
+      # the SDK's install layout. The restore keys degrade instead of missing:
+      # the same API and tag at an older version first (the exact image), then
+      # any tag or version for that API (at least the emulator plus whatever
+      # image was cached). A version bump then costs an incremental install, not
+      # a full download on every row.
       - name: Cache the emulator and its system image
         uses: actions/cache@v6
         with:
