@@ -91,21 +91,39 @@ test('dismissing the card fades it in place before hiding it', async ({ page }) 
   });
   expect(before.height).toBeGreaterThan(20);
 
-  // Tap and sample in the same task: the 200 ms exit is shorter than a loaded
-  // protocol round-trip, which would make this measurement a race.
-  const during = await page.evaluate(() => {
-    document.getElementById('whats-new-close').click();
+  // Tap, sample and place the exit in one task: the 160 ms fade is shorter than
+  // a loaded protocol round-trip, and waiting a fixed few milliseconds for the
+  // first painted frame is not something a busy machine promises either. The
+  // exit is read as an animation and seeked to its middle, so the mid-flight
+  // opacity comes from the style the card is painted with rather than from how
+  // long this machine took to get there.
+  const exit = await page.evaluate(() => {
     const element = document.getElementById('whats-new');
+    document.getElementById('whats-new-close').click();
     const rect = element.getBoundingClientRect();
     const style = getComputedStyle(element);
-    return {
+    const during = {
       leaving: element.classList.contains('is-leaving'),
       hidden: element.hidden,
       height: rect.height,
       top: rect.top,
       transition: style.transitionProperty
     };
+    const fade = element.getAnimations()
+      .find((animation) => animation.transitionProperty === 'opacity');
+    let mid = null;
+    if (fade) {
+      fade.pause();
+      fade.currentTime = 80;
+      mid = {
+        duration: fade.effect.getTiming().duration,
+        opacity: Number(getComputedStyle(element).opacity)
+      };
+      fade.play();
+    }
+    return { during, mid };
   });
+  const { during } = exit;
   expect(during.leaving, 'the card enters its exit state').toBe(true);
   expect(during.hidden, 'the card stays mounted while it fades').toBe(false);
   expect(during.top, 'the card does not detach from its place').toBeCloseTo(before.top, 0);
@@ -116,8 +134,10 @@ test('dismissing the card fades it in place before hiding it', async ({ page }) 
   expect(during.transition).not.toContain('margin');
   await expect(page.locator('.whats-new-ghost')).toHaveCount(0);
 
-  await page.waitForTimeout(80);
-  expect(await panel.evaluate((element) => Number(getComputedStyle(element).opacity))).toBeLessThan(1);
+  expect(exit.mid, 'the exit runs as an opacity fade').not.toBeNull();
+  expect(exit.mid.duration, 'the exit fade is the 160 ms one').toBe(160);
+  expect(exit.mid.opacity, 'mid-exit the card is part faded, not cut').toBeGreaterThan(0.2);
+  expect(exit.mid.opacity, 'mid-exit the card is part faded, not cut').toBeLessThan(0.95);
   await expect(panel).toBeHidden({ timeout: 1500 });
   await expect.poll(() => page.evaluate(() => {
     const hero = document.querySelector('.home-hero');
