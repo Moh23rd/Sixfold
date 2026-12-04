@@ -76,6 +76,16 @@ for (const locale of Object.keys(LOCALE_NAMES)) {
     await boot(page, locale);
     await arrangeOnce(page);
 
+    // The sentence sharing this line has to be the catalogue's, not the English
+    // fallback. A text node that drifts from its key reverts in every locale
+    // and nothing else notices, because the English still reads correctly.
+    const sentence = await page
+      .locator('.home-arrange-hint')
+      .evaluate((hint) => hint.firstChild.nodeValue.trim());
+    expect(sentence, 'the hint sentence is translated').toBe(
+      await page.evaluate(() => window.SixfoldI18n.t('Hold a card to rearrange.'))
+    );
+
     const reset = page.locator('#hub-order-reset');
     expect((await reset.textContent()).trim(), 'the pill is translated').toBe(
       await page.evaluate(() => window.SixfoldI18n.t('Reset order'))
