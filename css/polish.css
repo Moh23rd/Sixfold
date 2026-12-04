@@ -236,8 +236,8 @@ html[data-theme="dark"] #wordle {
 }
 
 .wordle-tile.is-revealing {
-  animation: wordleFlip 480ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
-  animation-delay: calc(var(--i) * 82ms);
+  animation: wordleFlip 420ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 60ms);
 }
 
 @keyframes wordleType {
@@ -261,7 +261,7 @@ html[data-theme="dark"] #wordle {
   80% { transform: translateX(2px); }
 }
 
-.wordle-row.is-shaking { animation: wordleShake 340ms ease-out; }
+.wordle-row.is-shaking { animation: wordleShake 300ms var(--ease-out); }
 
 .wordle-status { min-height: 17px; }
 
@@ -367,7 +367,7 @@ html[data-theme="dark"] #wordle {
 }
 
 .wordle-key:hover { background: color-mix(in srgb, var(--wordle-key) 70%, var(--card)); }
-.wordle-key:active { transform: translateY(1px) scale(0.97); }
+.wordle-key:active { transform: translateY(1px) scale(0.97); transition-duration: var(--motion-tap); }
 .wordle-key:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 .wordle-key--wide {
@@ -1043,7 +1043,7 @@ html[data-motion="full"].home-ready .home-grid .home-game:nth-child(6) { animati
 }
 
 .wordle-result.is-revealed .wordle-result-card {
-  animation: wordleResultIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wordleResultIn 320ms var(--ease-spring) both;
 }
 
 @keyframes wordleVeilIn {

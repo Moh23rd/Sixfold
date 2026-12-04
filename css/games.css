@@ -935,12 +935,12 @@ html[data-theme="dark"] .water-glass {
 
 .water-tube.is-pouring .water-glass {
   transform: translateY(-13px) rotate(var(--pour-tilt, -5deg));
-  animation: waterTip var(--pour-ms, 500ms) cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  animation: waterTip var(--pour-ms, 420ms) var(--ease-out) both;
 }
-.water-tube.is-receiving .water-liquid { animation: waterRise var(--pour-ms, 400ms) var(--ease-out) both; }
-.water-tube.is-receiving .water-glass { animation: receivePulse 360ms ease-out; }
-.water-tube.is-receiving .water-seg.water-surface::before { animation: waterSurfaceSettle var(--pour-ms, 400ms) var(--ease-out) both; }
-.water-tube.is-invalid { animation: tubeShake 320ms ease-out; }
+.water-tube.is-receiving .water-liquid { animation: waterRise var(--pour-ms, 340ms) var(--ease-out) both; }
+.water-tube.is-receiving .water-glass { animation: receivePulse 300ms var(--ease-out); }
+.water-tube.is-receiving .water-seg.water-surface::before { animation: waterSurfaceSettle var(--pour-ms, 340ms) var(--ease-out) both; }
+.water-tube.is-invalid { animation: tubeShake 300ms var(--ease-out); }
 
 .water-tube:focus-visible .water-glass {
   outline: 2px solid var(--ink);
@@ -1078,7 +1078,8 @@ html[data-motion="reduced"] .water-drain,
 html[data-motion="reduced"] .water-seg,
 html[data-motion="reduced"] .water-seg.water-surface::before,
 html[data-motion="reduced"] .water-tube.is-target::after,
-html[data-motion="reduced"] .water-tube.is-receiving .water-seg.water-surface::before { transition: none; animation: none; }
+html[data-motion="reduced"] .water-tube.is-receiving .water-seg.water-surface::before,
+html[data-motion="reduced"] .water-tube.is-invalid { transition: none; animation: none; }
 
 html[data-motion="reduced"] .water-pour-layer { display: none; }
 
@@ -1306,7 +1307,7 @@ html[data-motion="reduced"] .water-pour-layer { display: none; }
   font-weight: 800;
   line-height: 1;
   cursor: pointer;
-  transition: background 140ms var(--ease-out), transform 120ms var(--ease-out);
+  transition: background 140ms var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 html[data-theme="dark"] .ttt-cell { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
@@ -1456,7 +1457,7 @@ html[data-theme="dark"] .ttt-cell { box-shadow: inset 0 1px 0 rgba(255, 255, 255
   background: color-mix(in srgb, var(--t64) 10%, var(--cell));
 }
 
-.mines-cell:active { transform: scale(0.94); }
+.mines-cell:active { transform: scale(0.94); transition-duration: var(--motion-tap); }
 
 .mines-cell.is-open {
   background: color-mix(in srgb, var(--page) 54%, var(--panel));
@@ -1943,16 +1944,24 @@ html[data-theme="dark"] .ttt-cell { box-shadow: none; }
   background: var(--ink);
   opacity: 0.8;
   pointer-events: none;
+  /* The angle comes from the line's own geometry, the growth from a scale:
+     clip-path repainted the line every frame, and this draws once. */
+  transform: rotate(var(--strike-angle, 0deg));
   transform-origin: 0 50%;
-  animation: tttStrike 260ms ease-out both;
+  animation: tttStrike 220ms var(--ease-out) both;
 }
 
 @keyframes tttStrike {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
+  from { transform: rotate(var(--strike-angle, 0deg)) scaleX(0); }
+  to { transform: rotate(var(--strike-angle, 0deg)) scaleX(1); }
 }
 
-html[data-motion="reduced"] .ttt-strike { animation: none; }
+/* Cells answer in the tap token, like every other control; the colour
+   transition they already had keeps its own, slower curve. */
+.ttt-cell:not(:disabled):active { transition-duration: var(--motion-tap); }
+
+html[data-motion="reduced"] .ttt-strike,
+html[data-motion="reduced"] .ttt-cell { animation: none; transition: none; }
 
 .ttt-cell:focus-visible {
   z-index: 2;
@@ -2042,6 +2051,11 @@ html[data-motion="reduced"] .ttt-strike { animation: none; }
   font-size: 8px;
   letter-spacing: 0.09em;
 }
+
+/* The header score answers a merge with the same quiet pulse Merge's score
+   has; games.js applies and clears the class around the merge. */
+#fruit-score.is-scoring { animation: scoreTick 200ms var(--ease-spring); }
+html[data-motion="reduced"] #fruit-score.is-scoring { animation: none; }
 
 /* Footer hints are useful on desktop, but they are not worth a second
    footer row on a phone where the sub-line already teaches the controls. */

@@ -2495,7 +2495,10 @@
       const sourceGlass = sourceEl ? sourceEl.querySelector('.water-glass') : null;
       const sourceGeometry = cachedTubeGeometry(sourceIndex);
       const targetGeometry = cachedTubeGeometry(index);
-      const pourMs = amount === 1 ? 360 : Math.min(1000, 340 + amount * 170);
+      // A pour is a beat, not a wait: 335ms for one segment up to 560ms for a
+      // full four. The level's win card lands with the last drop instead of
+      // opening over a tube that is still pouring.
+      const pourMs = Math.min(560, 260 + amount * 75);
       let drain = null;
       if (sourceEl) {
         sourceEl.style.setProperty('--pour-ms', pourMs + 'ms');
@@ -2951,7 +2954,7 @@
       strike.style.left = x1 + '%';
       strike.style.top = y1 + '%';
       strike.style.width = Math.hypot(x2 - x1, y2 - y1) + '%';
-      strike.style.transform = 'rotate(' + (Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI) + 'deg)';
+      strike.style.setProperty('--strike-angle', (Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI) + 'deg');
       boardEl.appendChild(strike);
     }
 
@@ -3423,6 +3426,8 @@
     const GRAVITY = 1200;
     const DROP_LOCK = 0.4;
     const DANGER_GRACE = 1.15;
+    /* How long a new or merged fruit takes to grow into full size. */
+    const SPAWN_POP = 0.18;
     /* Suika scores the pair being consumed using triangular values:
        cherries pay 1, strawberries 3, and so on up to 66 for two watermelons. */
     const SCORES = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66];
@@ -3534,16 +3539,51 @@
       fruitSprites = sprites;
     }
 
+    /* Motion is a device setting as well as a media query, so the canvas asks
+       the root for it instead of keeping a copy that can go stale. */
+    let calmMotion = false;
+    function syncMotion() {
+      calmMotion = document.documentElement.getAttribute('data-motion') === 'reduced';
+    }
+
+    /* A fruit that has just been dropped or merged grows out of its own centre
+       over 180ms, and a hard landing squashes it for about 150ms. Both are
+       drawn here, never applied to the body, so the simulation is unchanged. */
     function drawFruitSprite(fruit) {
       const sprite = fruitSprites[fruit.tier];
       if (!sprite) return;
+      let scaleX = 1;
+      let scaleY = 1;
+      if (!calmMotion) {
+        if (fruit.age < SPAWN_POP) {
+          const grow = 0.78 + 0.22 * (1 - Math.pow(1 - fruit.age / SPAWN_POP, 2));
+          scaleX = grow;
+          scaleY = grow;
+        }
+        const squash = fruit.squash || 0;
+        scaleX *= 1 + squash * 0.6;
+        scaleY *= 1 - squash;
+      }
       ctx.save();
       ctx.translate(fruit.x, fruit.y);
       // Numbered tiles stay upright: a rotated two looks like a different
       // digit, and the board has to be read at a glance.
       ctx.rotate(numberMode ? 0 : (fruit.angle || 0));
+      ctx.scale(scaleX, scaleY);
       ctx.drawImage(sprite.canvas, -sprite.size / 2, -sprite.size / 2, sprite.size, sprite.size);
       ctx.restore();
+    }
+
+    /* The header score pulses once per merge, on the same tick as the board's
+       celebration; the animation is the CSS one Merge's own score uses. */
+    let scorePulse = 0;
+    function pulseScore() {
+      if (!scoreEl) return;
+      scoreEl.classList.remove('is-scoring');
+      void scoreEl.offsetWidth;
+      scoreEl.classList.add('is-scoring');
+      window.clearTimeout(scorePulse);
+      scorePulse = window.setTimeout(function () { scoreEl.classList.remove('is-scoring'); }, 220);
     }
 
     function drawBackgroundFrame() {
@@ -3703,6 +3743,7 @@
         mergeLock: 0,
         angle: (Math.random() - 0.5) * 0.3,
         spin: 0,
+        squash: 0,
         dangerTime: 0,
         dead: false
       };
@@ -3817,6 +3858,7 @@
         saveBest();
       }
       updateHud();
+      pulseScore();
       coachEvent('fruit', 'merge', { tier: newTier });
       if (window.MergeHaptics) window.MergeHaptics.merge(newTier * 40);
     }
@@ -3839,6 +3881,7 @@
       fruits.forEach(function (fruit) {
         fruit.age += delta;
         fruit.mergeLock = Math.max(0, fruit.mergeLock - delta);
+        fruit.squash = Math.max(0, (fruit.squash || 0) - delta * 0.8);
         fruit.vy += GRAVITY * delta;
         fruit.x += fruit.vx * delta;
         fruit.y += fruit.vy * delta;
@@ -3856,7 +3899,11 @@
         }
         if (fruit.y + fruit.r > BOTTOM) {
           fruit.y = BOTTOM - fruit.r;
-          if (fruit.vy > 0) fruit.vy *= -0.1;
+          if (fruit.vy > 0) {
+            // Drawn only: the contact itself is untouched.
+            fruit.squash = Math.min(0.12, fruit.vy / 5200);
+            fruit.vy *= -0.1;
+          }
           fruit.vx *= 0.9;
           fruit.spin *= 0.8;
           if (Math.abs(fruit.vy) < 7) fruit.vy = 0;
@@ -4398,6 +4445,7 @@
     }
 
     function render() {
+      syncMotion();
       drawBackgroundFrame();
       fruits.forEach(drawFruitSprite);
       drawEffects();

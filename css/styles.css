@@ -389,6 +389,7 @@ h1 {
 
 html[data-motion="reduced"] .score.is-record,
 html[data-motion="reduced"] .score.is-record .value,
+html[data-motion="reduced"] .score.is-scoring .value,
 html[data-motion="reduced"] .hint.is-warning { animation: none; }
 
 /* ---------- board ---------- */
@@ -1336,7 +1337,10 @@ html[data-motion="reduced"] .sheet-done { transition-duration: 0.01ms; }
      decelerate on the way in, accelerate on the way out. */
   --ease-emphasized-in: cubic-bezier(0.05, 0.7, 0.1, 1);
   --ease-emphasized-out: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --motion-tap: 90ms;
   --motion-fast: 140ms;
+  --motion-slide: 140ms;
+  --motion-quick: 160ms;
   --motion-base: 240ms;
   --motion-slow: 380ms;
 }
@@ -1362,7 +1366,7 @@ body {
 }
 
 .tile {
-  transition: transform 150ms var(--ease-out);
+  transition: transform var(--motion-slide) var(--ease-out);
   backface-visibility: hidden;
 }
 
@@ -1408,8 +1412,8 @@ html[data-motion="full"].app-ready .footer {
   100% { transform: scale(1); }
 }
 
-.face.appear { animation: appear 190ms var(--ease-spring) both; }
-.face.bump   { animation: bump 200ms var(--ease-spring); }
+.face.appear { animation: appear 200ms var(--ease-spring) both; }
+.face.bump   { animation: bump 180ms var(--ease-spring); }
 
 /* A gained score gets a quiet pulse; the Best card keeps its own record
    flourish so the two celebrations never compete. */
@@ -1420,11 +1424,11 @@ html[data-motion="full"].app-ready .footer {
 }
 
 .score:not(.is-record).is-scoring .value {
-  animation: scoreTick 260ms var(--ease-spring);
+  animation: scoreTick 240ms var(--ease-spring);
 }
 
 .hint {
-  transition: color 200ms var(--ease-out), background-color var(--motion-base) var(--ease-out), transform 180ms var(--ease-out);
+  transition: color 200ms var(--ease-out), background-color var(--motion-base) var(--ease-out), transform var(--motion-quick) var(--ease-out);
 }
 
 .hint.is-warning {
@@ -1432,14 +1436,30 @@ html[data-motion="full"].app-ready .footer {
 }
 
 .btn {
-  transition: transform var(--motion-fast) var(--ease-out), opacity 160ms var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
+  transition: transform var(--motion-tap) var(--ease-out), opacity var(--motion-quick) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
 }
 
 .seg button,
 .palette,
 .sheet-done,
 .contact-link {
-  transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
+  transition: transform var(--motion-tap) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
+}
+
+/* Press is the one thing that has to feel instantaneous. The press shortens to
+   the tap token while the release keeps each surface's own slower settle, so a
+   control answers the finger and then eases back instead of snapping back.
+   The [data-motion="full"] prefix is load-bearing: polish.css gives the game
+   controls a full-motion duration, and a plain :active rule loses to it. */
+html[data-motion="full"] .btn:active,
+html[data-motion="full"] .seg button:active,
+html[data-motion="full"] .palette:active,
+html[data-motion="full"] .sheet-done:active,
+html[data-motion="full"] .contact-link:active,
+html[data-motion="full"] .play-btn:active,
+html[data-motion="full"] .play-tool:active,
+html[data-motion="full"] .result-share:active {
+  transition-duration: var(--motion-tap);
 }
 
 /* Result card: fade the dimmer, then let the card settle in from a small

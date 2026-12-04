@@ -97,7 +97,7 @@
 }
 
 .sudoku-cell.is-hint {
-  animation: sudokuHint 360ms var(--ease-out);
+  animation: sudokuHint 300ms var(--ease-spring);
 }
 
 .sudoku-cell:focus-visible {
@@ -168,7 +168,8 @@
 }
 
 .sudoku-pad-key:hover { background: color-mix(in srgb, var(--panel) 72%, var(--card)); }
-.sudoku-pad-key:active { transform: translateY(1px) scale(0.97); }
+.sudoku-pad-key { transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out); }
+.sudoku-pad-key:active { transform: translateY(1px) scale(0.97); transition-duration: var(--motion-tap); }
 .sudoku-pad-key:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .sudoku-pad-key:disabled { opacity: 0.35; cursor: default; }
 

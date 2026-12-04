@@ -2,8 +2,8 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 123105,
-      "sha256": "60bd04350a11c973282f252cdeb053b4794907ebb3a4064594b4699b0cce873e"
+      "bytes": 123107,
+      "sha256": "0a8ddc031322937054898635f3dbf64a0ad1c9ba8e6920d137f5640fbc33bee1"
     },
     {
       "path": "licenses.html",
@@ -17,8 +17,8 @@
     },
     {
       "path": "css/styles.css",
-      "bytes": 53516,
-      "sha256": "84bead0d9d42936d9afae12015b55ab4bc98f277a1f350cd4009873b5ea5400c"
+      "bytes": 54470,
+      "sha256": "8cbb0a0f9cdf52c4611c58387cd40c523a46addc5f68962eb20638d9da175e91"
     },
     {
       "path": "js/theme.js",
@@ -27,8 +27,8 @@
     },
     {
       "path": "js/game.js",
-      "bytes": 47275,
-      "sha256": "8b7b9bbbc38d1e2ec78df771f3b743f03fd999b824de074f530257cc988115b0"
+      "bytes": 47416,
+      "sha256": "83a1960e55bfcc65bd9c6d92b21f3ed3a6550b73998ae59560b40af1a5cd29a2"
     },
     {
       "path": "js/haptics.js",
@@ -57,23 +57,23 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 116185,
-      "sha256": "df8613416ba637afaac2b2bbcec66fa84a101fcb33adfd0259ebd91f25301395"
+      "bytes": 117105,
+      "sha256": "499671e8d9090295627182d045ef147975b83426d71b8fd83edbef5def045750"
     },
     {
       "path": "css/home.css",
-      "bytes": 39964,
-      "sha256": "594e6c75ff44576edf3590d6c01156431d7416df8b1203eb585bc0f1c26a4008"
+      "bytes": 40804,
+      "sha256": "0950123fb55a6337cb5b8da43846020ecb9568184d3f1bfd2d1a601c392fb3eb"
     },
     {
       "path": "css/polish.css",
-      "bytes": 48480,
-      "sha256": "a5008a3786f839a33a289eae9f7413fdc268e3291e41c941bc2259804a8e9a4f"
+      "bytes": 48497,
+      "sha256": "3c1f7b23de056789a266575bf823106d395b667dbbe72006126819e72287147f"
     },
     {
       "path": "css/sudoku.css",
-      "bytes": 22948,
-      "sha256": "c9a93513a7c695d260d2f6234bf6e7a7f5140e73dd105569aa26f856b01cfb1a"
+      "bytes": 23122,
+      "sha256": "339317a5f1f01c7d41242d4f71f5bedb2b2b38434f3f269f097a20c45ed9fab6"
     },
     {
       "path": "css/v5.css",
@@ -97,8 +97,8 @@
     },
     {
       "path": "js/games.js",
-      "bytes": 206899,
-      "sha256": "8b7eea18ee4851c2f6071aaebbf4d368493ce3b81432ce58429a40eb0bcac8f1"
+      "bytes": 208902,
+      "sha256": "05253d1409918166782212b9067847f30455f24bef11d753a598171302b4ee5f"
     },
     {
       "path": "js/daily.js",

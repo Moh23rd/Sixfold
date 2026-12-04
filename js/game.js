@@ -453,12 +453,6 @@
       detail: { moves: moves, merges: merges.length }
     }));
 
-    if (merges.length) {
-      let biggest = 0;
-      for (const m of merges) biggest = Math.max(biggest, m.keep.value * 2);
-      haptics.merge(biggest);
-    }
-
     busy = true;
     syncResultButton();
     const moveGen = generation;
@@ -475,6 +469,7 @@
       if (moveGen !== generation) return;
 
       let reached2048 = false;
+      let merged = 0;
 
       for (const m of merges) {
         m.gone.el.remove();
@@ -485,8 +480,14 @@
         m.keep.face.classList.remove('bump');
         void m.keep.face.offsetWidth;
         m.keep.face.classList.add('bump');
+        merged = Math.max(merged, m.keep.value);
         if (m.keep.value === 2048) reached2048 = true;
       }
+
+      // The pulse lands with the bump it belongs to, not with the swipe: the
+      // tiles have finished sliding when this frame runs, so the motor and the
+      // pop are the same beat.
+      if (merged) haptics.merge(merged);
 
       tiles = tiles.filter(function (t) { return !t.gone; });
 

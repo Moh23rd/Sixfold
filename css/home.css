@@ -819,6 +819,22 @@ html[data-motion="reduced"] .home-arrange-reset { transition: none; }
   box-shadow: 0 2px 0 var(--home-hard);
 }
 
+/* The hub's own controls answer in the tap token and release on their own
+   curve, the same way the game controls do; see the motion tokens. Nothing
+   here declares transition properties: polish.css already gives these controls
+   their full-motion duration over the default `all`, so naming two properties
+   here would drop the box-shadow and border colour eases they had. The
+   [data-motion="full"] prefix is what lets the press outrank that rule. */
+html[data-motion="full"] .home-cta:active,
+html[data-motion="full"] .home-surprise:active,
+html[data-motion="full"] .hub-share:active,
+html[data-motion="full"] .hub-look:active,
+html[data-motion="full"] .home-game:active,
+html[data-motion="full"] .home-arrange-reset:active,
+html[data-motion="full"] .home-game:active .home-game-stage {
+  transition-duration: var(--motion-tap);
+}
+
 /* Touch-and-hold arrangement: the lifted card leaves the paper and follows the
    finger, and the five behind it step aside with transforms. The inline
    transform on the lifted card wins over hover and press. */
