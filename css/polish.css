@@ -236,8 +236,8 @@ html[data-theme="dark"] #wordle {
 }
 
 .wordle-tile.is-revealing {
-  animation: wordleFlip 420ms var(--ease-out) both;
-  animation-delay: calc(var(--i) * 60ms);
+  animation: wordleFlip 380ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 50ms);
 }
 
 @keyframes wordleType {

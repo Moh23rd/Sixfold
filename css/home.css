@@ -96,26 +96,38 @@ html[data-theme="dark"] {
 
 /* The save button answers the tap itself, so the hub never waits on a toast to
    show that something happened: the pill holds a pressed shape while the card
-   is drawn, then settles into an ink tab with a check on it. */
-/* One grid cell holds both icons, and the swap is opacity and transform only:
-   nothing here repaints or lays out during the confirmation. */
-.hub-share .share-icon,
-.hub-share .share-check {
-  grid-area: 1 / 1;
+   is drawn, then settles into an ink tab with a tick beside the icon. */
+/* The upload glyph is never faded out: swapping it for the tick left an empty
+   pill whenever the tab's ink fill did not paint, which read as the button
+   vanishing for the whole confirmation. The tick is a badge in the corner
+   instead, and it carries its own page-coloured disc so it stays legible on
+   the ink tab and on the plain one. */
+.hub-share .share-icon {
   transition: opacity 130ms var(--ease-out), transform 140ms var(--ease-out);
 }
 
 .hub-share .share-check {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 15px;
+  height: 15px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
   opacity: 0;
   transform: scale(0.55);
+  pointer-events: none;
+  transition: opacity 110ms var(--ease-out),
+    transform 190ms cubic-bezier(0.2, 0.9, 0.3, 1.35);
 }
 
 .hub-share[data-save="busy"] {
   transform: scale(0.9);
   background: var(--home-faint);
 }
-
-.hub-share[data-save="busy"] .share-icon { opacity: 0.5; }
 
 .hub-share[data-save="done"] {
   border-color: var(--ink);
@@ -124,14 +136,7 @@ html[data-theme="dark"] {
   animation: shareSaved 280ms var(--ease-out);
 }
 
-.hub-share[data-save="done"] .share-icon { opacity: 0; transform: scale(0.5); }
-
-.hub-share[data-save="done"] .share-check {
-  opacity: 1;
-  transform: scale(1);
-  transition: opacity 110ms var(--ease-out),
-    transform 190ms cubic-bezier(0.2, 0.9, 0.3, 1.35);
-}
+.hub-share[data-save="done"] .share-check { opacity: 1; transform: scale(1); }
 
 .hub-share[data-save="error"] {
   border-color: var(--warn);
