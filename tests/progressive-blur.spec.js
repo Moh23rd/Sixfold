@@ -140,7 +140,7 @@ for (const testCase of CASES) {
         const el = document.querySelector(container);
         if (el) el.scrollTop = 0;
       }, screen.container);
-      await page.waitForTimeout(1400);
+      await waitForEntrance(page);
       const layout = await measure(page, screen);
       expect(layout).not.toBeNull();
 

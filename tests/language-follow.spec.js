@@ -146,6 +146,10 @@ test('a phone language change does not override an explicit choice', async ({ br
     entries: { [KEY]: 'es', [EXPLICIT]: '1' }
   });
   try {
+    let navigations = 0;
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame()) navigations += 1;
+    });
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'languages', {
         configurable: true,
@@ -153,7 +157,10 @@ test('a phone language change does not override an explicit choice', async ({ br
       });
       window.dispatchEvent(new Event('languagechange'));
     });
-    await page.waitForTimeout(400);
+    // The listener is synchronous: it either reloads on the spot or leaves the
+    // language alone. Look for a navigation rather than for 400 ms to pass.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+    expect(navigations, 'the phone language did not reload the page').toBe(0);
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe('es');
   } finally {

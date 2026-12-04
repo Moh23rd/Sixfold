@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { LANGUAGE_NAMES, LOCALES, setPreferences, expectNoClippedText, chooseLocale, holdCover } = require('./helpers');
+const { LANGUAGE_NAMES, LOCALES, setPreferences, expectNoClippedText, chooseLocale, holdCover, waitForEntrance } = require('./helpers');
 const { expectNoAxeViolations } = require('./accessibility');
 
 async function openWordle(page) {
@@ -12,7 +12,8 @@ async function openWordle(page) {
   }
   await page.waitForSelector('body[data-screen="wordle"]');
   await page.waitForSelector('#wordle-board .wordle-tile');
-  await page.waitForTimeout(200);
+  // The tiles deal in; wait for the entrance motion to stop rather than 200 ms.
+  await waitForEntrance(page);
 }
 
 test('Wordle uses the selected language dictionary, input mode and result copy', async ({ page }) => {

@@ -1,14 +1,7 @@
 {
-  "note": "Every fixed sleep the Playwright specs hold today, counted per file. The guard fails on a new one, and on a count that no longer matches, so a removed sleep cannot quietly become room for a new one. A sleep that races the state it waits through is replaced by recording the state where it is created; that is recordTransient in tests/helpers.js.",
+  "note": "Every fixed sleep the Playwright specs hold today, counted per file. The guard fails on a new one, and on a count that no longer matches, so a removed sleep cannot quietly become room for a new one. A sleep that races the state it waits through is replaced by recording the state where it is created; that is recordTransient in tests/helpers.js, waitForEntrance for motion, and expect/expect.poll for everything else. The two files left hold their sleeps because elapsed time is the thing under test: a 900 ms window proving a frozen countdown did not move, and the gauntlet's active-time accounting.",
   "files": {
-    "tests/appearance.spec.js": 7,
-    "tests/axe-states.spec.js": 2,
-    "tests/gauntlet.spec.js": 5,
-    "tests/haptics.spec.js": 8,
-    "tests/helpers.js": 1,
-    "tests/language-follow.spec.js": 1,
-    "tests/progressive-blur.spec.js": 1,
-    "tests/smoke.spec.js": 2,
-    "tests/wordle.spec.js": 1
+    "tests/appearance.spec.js": 1,
+    "tests/gauntlet.spec.js": 5
   }
 }

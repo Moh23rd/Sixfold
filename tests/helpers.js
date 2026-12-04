@@ -260,7 +260,10 @@ async function holdCover(page) {
     await new Promise((resolve) => setTimeout(resolve, 720));
     piece.dispatchEvent(new PointerEvent('pointerup', at));
   });
-  await page.waitForTimeout(360);
+  // The hold either opens the reveal, or — on a profile that already found the
+  // hidden game — goes straight to Wordle. Both are states the callers wait on
+  // next; this used to be a 360 ms guess at which one arrives.
+  await page.waitForSelector('#hidden-reveal.is-open, body[data-screen="wordle"]', { timeout: 5000 });
 }
 
 // A screenshot's red channel, row by row. Playwright returns a PNG and the repo

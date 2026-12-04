@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { holdCover, recordTransient, recordTransientOnBoot, readTransient, waitForTransient } = require('./helpers');
+const { holdCover, recordTransient, recordTransientOnBoot, readTransient, waitForTransient, waitForEntrance } = require('./helpers');
 
 const SAVED_GAME_OVER = {
   size: 4,
@@ -932,10 +932,11 @@ async function finishTicTacToe(page) {
   await page.waitForSelector('#ttt-board .ttt-cell');
   await page.locator('[data-ttt-mode="two"]').click();
   const cells = page.locator('#ttt-board .ttt-cell');
-  // X takes the top row while O answers in the middle column.
-  for (const index of [0, 1, 4, 2, 8]) {
+  // X takes the diagonal while O answers beside it. Two-player mode places one
+  // mark per tap, so the mark is the signal between taps, not a guessed gap.
+  for (const [index, mark] of [[0, 'X'], [1, 'O'], [4, 'X'], [2, 'O'], [8, 'X']]) {
     await cells.nth(index).click();
-    await page.waitForTimeout(60);
+    await expect(cells.nth(index), 'mark ' + mark + ' lands on square ' + index).toHaveText(mark);
   }
   await expect(page.locator('#ttt-result')).toBeVisible();
   await page.evaluate(() => window.MergeAutoNext.cancel());
@@ -1139,8 +1140,14 @@ test('returning from a game does not replay the hub entrance', async ({ page }) 
   await page.goto('/');
   await page.waitForFunction(() => document.documentElement.classList.contains('home-ready'));
   await page.waitForFunction(() => !document.getElementById('boot-splash'));
-  // Let the launch entrance finish, so anything running later is a replay.
-  await page.waitForTimeout(1200);
+  // The app marks the cover settled once the build animation and the launch
+  // hand-over are both done; that is the finished entrance, and anything
+  // running after it is a replay.
+  await page.waitForFunction(
+    () => document.documentElement.classList.contains('six-settled'),
+    null,
+    { timeout: 8000 }
+  );
 
   // The masthead is the Sixfold word alone; the icon and tagline are gone.
   await expect(page.locator('#hub .hub-mark')).toHaveCount(0);
@@ -1493,7 +1500,11 @@ test('the look sheet keeps its rounded top after a colour change', async ({ page
   await openLook(page);
   await page.locator('[data-palette-opt="red"]').click();
   await page.waitForFunction(() => !document.documentElement.classList.contains('is-theme-fading'));
-  await page.waitForTimeout(300);
+  // The switch releases the promoted layer when its fade ends. Wait for that
+  // release instead of assuming 300 ms outlasts it.
+  await expect.poll(() => page.evaluate(() =>
+    getComputedStyle(document.querySelector('#sheet .sheet-card')).willChange
+  )).not.toBe('transform');
   const corners = await page.evaluate(() => {
     const card = document.querySelector('#sheet .sheet-card');
     const head = card.querySelector('.sheet-head');
@@ -1531,18 +1542,25 @@ test('a resume with the same wallpaper repaints nothing and does not fade', asyn
     getComputedStyle(document.documentElement).getPropertyValue('--t8').trim()
   );
 
+  // Watch the fade class from before the resume: the claim is that it never
+  // appears, and a sleep can only look after the fact.
+  await page.evaluate(() => {
+    window.__fades = 0;
+    new MutationObserver(() => {
+      if (document.documentElement.classList.contains('is-theme-fading')) window.__fades += 1;
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  });
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect.poll(() => page.evaluate(() => window.__wallpaperCalls)).toBe(2);
-  await page.waitForTimeout(80);
 
   const after = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--t8').trim()
   );
   expect(after, 'the same colour keeps the same ramp').toBe(before);
   expect(
-    await page.evaluate(() => document.documentElement.classList.contains('is-theme-fading')),
+    await page.evaluate(() => window.__fades),
     'a resume is not a palette switch'
-  ).toBe(false);
+  ).toBe(0);
 });
 
 test('a changed wallpaper applies on resume without the switch fade', async ({ page }) => {
@@ -1676,7 +1694,12 @@ test('a settled home tile keeps its hover and press motion', async ({ page }) =>
   await card.scrollIntoViewIfNeeded();
   const box = await card.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForTimeout(420);
+  // The hover is a transition on the card. Poll the transform itself, so the
+  // wait is for the pointer's effect to arrive; a single read after the motion
+  // stops would pass a hover that never moved the tile at all.
+  const transform = () => card.evaluate((element) => getComputedStyle(element).transform);
+  await expect.poll(transform, { message: 'the hover lifts the settled tile' }).not.toBe('none');
+  await waitForEntrance(page);
   const hovered = await card.evaluate((element) => ({
     transform: getComputedStyle(element).transform,
     fill: getComputedStyle(element).animationFillMode
@@ -1688,9 +1711,10 @@ test('a settled home tile keeps its hover and press motion', async ({ page }) =>
   expect(hovered.transform).not.toBe('none');
 
   await page.mouse.down();
-  await page.waitForTimeout(80);
-  const pressed = await card.evaluate((element) => getComputedStyle(element).transform);
-  expect(pressed, 'pressing a settled tile moves it').not.toBe(hovered.transform);
+  await expect.poll(transform, { message: 'pressing a settled tile moves it' }).not.toBe(hovered.transform);
+  await waitForEntrance(page);
+  expect(await transform(), 'the press holds its own transform once the motion settles')
+    .not.toBe(hovered.transform);
   await page.mouse.up();
 });
 
