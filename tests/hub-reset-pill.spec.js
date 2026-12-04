@@ -79,17 +79,21 @@ for (const locale of Object.keys(LOCALE_NAMES)) {
     // The sentence sharing this line has to be the catalogue's, not the English
     // fallback. A text node that drifts from its key reverts in every locale
     // and nothing else notices, because the English still reads correctly.
-    const sentence = await page
-      .locator('.home-arrange-hint')
-      .evaluate((hint) => hint.firstChild.nodeValue.trim());
-    expect(sentence, 'the hint sentence is translated').toBe(
-      await page.evaluate(() => window.SixfoldI18n.t('Hold a card to rearrange.'))
-    );
+    const copy = await page.evaluate(() => ({
+      sentence: document.querySelector('.home-arrange-hint').firstChild.nodeValue.trim(),
+      reset: document.getElementById('hub-order-reset').textContent.trim(),
+      expectedSentence: window.SixfoldI18n.t('Hold a card to rearrange.'),
+      expectedReset: window.SixfoldI18n.t('Reset order')
+    }));
+
+    // t() returns the English key when a catalogue has no entry, so comparing
+    // against it alone would accept the fallback as a translation.
+    expect(copy.sentence, 'the hint sentence is translated').not.toBe('Hold a card to rearrange.');
+    expect(copy.reset, 'the pill is translated').not.toBe('Reset order');
+    expect(copy.sentence, 'the hint sentence is translated').toBe(copy.expectedSentence);
+    expect(copy.reset, 'the pill is translated').toBe(copy.expectedReset);
 
     const reset = page.locator('#hub-order-reset');
-    expect((await reset.textContent()).trim(), 'the pill is translated').toBe(
-      await page.evaluate(() => window.SixfoldI18n.t('Reset order'))
-    );
 
     const seen = await page.evaluate(measurePill);
     const where = LOCALE_NAMES[locale] + ' reset pill';

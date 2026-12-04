@@ -368,6 +368,9 @@ test('every added language switches from settings and persists', async ({ page }
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
     const today = await page.evaluate(() => SixfoldI18n.t('Today'));
+    // t() hands back the English key when a catalogue is missing the entry, so
+    // the label comparison below would read that fallback as agreement.
+    expect(today, locale + ' today label').not.toBe('Today');
     await expect(page.locator('#daily-today')).toHaveText(today);
     expect(await page.evaluate(() => localStorage.getItem('sixfold.locale.v1'))).toBe(locale);
 
