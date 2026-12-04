@@ -32,6 +32,15 @@ async function openLook(page) {
   await expect(page.locator('#sheet')).toBeVisible();
 }
 
+// Ask the catalogue for a string instead of repeating its French here. t()
+// returns the English key when the entry is missing, so the guard is what
+// proves the panel is really translated rather than falling back.
+async function translated(page, key) {
+  const copy = await page.evaluate((key) => window.SixfoldI18n.t(key), key);
+  expect(copy, key + ' is translated').not.toBe(key);
+  return copy;
+}
+
 function readAppearance() {
   const html = getComputedStyle(document.documentElement);
   const sheet = getComputedStyle(document.getElementById('sheet'));
@@ -1608,18 +1617,16 @@ test('the colour panel is localised at runtime', async ({ page }) => {
   await page.locator('#appearance').click();
   await expect(page.locator('#sheet')).toBeVisible();
 
-  await expect(page.locator('#colour-custom summary strong')).toHaveText('Couleur personnalisée');
-  await expect(page.locator('#colour-apply')).toHaveText('Appliquer');
-  await expect(page.locator('#colour-picker')).toHaveAttribute('aria-label', 'Choisir une couleur');
-  await expect(page.locator('[data-palette-opt="custom"]')).toContainText('Personnalisé');
-  const warmName = await page.evaluate(() => window.SixfoldI18n.t('Warm'));
-  expect(warmName, 'the palette names use the catalog').not.toBe('Warm');
-  await expect(page.locator('[data-palette-opt="warm"]')).toContainText(warmName);
+  await expect(page.locator('#colour-custom summary strong')).toHaveText(await translated(page, 'Custom colour'));
+  await expect(page.locator('#colour-apply')).toHaveText(await translated(page, 'Apply'));
+  await expect(page.locator('#colour-picker')).toHaveAttribute('aria-label', await translated(page, 'Pick a colour'));
+  await expect(page.locator('[data-palette-opt="custom"]')).toContainText(await translated(page, 'Custom'));
+  await expect(page.locator('[data-palette-opt="warm"]')).toContainText(await translated(page, 'Warm'));
 
   await page.locator('#colour-custom summary').click();
   await page.locator('#colour-hex').fill('#zzz');
   await page.locator('#colour-apply').click();
-  await expect(page.locator('#colour-hint')).toHaveText('Saisissez une couleur hexadécimale comme #RRGGBB.');
+  await expect(page.locator('#colour-hint')).toHaveText(await translated(page, 'Enter a hex colour such as #RRGGBB.'));
 });
 
 // The cover's build animation used fill-mode both, so its final transform kept

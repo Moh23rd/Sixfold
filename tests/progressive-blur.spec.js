@@ -338,8 +338,16 @@ test('the legal page follows the saved theme, motion and language', async ({ pag
   await expect(html).toHaveAttribute('data-motion', 'reduced');
   await expect(html).toHaveAttribute('lang', 'ar');
   await expect(html).toHaveAttribute('dir', 'rtl');
-  await expect(page.locator('h1')).toHaveText('التراخيص');
-  await expect(page.locator('.bar a').first()).toContainText('العودة إلى Sixfold');
+  // This page resolves its own language, so ask its catalogue for the copy. A
+  // missing entry falls back to the English key, and the guard catches that.
+  const copy = await page.evaluate(() => {
+    const t = window.SixfoldI18n.t;
+    return { licences: t('Licenses'), back: t('Back to Sixfold') };
+  });
+  expect(copy.licences, 'the legal heading is translated').not.toBe('Licenses');
+  expect(copy.back, 'the back link is translated').not.toBe('Back to Sixfold');
+  await expect(page.locator('h1')).toHaveText(copy.licences);
+  await expect(page.locator('.bar a').first()).toContainText(copy.back);
   // The canonical terms stay in English inside their disclosure.
   await expect(page.locator('#gpl-text pre')).toContainText('GNU GENERAL PUBLIC LICENSE');
 

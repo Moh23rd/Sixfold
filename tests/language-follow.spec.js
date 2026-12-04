@@ -46,6 +46,11 @@ test('a fresh install takes the phone language and does not freeze it', async ({
   try {
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    // Following the phone has to reach the catalogue, not just the attribute.
+    // t() returns the English key on a miss, so the guard rejects the fallback.
+    const today = await page.evaluate(() => window.SixfoldI18n.t('Today'));
+    expect(today, 'the phone language translates the hub').not.toBe('Today');
+    await expect(page.locator('#daily-today')).toHaveText(today);
     expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBeNull();
   } finally {
     await context.close();
@@ -67,6 +72,9 @@ for (const [device, lang, dir] of [
     try {
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
       await expect(page.locator('html')).toHaveAttribute('dir', dir);
+      const today = await page.evaluate(() => window.SixfoldI18n.t('Today'));
+      expect(today, lang + ' translates the hub').not.toBe('Today');
+      await expect(page.locator('#daily-today')).toHaveText(today);
       expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBeNull();
     } finally {
       await context.close();
