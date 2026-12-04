@@ -449,7 +449,7 @@
   <link rel="stylesheet" href="css/polish.css?v=4.0.14" />
   <link rel="stylesheet" href="css/sudoku.css?v=4.0.7" />
   <link rel="stylesheet" href="css/v5.css?v=5.6.11" />
-  <link rel="stylesheet" href="css/progressive-blur.css?v=1.9.3" />
+  <link rel="stylesheet" href="css/edge-glass.css?v=1.0.0" />
 </head>
 <body data-screen="hub" data-fade>
   <div class="boot-splash" id="boot-splash" aria-hidden="true" data-fade>
@@ -1602,14 +1602,14 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden data-fade></div>
 
-  <!-- Decorative edge blur: content dissolves as it scrolls under the phone's
-       transparent system bars. Three masked slices per edge; see
-       progressive-blur.css. -->
-  <div class="progressive-blur progressive-blur--top" aria-hidden="true">
-    <span data-fade></span><span data-fade></span><span data-fade></span>
+  <!-- Decorative edge glass: content loses focus and contrast as it scrolls
+       under the phone's transparent system bars. Three cross-dissolved blur
+       passes and a page-coloured veil per edge; see edge-glass.css. -->
+  <div class="edge-glass edge-glass--top" aria-hidden="true">
+    <span></span><span></span><span></span>
   </div>
-  <div class="progressive-blur progressive-blur--bottom" aria-hidden="true">
-    <span data-fade></span><span data-fade></span><span data-fade></span>
+  <div class="edge-glass edge-glass--bottom" aria-hidden="true">
+    <span></span><span></span><span></span>
   </div>
 
   <script src="js/settings.js?v=5.4.1"></script>

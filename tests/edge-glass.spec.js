@@ -12,10 +12,10 @@ const CASES = [
 // Every screen the app can show: the element that scrolls, the first resting
 // row (the header a reader sees at scroll position zero) and the last one.
 const SCREENS = [
-  { name: 'hub', path: '/', container: '#hub', first: '.hub-top', last: '.home-ticker', blur: true },
+  { name: 'hub', path: '/', container: '#hub', first: '.hub-top', last: '.home-ticker', glass: true },
   // The badge collection is a scrolling page, not a fixed game frame. It gets
-  // the same bands as the hub so its cards dissolve under the status bar.
-  { name: 'badges', path: '/#badges', container: '#badges', first: '.badges-head', last: '#badges .profile-gauntlet', blur: true },
+  // the same glass as the hub so its cards dissolve under the status bar.
+  { name: 'badges', path: '/#badges', container: '#badges', first: '.badges-head', last: '#badges .profile-gauntlet', glass: true },
   { name: 'merge', path: '/#merge', container: 'main.app', first: 'main.app .header', last: 'main.app footer' },
   { name: 'sudoku', path: '/#sudoku', container: '#sudoku', first: '#sudoku .play-head', last: '#sudoku .play-foot' },
   { name: 'tic tac toe', path: '/#ttt', container: '#ttt', first: '#ttt .play-head', last: '#ttt .play-foot' },
@@ -24,14 +24,23 @@ const SCREENS = [
   { name: 'fruit merge', path: '/#fruit', container: '#fruit', first: '#fruit .play-head', last: '#fruit .play-foot' }
 ];
 
+// The rebuilt ramp: three shards, each one constant-radius backdrop pass with
+// its own mask slice. The radii are the contract the rest of the spec measures
+// against, so a retune has to update them here on purpose.
+const RADII = ['blur(0.8px)', 'blur(3.5px)', 'blur(13px) saturate(1.25)'];
+// Shard heights as a share of the band, measured from the outer (bar) edge:
+// whisper 45% starting at 55%, body 80%, deep 55%.
+const SHARES = [0.45, 0.8, 0.55];
+const WHISPER_START = 0.55;
+
 async function measure(page, screen) {
   return page.evaluate(({ container, first, last }) => {
     const rect = (selector) => {
       const el = document.querySelector(selector);
       return el ? el.getBoundingClientRect() : null;
     };
-    const topBand = rect('.progressive-blur--top');
-    const bottomBand = rect('.progressive-blur--bottom');
+    const topBand = rect('.edge-glass--top');
+    const bottomBand = rect('.edge-glass--bottom');
     const box = document.querySelector(container);
     if (!topBand || !bottomBand || !box) return null;
     const firstBox = rect(first);
@@ -52,9 +61,9 @@ async function measure(page, screen) {
 
 for (const testCase of CASES) {
   for (const screen of SCREENS) {
-    const title = screen.blur
-      ? 'progressive blur stays off resting content: '
-      : 'play screens carry no blur band: ';
+    const title = screen.glass
+      ? 'edge glass stays off resting content: '
+      : 'play screens carry no edge glass: ';
     test(title + screen.name + ' at ' + testCase.name, async ({ page }) => {
       await page.setViewportSize(testCase.viewport);
       const session = await page.context().newCDPSession(page);
@@ -64,21 +73,21 @@ for (const testCase of CASES) {
       await expect(page.locator(screen.container)).toBeVisible();
       await expect(page.locator('#boot-splash')).toBeHidden();
 
-      // The bands belong to the hub and the badge collection, the two screens
+      // The glass belongs to the hub and the badge collection, the two screens
       // that scroll under the bars. A play screen owns its frame, so nothing
       // sits over a board.
-      if (!screen.blur) {
-        await expect(page.locator('.progressive-blur--top')).toBeHidden();
-        await expect(page.locator('.progressive-blur--bottom')).toBeHidden();
+      if (!screen.glass) {
+        await expect(page.locator('.edge-glass--top')).toBeHidden();
+        await expect(page.locator('.edge-glass--bottom')).toBeHidden();
         return;
       }
-      const topBand = page.locator('.progressive-blur--top');
+      const topBand = page.locator('.edge-glass--top');
       await expect(topBand).toBeVisible();
 
-      // A real blur, in three masked backdrop-filter slices: a whisper at the
-      // content edge, the band's body, and the deep pass under the system bar.
+      // A real blur, in three cross-dissolved backdrop passes: a whisper at the
+      // content edge, the band's body, and the deep frost under the system bar.
       // The band itself paints nothing, so an engine without backdrop-filter
-      // shows no half-applied ramp.
+      // shows the scrim from the painted path instead of half a ramp.
       await expect(topBand).toHaveCSS('backdrop-filter', 'none');
       expect(await topBand.locator('span').count()).toBe(3);
       const slices = await topBand.locator('span').evaluateAll((elements) =>
@@ -91,30 +100,40 @@ for (const testCase of CASES) {
           };
         })
       );
-      expect(slices.map((slice) => slice.blur)).toEqual([
-        'blur(1.2px)',
-        'blur(4.5px)',
-        'blur(14px) saturate(1.45)'
-      ]);
+      expect(slices.map((slice) => slice.blur)).toEqual(RADII);
       slices.forEach((slice) => {
         expect(slice.mask).toContain('linear-gradient');
-        // Every slice opens from transparent: a mask that starts or ends opaque
-        // ends the blur mid-band, which is the horizontal seam this guards.
+        // Every shard releases through a transparent stop. A mask that ended
+        // opaque would cut the neighbour off mid-band, which is the seam.
         expect(slice.mask).toContain('rgba(0, 0, 0, 0)');
         expect(slice.height).toBeGreaterThan(0);
       });
+
+      // The veil is the material, not a decoration: the page colour over the
+      // blur, faded toward the content edge, so the bar stays legible over any
+      // card. Without it this is a bare blur, which is what reads as a smear.
+      const veil = await topBand.evaluate((element) => {
+        const style = getComputedStyle(element, '::after');
+        return {
+          background: style.backgroundColor,
+          mask: style.maskImage || style.webkitMaskImage
+        };
+      });
+      expect(veil.background).not.toBe('rgba(0, 0, 0, 0)');
+      expect(veil.mask).toContain('linear-gradient');
+
       // The frost is dithered, so an eight-bit mask ramp cannot band into
       // visible tonal steps across smooth colour.
       const dither = await topBand.evaluate((element) =>
-        getComputedStyle(element, '::after').backgroundImage
+        getComputedStyle(element, '::before').backgroundImage
       );
       expect(dither).toContain('feTurbulence');
-      // The slices sit at different depths in the band, not on one edge: the
-      // whisper covers the content-side 34%, the body starts 26% down, and the
-      // deep pass hangs off the system bar. Stacking all three on the same edge
-      // is what flattened the 6.1 ramp into a single sheet of frost. Only the
-      // deep pass carries the saturation, so frost keeps its colour without
-      // three passes compounding into a lamp.
+
+      // The shards sit at different depths in the band, not on one edge. The
+      // hand-overs are complementary: the deep pass fades across the body,
+      // which is already opaque underneath, and the body fades across the
+      // whisper, which is already opaque underneath. That is what makes the
+      // composite a single variable blur instead of a haze.
       const bandBox = await topBand.boundingBox();
       const bandHeight = bandBox.height;
       slices.forEach((slice) => expect(slice.height).toBeLessThanOrEqual(bandHeight + 0.5));
@@ -124,14 +143,16 @@ for (const testCase of CASES) {
           return { top: box.top, bottom: box.bottom, height: box.height };
         })
       );
-      // The deepest slice reaches the bar, and the lightest reaches the content
-      // edge; the middle one overlaps both, so no seam can show between them.
+      SHARES.forEach((share, index) => {
+        expect(boxes[index].height / bandHeight).toBeCloseTo(share, 1);
+      });
+      // The deep pass reaches the bar, the whisper reaches the content edge,
+      // and the whisper starts while the body still covers its hard top edge.
       expect(boxes[2].top).toBeCloseTo(bandBox.y, 0);
       expect(boxes[0].bottom).toBeCloseTo(bandBox.y + bandHeight, 0);
-      expect(boxes[2].bottom).toBeGreaterThan(boxes[1].top - 1);
-      expect(boxes[1].bottom).toBeGreaterThan(boxes[0].top - 1);
-      expect(boxes[2].top).toBeLessThan(boxes[1].top - 1);
-      expect(boxes[1].top).toBeLessThan(boxes[0].top - 1);
+      expect(boxes[0].top).toBeCloseTo(bandBox.y + bandHeight * WHISPER_START, 0);
+      expect(boxes[0].top).toBeLessThan(boxes[1].bottom - 1);
+      expect(boxes[2].bottom).toBeLessThan(boxes[1].bottom - 1);
 
       // Let the screen's entrance animation finish before measuring resting
       // positions: a sliding screen reports its content away from the band
@@ -176,7 +197,7 @@ test('the band ramps from the system bar to nothing at its inner edge', async ({
     insets: { top: 47, bottom: 34, left: 0, right: 0 }
   });
   await page.goto('/');
-  await expect(page.locator('.progressive-blur--top')).toBeVisible();
+  await expect(page.locator('.edge-glass--top')).toBeVisible();
   // The launch cover paints over everything; the stripes have to be the
   // backdrop the band filters, not something hidden behind a splash.
   await expect(page.locator('#boot-splash')).toBeHidden();
@@ -189,14 +210,14 @@ test('the band ramps from the system bar to nothing at its inner edge', async ({
     if (hub) hub.style.visibility = 'hidden';
     const stripes = document.createElement('div');
     // Six pixels on, six off. A finer pattern aliases against the kernels
-    // themselves: two-pixel stripes are averaged to nothing by a 4.5px pass and
-    // partly rebuilt by a 1.2px one, so the reading can climb back up while the
+    // themselves: two-pixel stripes are averaged to nothing by a 3.5px pass and
+    // partly rebuilt by a 0.8px one, so the reading can climb back up while the
     // blur grows. The probe has to be coarser than every radius it grades.
     stripes.style.cssText =
       'position:fixed;left:0;right:0;top:0;height:200px;z-index:1;pointer-events:none;' +
       'background:repeating-linear-gradient(90deg,#000 0 6px,#fff 6px 12px);';
     document.body.appendChild(stripes);
-    return document.querySelector('.progressive-blur--top').getBoundingClientRect().height;
+    return document.querySelector('.edge-glass--top').getBoundingClientRect().height;
   });
   // Two frames: the stripes are in the DOM, and the band has repainted over
   // them.
@@ -226,10 +247,11 @@ test('the band ramps from the system bar to nothing at its inner edge', async ({
   expect(crisp).toBeGreaterThan(60);
   const ramp = [0.1, 0.3, 0.5, 0.7, 0.9, 0.98].map((fraction) => contrastAt(bandHeight * fraction));
 
-  // Under the bar the stripes are washed out entirely.
+  // Under the bar the stripes are washed out: blurred and veiled, the way a
+  // material is, not merely softened.
   expect(ramp[0]).toBeLessThan(crisp * 0.25);
   // Each step toward the content is at least as sharp as the one above it, so
-  // the hand-off between layers never steps backwards into a visible line.
+  // the hand-off between shards never steps backwards into a visible line.
   for (let index = 1; index < ramp.length; index += 1) {
     expect(ramp[index]).toBeGreaterThanOrEqual(ramp[index - 1] - crisp * 0.02);
   }
@@ -238,8 +260,8 @@ test('the band ramps from the system bar to nothing at its inner edge', async ({
 });
 
 // The bottom band is tuned separately because it is shorter and hangs off the
-// navigation bar instead of the status bar. The 6.1 regression flattened both
-// bands onto one edge, so each band's slice order is measured on its own.
+// navigation bar instead of the status bar. Its shards mirror the top band's
+// depths, and the mask direction has to run toward its own edge.
 test('the bottom band ramps from the navigation bar to the content', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const session = await page.context().newCDPSession(page);
@@ -247,7 +269,7 @@ test('the bottom band ramps from the navigation bar to the content', async ({ pa
     insets: { top: 47, bottom: 34, left: 0, right: 0 }
   });
   await page.goto('/');
-  const band = page.locator('.progressive-blur--bottom');
+  const band = page.locator('.edge-glass--bottom');
   await expect(band).toBeVisible();
   await expect(page.locator('#boot-splash')).toBeHidden();
   const box = await band.boundingBox();
@@ -259,35 +281,79 @@ test('the bottom band ramps from the navigation bar to the content', async ({ pa
         top: rect.top,
         bottom: rect.bottom,
         height: rect.height,
-        blur: style.webkitBackdropFilter || style.backdropFilter
+        blur: style.webkitBackdropFilter || style.backdropFilter,
+        mask: style.maskImage || style.webkitMaskImage
       };
     })
   );
 
-  expect(slices.map((slice) => slice.blur)).toEqual([
-    'blur(1.2px)',
-    'blur(4.5px)',
-    'blur(14px) saturate(1.45)'
-  ]);
-  // The lightest slice starts at the content edge, the deepest reaches the
-  // navigation bar, and the middle slice bridges them.
+  expect(slices.map((slice) => slice.blur)).toEqual(RADII);
+  slices.forEach((slice) => expect(slice.mask).toContain('rgba(0, 0, 0, 0)'));
+  // The whisper starts at the content edge, the deep pass reaches the
+  // navigation bar, and each shard keeps the top band's share of the height.
   expect(slices[0].top).toBeCloseTo(box.y, 0);
   expect(slices[2].bottom).toBeCloseTo(box.y + box.height, 0);
+  expect(slices[0].height).toBeCloseTo(box.height * SHARES[0], 0);
+  expect(slices[1].height).toBeCloseTo(box.height * SHARES[1], 0);
+  expect(slices[2].height).toBeCloseTo(box.height * SHARES[2], 0);
+  // Mirrored band: the deep pass reaches furthest up from the navigation bar,
+  // so its top is below the body's, and both sit inside the whisper's span.
   expect(slices[2].top).toBeGreaterThan(slices[1].top + 1);
-  expect(slices[2].top).toBeLessThan(slices[1].bottom - 1);
   expect(slices[1].top).toBeLessThan(slices[0].bottom - 1);
-  // The light pass covers just under three fifths of the band, the body hands
-  // over across the middle, and the deep pass owns the bar's own third: each
-  // ramp is the next slice's fade-in, so no slice ends opaque.
-  [0.58, 0.48, 0.34].forEach((share, index) => {
-    expect(slices[index].height / box.height).toBeCloseTo(share, 1);
+
+  // Geometry alone cannot catch an inverted ramp: the mirrored band would
+  // still place its shards correctly with every mask facing the wrong way. So
+  // read the contrast back from a striped surface behind the band, the same
+  // way the top band is graded.
+  const bandTop = await page.evaluate(() => {
+    const hub = document.getElementById('hub');
+    if (hub) hub.style.visibility = 'hidden';
+    const stripes = document.createElement('div');
+    stripes.style.cssText =
+      'position:fixed;left:0;right:0;bottom:0;height:200px;z-index:1;pointer-events:none;' +
+      'background:repeating-linear-gradient(90deg,#000 0 6px,#fff 6px 12px);';
+    document.body.appendChild(stripes);
+    const box = document.querySelector('.edge-glass--bottom').getBoundingClientRect();
+    return { top: box.top, height: box.height, viewport: window.innerHeight };
   });
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  );
+  const shot = await page.screenshot({ clip: { x: 0, y: 644, width: 390, height: 200 } });
+  const { width, height, grey } = pngGrey(shot);
+  const contrastAt = (cssY) => {
+    const y = Math.round(cssY - 644);
+    if (y < 0 || y >= height) return NaN;
+    let sum = 0;
+    let sumSq = 0;
+    let count = 0;
+    for (let x = Math.round(width * 0.1); x < Math.round(width * 0.9); x += 1) {
+      const value = grey[y * width + x];
+      sum += value;
+      sumSq += value * value;
+      count += 1;
+    }
+    const mean = sum / count;
+    return Math.sqrt(Math.max(0, sumSq / count - mean * mean));
+  };
+
+  const crisp = contrastAt(bandTop.top - 3);
+  expect(crisp).toBeGreaterThan(60);
+  // 0 is the navigation bar, 1 the content edge above it.
+  const ramp = [0.02, 0.3, 0.5, 0.7, 0.9, 0.98].map((fraction) =>
+    contrastAt(bandTop.viewport - fraction * bandTop.height)
+  );
+  expect(ramp[0]).toBeLessThan(crisp * 0.25);
+  for (let index = 1; index < ramp.length; index += 1) {
+    expect(ramp[index]).toBeGreaterThanOrEqual(ramp[index - 1] - crisp * 0.02);
+  }
+  expect(ramp[ramp.length - 1]).toBeGreaterThan(crisp * 0.8);
 });
 
-// The standalone legal page has its own edge blur because it does not load the
-// app shell. The GPL is kept behind a native disclosure so the page opens on
-// the licenses that are actually short enough to scan.
-test('the legal page blurs its edges and keeps the GPL collapsible', async ({ page }) => {
+// The standalone legal page shares the app's stylesheet instead of carrying a
+// second implementation. The GPL is kept behind a native disclosure so the page
+// opens on the licenses that are actually short enough to scan.
+test('the legal page uses the shared glass and keeps the GPL collapsible', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setSafeAreaInsetsOverride', {
@@ -297,20 +363,22 @@ test('the legal page blurs its edges and keeps the GPL collapsible', async ({ pa
   await page.goto('/licenses.html');
   const details = page.locator('#gpl-text');
   await expect(details).not.toHaveAttribute('open', '');
-  await expect(page.locator('.edge-blur--top')).toBeVisible();
-  await expect(page.locator('.edge-blur--top > span').first()).toHaveCSS('backdrop-filter', 'blur(0.6px)');
-  // Each band feathers toward its own edge. Reusing the top band's direction
-  // left the navigation bar sharp and peaked the blur mid-band.
-  const direction = await page.locator('.edge-blur--bottom').evaluate((el) =>
+  await expect(page.locator('.edge-glass--top')).toBeVisible();
+  await expect(page.locator('.edge-glass--top > span').first()).toHaveCSS('backdrop-filter', 'blur(0.8px)');
+  // Each band feathers toward its own edge: 0% of every mask is the system bar,
+  // so the bottom band's gradient runs the opposite way to the top band's.
+  // Reusing the top band's direction left the navigation bar sharp and peaked
+  // the blur mid-band.
+  const direction = await page.locator('.edge-glass--bottom').evaluate((el) =>
     getComputedStyle(el).getPropertyValue('--edge-direction').trim()
   );
-  expect(direction).toBe('to bottom');
+  expect(direction).toBe('to top');
 
   // The bands are fixed to the page, not left at their static position after
   // the content. Scroll first so a missing `top: 0` cannot pass at rest.
   await page.evaluate(() => window.scrollTo(0, 520));
-  const topBand = await page.locator('.edge-blur--top').boundingBox();
-  const bottomBand = await page.locator('.edge-blur--bottom').boundingBox();
+  const topBand = await page.locator('.edge-glass--top').boundingBox();
+  const bottomBand = await page.locator('.edge-glass--bottom').boundingBox();
   expect(topBand?.y).toBe(0);
   expect(Math.round((bottomBand?.y ?? 0) + (bottomBand?.height ?? 0))).toBe(844);
 
@@ -442,13 +510,13 @@ test('the legal page paints the app’s own surfaces for custom and wallpaper', 
 });
 
 // Merge is a play screen too, including its full-bleed desktop grid.
-test('the Merge board carries no blur band', async ({ page }) => {
+test('the Merge board carries no edge glass', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto('/#merge');
   await expect(page.locator('main.app')).toBeVisible();
-  await expect(page.locator('.progressive-blur--top')).toBeHidden();
-  await expect(page.locator('.progressive-blur--bottom')).toBeHidden();
+  await expect(page.locator('.edge-glass--top')).toBeHidden();
+  await expect(page.locator('.edge-glass--bottom')).toBeHidden();
 });
 
 // The page follows the device while the app is set to System, so a scheme

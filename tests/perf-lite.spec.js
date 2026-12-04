@@ -39,7 +39,7 @@ test('save-data gets the light paint path', async ({ page }) => {
   await page.goto('/');
 
   const state = await page.evaluate(() => {
-    const band = document.querySelector('.progressive-blur--top');
+    const band = document.querySelector('.edge-glass--top');
     const style = getComputedStyle(band);
     return {
       lite: document.documentElement.classList.contains('perf-lite'),
@@ -76,7 +76,7 @@ test('a 4 GB four-core phone keeps the blurred band', async ({ page }) => {
   await page.goto('/');
 
   const state = await page.evaluate(() => {
-    const band = document.querySelector('.progressive-blur--top');
+    const band = document.querySelector('.edge-glass--top');
     const style = getComputedStyle(band);
     const soft = band.children[0];
     return {
@@ -96,7 +96,7 @@ test('a 4 GB four-core phone keeps the blurred band', async ({ page }) => {
   expect(state.display).not.toBe('none');
   // The device's own choice is the real blur: three masked backdrop-filter
   // slices and no painted gradient behind them.
-  expect(state.slices).toEqual(['blur(1.2px)', 'blur(4.5px)', 'blur(14px) saturate(1.45)']);
+  expect(state.slices).toEqual(['blur(0.8px)', 'blur(3.5px)', 'blur(13px) saturate(1.25)']);
   expect(state.softDisplay).not.toBe('none');
   expect(state.background === 'none' || state.background === '').toBe(true);
 });

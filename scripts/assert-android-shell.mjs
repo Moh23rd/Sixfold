@@ -409,7 +409,7 @@ const QUIET_BAND = "(() => {"
   + " if (!document.getElementById(id)) {"
   + "   const style = document.createElement('style');"
   + "   style.id = id;"
-  + "   style.textContent = '.progressive-blur{display:none!important}';"
+  + "   style.textContent = '.edge-glass{display:none!important}';"
   + "   document.head.appendChild(style);"
   + " }"
   + " const hub = document.getElementById('hub');"
@@ -431,7 +431,7 @@ const HIDE_BAND = "(() => {"
   + " if (!document.getElementById(id)) {"
   + "   const style = document.createElement('style');"
   + "   style.id = id;"
-  + "   style.textContent = '.progressive-blur{display:none!important}';"
+  + "   style.textContent = '.edge-glass{display:none!important}';"
   + "   document.head.appendChild(style);"
   + " }"
   + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
@@ -529,7 +529,7 @@ async function bandSoftens(theme) {
      no detail of its own — measuring "softening" there would either pass a fill
      or fail a deliberate path. Anything else is reported, not assumed. */
   const path = await evaluate(
-    "(() => { const band = document.querySelector('.progressive-blur--top');" +
+    "(() => { const band = document.querySelector('.edge-glass--top');" +
       " if (!band) return 'missing';" +
       " const background = getComputedStyle(band).backgroundColor;" +
       " const painted = background && background !== 'rgba(0, 0, 0, 0)' && background !== 'transparent';" +
@@ -2516,7 +2516,7 @@ try {
      without anyone having to read a frame time. */
   const layerBudget = await evaluate(
     "(() => { const counts = [];" +
-      " for (const band of document.querySelectorAll('.progressive-blur')) {" +
+      " for (const band of document.querySelectorAll('.edge-glass')) {" +
       "   if (getComputedStyle(band).display === 'none') continue;" +
       "   let live = 0;" +
       "   for (const span of band.querySelectorAll('span')) {" +

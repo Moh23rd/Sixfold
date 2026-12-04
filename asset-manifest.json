@@ -2,13 +2,13 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 123146,
-      "sha256": "090e9df296a2ba4f2aa33a868243975f0ab32b6f0c8a6ddadeeeb09632345188"
+      "bytes": 123105,
+      "sha256": "75a33f38c9b568e6c3ad6175d510054ca71ee6eceee66e76d72e47ffc29cc108"
     },
     {
       "path": "licenses.html",
-      "bytes": 57689,
-      "sha256": "cc1b78a95437119d308068abe03b73cb618b20da9b902d3d9318b71cf288bdd9"
+      "bytes": 55172,
+      "sha256": "640eb8de007761858a055ee86155b1344de14d4e6757216444f41a241e554ea0"
     },
     {
       "path": "LICENSE",
@@ -57,13 +57,13 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 116173,
-      "sha256": "5dee78c480253ea76aeb08c651f86fcab1c09144549bcfadcb38f1720565a936"
+      "bytes": 116185,
+      "sha256": "df8613416ba637afaac2b2bbcec66fa84a101fcb33adfd0259ebd91f25301395"
     },
     {
       "path": "css/home.css",
-      "bytes": 39962,
-      "sha256": "b8d298650d81d168439e115db3a1082cc13a6697405623f78b9ed0dcfa46ae75"
+      "bytes": 39964,
+      "sha256": "594e6c75ff44576edf3590d6c01156431d7416df8b1203eb585bc0f1c26a4008"
     },
     {
       "path": "css/polish.css",
@@ -72,8 +72,8 @@
     },
     {
       "path": "css/sudoku.css",
-      "bytes": 22942,
-      "sha256": "27d6c60a2af1837a0fbdb552420040585f45a2d1cb42846af222f379ccc6bff7"
+      "bytes": 22948,
+      "sha256": "c9a93513a7c695d260d2f6234bf6e7a7f5140e73dd105569aa26f856b01cfb1a"
     },
     {
       "path": "css/v5.css",
@@ -81,9 +81,9 @@
       "sha256": "d48ba5f0c9691920cfefb9b6af3f4a24f8cd236b83b7db6940afff9e3c0749a3"
     },
     {
-      "path": "css/progressive-blur.css",
-      "bytes": 10370,
-      "sha256": "eeb7881b6a3799262557754f09dff7e5fefb78150bd2234e3b789ad33552edeb"
+      "path": "css/edge-glass.css",
+      "bytes": 15676,
+      "sha256": "195c5fc53ca720ba723c1f0e14019f76be22dde9a0a02560d047edab428f0c0f"
     },
     {
       "path": "js/settings.js",

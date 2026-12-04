@@ -201,60 +201,6 @@
       background: transparent;
     }
 
-    /* The legal page has no app shell, so it carries its own edge blur. Same
-       sliced ramp as the app: content dissolves under the transparent system
-       bars without touching the first or last resting row. */
-    .edge-blur { display: none; }
-    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-      .edge-blur {
-        position: fixed;
-        top: 0;
-        right: 0;
-        left: 0;
-        z-index: 40;
-        display: block;
-        height: calc(max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) + 16px);
-        pointer-events: none;
-      }
-      .edge-blur--bottom {
-        top: auto;
-        bottom: 0;
-        height: calc(max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)) + 8px);
-        /* The ramp has to run toward the band's own edge: with the top band's
-           direction the deepest blur peaked mid-band and left the navigation
-           bar sharp. */
-        --edge-direction: to bottom;
-      }
-      .edge-blur > span {
-        position: absolute;
-        right: 0;
-        left: 0;
-        -webkit-backdrop-filter: blur(var(--edge-blur, 1px));
-        backdrop-filter: blur(var(--edge-blur, 1px));
-        -webkit-mask-image: linear-gradient(var(--edge-direction, to top), transparent 0%, #000 var(--edge-fade, 55%), #000 100%);
-        mask-image: linear-gradient(var(--edge-direction, to top), transparent 0%, #000 var(--edge-fade, 55%), #000 100%);
-        -webkit-mask-repeat: no-repeat;
-        mask-repeat: no-repeat;
-        -webkit-mask-size: 100% 100%;
-        mask-size: 100% 100%;
-      }
-      /* The same three-slice ramp as the app, at the same depths: the whisper
-         covers the content-side 40%, the body starts below it, and the deep
-         pass hangs off the bar. Stacking all three on one edge flattened the
-         ramp, so the slices keep the app's offsets here too. */
-      .edge-blur > span:nth-child(1) { height: 40%; --edge-blur: 0.6px; --edge-fade: 65%; }
-      .edge-blur > span:nth-child(2) { height: 50%; --edge-blur: 2.2px; --edge-fade: 60%; }
-      .edge-blur > span:nth-child(3) { height: 45%; --edge-blur: 8px; --edge-fade: 55%; }
-      .edge-blur--top > span:nth-child(1) { bottom: 0; }
-      .edge-blur--top > span:nth-child(2) { bottom: 28%; }
-      .edge-blur--top > span:nth-child(3) { bottom: 55%; }
-      .edge-blur--bottom > span:nth-child(1) { top: 0; height: 45%; --edge-fade: 60%; }
-      .edge-blur--bottom > span:nth-child(2) { top: 25%; height: 55%; --edge-fade: 50%; }
-      .edge-blur--bottom > span:nth-child(3) { top: 50%; height: 50%; --edge-fade: 45%; }
-    }
-    @media (prefers-reduced-transparency: reduce) {
-      .edge-blur { display: none !important; }
-    }
     footer {
       display: flex;
       flex-wrap: wrap;
@@ -268,6 +214,9 @@
     }
     html[data-motion="reduced"] { scroll-behavior: auto; }
   </style>
+  <!-- The same edge glass the app uses: this page is its own document, so it
+       links the shared stylesheet instead of carrying a second implementation. -->
+  <link rel="stylesheet" href="css/edge-glass.css?v=1.0.0" />
   <script>
     // The palette (Warm, Ocean, Forest, Berry, Dusk, Red) is a setting of its
     // own, and the app tints its page, panels and accent with it. This page is a
@@ -1125,10 +1074,10 @@ Public License instead of this License.  But first, please read
     <span><a href="https://github.com/Moh23rd/Sixfold" target="_blank" rel="noopener">Source code</a></span>
   </footer>
 
-  <div class="edge-blur edge-blur--top" aria-hidden="true">
+  <div class="edge-glass edge-glass--top" aria-hidden="true">
     <span></span><span></span><span></span>
   </div>
-  <div class="edge-blur edge-blur--bottom" aria-hidden="true">
+  <div class="edge-glass edge-glass--bottom" aria-hidden="true">
     <span></span><span></span><span></span>
   </div>
 
