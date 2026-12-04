@@ -90,6 +90,8 @@ jobs:
       - run: npm ci
       - name: Audit localization catalogs
         run: npm run test:i18n
+      - name: Guard the markup against unkeyed copy
+        run: npm run test:markup-i18n
       - name: Audit Wordle dictionaries
         run: npm run audit:wordle
       - name: Audit the WebView JavaScript floor

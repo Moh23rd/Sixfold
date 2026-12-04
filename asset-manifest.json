@@ -2,13 +2,13 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 122885,
-      "sha256": "9d84d27e2024f5758fc0689b54a63e3ae07359b042d8f6b5742cb871597bfac8"
+      "bytes": 123196,
+      "sha256": "b774468655e50b2adc2f5ef6294a73409f10923c1c791f3095697892a5ac1d11"
     },
     {
       "path": "licenses.html",
-      "bytes": 57614,
-      "sha256": "b5e7d5d4cee66bae76ec3ef3d0000fa843164111f19cba8c727b4fc700d9063b"
+      "bytes": 57689,
+      "sha256": "a0a565fb5fea5d74b81a580b55b89beb83b2fa0f1c9bef43195af52a6f68a17f"
     },
     {
       "path": "LICENSE",
@@ -132,8 +132,8 @@
     },
     {
       "path": "i18n/i18n.js",
-      "bytes": 74593,
-      "sha256": "c6219ffcb0249f82014761bd486a510d18dd8739d172fc27d415af7154ae74c3"
+      "bytes": 74584,
+      "sha256": "a34658cf4dcd6e5a40c594ec63aa6ac8ea7d53f2fa19e6f9634339c10bd8b7c1"
     },
     {
       "path": "js/native.js",
