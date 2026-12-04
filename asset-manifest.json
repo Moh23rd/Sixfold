@@ -3,12 +3,12 @@
     {
       "path": "index.html",
       "bytes": 123196,
-      "sha256": "b774468655e50b2adc2f5ef6294a73409f10923c1c791f3095697892a5ac1d11"
+      "sha256": "5c6f0d646d1222ac7d4e04f0be6de0531350f76b2effcd3f7463b8655fe6899a"
     },
     {
       "path": "licenses.html",
       "bytes": 57689,
-      "sha256": "a0a565fb5fea5d74b81a580b55b89beb83b2fa0f1c9bef43195af52a6f68a17f"
+      "sha256": "cc1b78a95437119d308068abe03b73cb618b20da9b902d3d9318b71cf288bdd9"
     },
     {
       "path": "LICENSE",
@@ -128,7 +128,7 @@
     {
       "path": "i18n/i18n-locale.js",
       "bytes": 2942,
-      "sha256": "54731a075aa464d189a7ba5e13f2896a9d2b309cf4bb1e63fb8e5020dc6d330b"
+      "sha256": "1bf9a2f0e0bd560ae1a8fe689ab316e23be42ee58544e23777f9c8aad6dec7ba"
     },
     {
       "path": "i18n/i18n.js",
