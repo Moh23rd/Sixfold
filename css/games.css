@@ -1081,6 +1081,14 @@ html[data-motion="reduced"] .water-tube.is-target::after,
 html[data-motion="reduced"] .water-tube.is-receiving .water-seg.water-surface::before,
 html[data-motion="reduced"] .water-tube.is-invalid { transition: none; animation: none; }
 
+/* The pour rules are two classes deep, so the plain .water-glass/.water-liquid
+   entries above lose to them and the tip, drain and rise kept playing on a
+   reduced-motion device. Name the pouring and receiving states to outrank
+   them. */
+html[data-motion="reduced"] .water-tube.is-pouring .water-glass,
+html[data-motion="reduced"] .water-tube.is-receiving .water-glass,
+html[data-motion="reduced"] .water-tube.is-receiving .water-liquid { animation: none; }
+
 html[data-motion="reduced"] .water-pour-layer { display: none; }
 
 /* ---------- fruit merge ---------- */

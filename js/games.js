@@ -2498,9 +2498,13 @@
       // A pour is a beat, not a wait: 335ms for one segment up to 560ms for a
       // full four. The level's win card lands with the last drop instead of
       // opening over a tube that is still pouring.
+      // Reduced motion has no choreography to show, so it also skips the wait:
+      // render() has already applied the new levels, and holding the tube
+      // tilted with input blocked for half a second would be a pause, not calm.
+      const calm = document.documentElement.getAttribute('data-motion') === 'reduced';
       const pourMs = Math.min(560, 260 + amount * 75);
       let drain = null;
-      if (sourceEl) {
+      if (!calm && sourceEl) {
         sourceEl.style.setProperty('--pour-ms', pourMs + 'ms');
         if (sourceGlass) {
           const remainingTop = tubes[sourceIndex].length
@@ -2517,7 +2521,7 @@
         }
         sourceEl.classList.add('is-pouring');
       }
-      if (targetEl) {
+      if (!calm && targetEl) {
         targetEl.style.setProperty('--before-fill', String(destinationBefore));
         targetEl.style.setProperty('--pour-ms', pourMs + 'ms');
         targetEl.classList.add('is-receiving');
@@ -2528,14 +2532,16 @@
         sourceEl.style.setProperty('--pour-tilt',
           (targetRect.left + targetRect.width / 2 >= sourceRect.left + sourceRect.width / 2 ? 6 : -6) + 'deg');
       }
-      pourStream(sourceIndex, index, pouredColor, sourceGeometry, targetGeometry, amount, pourMs);
-      busy = true;
-      window.setTimeout(function () {
-        busy = false;
-        if (sourceEl) sourceEl.classList.remove('is-pouring');
-        if (targetEl) targetEl.classList.remove('is-receiving');
-        if (drain) drain.remove();
-      }, pourMs + 50);
+      if (!calm) {
+        pourStream(sourceIndex, index, pouredColor, sourceGeometry, targetGeometry, amount, pourMs);
+        busy = true;
+        window.setTimeout(function () {
+          busy = false;
+          if (sourceEl) sourceEl.classList.remove('is-pouring');
+          if (targetEl) targetEl.classList.remove('is-receiving');
+          if (drain) drain.remove();
+        }, pourMs + 50);
+      }
       if (solved) {
         if (window.MergeCoach) window.MergeCoach.complete('water');
         if (dailyActive && window.SixfoldDaily) window.SixfoldDaily.complete('water', null, dailyDate);

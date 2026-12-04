@@ -165,6 +165,7 @@ html[data-motion="reduced"] .hub-share .share-check {
   color: var(--ink);
   cursor: pointer;
   touch-action: manipulation;
+  transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out);
 }
 
 .hub-focus[hidden] { display: none; }
@@ -1394,6 +1395,7 @@ html[dir="rtl"] .home-game:hover .home-game-play::after { transform: translateX(
 }
 
 html[data-motion="reduced"] .hub-share,
+html[data-motion="reduced"] .hub-focus,
 html[data-motion="reduced"] .hub-look,
 html[data-motion="reduced"] .home-cta,
 html[data-motion="reduced"] .home-surprise,
