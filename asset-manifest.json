@@ -2,8 +2,8 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 123196,
-      "sha256": "5c6f0d646d1222ac7d4e04f0be6de0531350f76b2effcd3f7463b8655fe6899a"
+      "bytes": 123146,
+      "sha256": "090e9df296a2ba4f2aa33a868243975f0ab32b6f0c8a6ddadeeeb09632345188"
     },
     {
       "path": "licenses.html",
@@ -62,8 +62,8 @@
     },
     {
       "path": "css/home.css",
-      "bytes": 40367,
-      "sha256": "f526d639a7fffa297ea39020778365feb219b5d3ef454f4fb5305fabbf8ed5da"
+      "bytes": 39962,
+      "sha256": "b8d298650d81d168439e115db3a1082cc13a6697405623f78b9ed0dcfa46ae75"
     },
     {
       "path": "css/polish.css",
