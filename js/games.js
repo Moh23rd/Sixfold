@@ -1038,6 +1038,41 @@
     if (savedOrder) paintOrder(savedOrder);
   }
 
+  /* ---------- undoing the arrangement ---------- */
+  // The line under the collection carries the way back to 01-06 whenever the
+  // reader has an order of their own, and nothing at all when they do not: a
+  // reset that resets nothing is worse than no reset.
+  const orderReset = $('hub-order-reset');
+
+  function hasOwnOrder() {
+    return Boolean(validOrder(load(HUB_ORDER_KEY, null)));
+  }
+
+  function syncOrderReset() {
+    if (orderReset) orderReset.hidden = !hasOwnOrder();
+  }
+
+  function resetOrder() {
+    try { localStorage.removeItem(HUB_ORDER_KEY); } catch (err) {}
+    // The launch stagger finished long ago; putting six cards back must not
+    // replay it, so the collection is marked settled first.
+    document.documentElement.classList.add('hub-settled');
+    paintOrder(coverIds.slice());
+    syncOrderReset();
+    // The six-piece mark mirrors the collection, so the shortcut pieces have to
+    // follow the order back as well.
+    try { window.dispatchEvent(new CustomEvent('sixfold:hub-order')); } catch (err) {}
+    if (window.MergeHaptics && window.MergeHaptics.tap) window.MergeHaptics.tap();
+    // The control leaves the page as it is used; hand focus to the first card,
+    // which is where the reset has just put the collection.
+    if (orderReset && orderReset.hidden && covers[0]) covers[0].focus({ preventScroll: true });
+  }
+
+  if (orderReset) {
+    orderReset.addEventListener('click', resetOrder);
+    syncOrderReset();
+  }
+
   /* ---------- arranging the collection ---------- */
   // A held card is lifted out of the grid: it becomes a fixed-position copy
   // that follows the pointer, and a placeholder takes its slot, so the grid
@@ -1051,6 +1086,7 @@
 
     function persist() {
       save(HUB_ORDER_KEY, currentOrder());
+      syncOrderReset();
       // The six-piece mark is the same collection, so the shortcut piece in a
       // slot has to follow the card that landed there.
       try { window.dispatchEvent(new CustomEvent('sixfold:hub-order')); } catch (err) {}

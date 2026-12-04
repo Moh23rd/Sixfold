@@ -98,8 +98,17 @@ for (const testCase of CASES) {
       ]);
       slices.forEach((slice) => {
         expect(slice.mask).toContain('linear-gradient');
+        // Every slice opens from transparent: a mask that starts or ends opaque
+        // ends the blur mid-band, which is the horizontal seam this guards.
+        expect(slice.mask).toContain('rgba(0, 0, 0, 0)');
         expect(slice.height).toBeGreaterThan(0);
       });
+      // The frost is dithered, so an eight-bit mask ramp cannot band into
+      // visible tonal steps across smooth colour.
+      const dither = await topBand.evaluate((element) =>
+        getComputedStyle(element, '::after').backgroundImage
+      );
+      expect(dither).toContain('feTurbulence');
       // The slices sit at different depths in the band, not on one edge: the
       // whisper covers the content-side 34%, the body starts 26% down, and the
       // deep pass hangs off the system bar. Stacking all three on the same edge
@@ -179,9 +188,13 @@ test('the band ramps from the system bar to nothing at its inner edge', async ({
     const hub = document.getElementById('hub');
     if (hub) hub.style.visibility = 'hidden';
     const stripes = document.createElement('div');
+    // Six pixels on, six off. A finer pattern aliases against the kernels
+    // themselves: two-pixel stripes are averaged to nothing by a 4.5px pass and
+    // partly rebuilt by a 1.2px one, so the reading can climb back up while the
+    // blur grows. The probe has to be coarser than every radius it grades.
     stripes.style.cssText =
       'position:fixed;left:0;right:0;top:0;height:200px;z-index:1;pointer-events:none;' +
-      'background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px);';
+      'background:repeating-linear-gradient(90deg,#000 0 6px,#fff 6px 12px);';
     document.body.appendChild(stripes);
     return document.querySelector('.progressive-blur--top').getBoundingClientRect().height;
   });
@@ -263,7 +276,10 @@ test('the bottom band ramps from the navigation bar to the content', async ({ pa
   expect(slices[2].top).toBeGreaterThan(slices[1].top + 1);
   expect(slices[2].top).toBeLessThan(slices[1].bottom - 1);
   expect(slices[1].top).toBeLessThan(slices[0].bottom - 1);
-  [0.4, 0.5, 0.54].forEach((share, index) => {
+  // The light pass covers just under three fifths of the band, the body hands
+  // over across the middle, and the deep pass owns the bar's own third: each
+  // ramp is the next slice's fade-in, so no slice ends opaque.
+  [0.58, 0.48, 0.34].forEach((share, index) => {
     expect(slices[index].height / box.height).toBeCloseTo(share, 1);
   });
 });

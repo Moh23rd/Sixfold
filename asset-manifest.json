@@ -2,13 +2,13 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 122777,
-      "sha256": "05d8b5c34d6bdb27ffb992981cf52a30b7d579f7c5fe0a132f8b9015558dfca4"
+      "bytes": 122884,
+      "sha256": "cbc6ddbc29dd6f16e0454494b13f0a285a828e1a8d5892ec657da20739dd9090"
     },
     {
       "path": "licenses.html",
       "bytes": 57614,
-      "sha256": "963e17d0f27e4b8c1bbbe939380652ca3ce9334e914f513a7a5a6f7a58c11119"
+      "sha256": "b5e7d5d4cee66bae76ec3ef3d0000fa843164111f19cba8c727b4fc700d9063b"
     },
     {
       "path": "LICENSE",
@@ -62,8 +62,8 @@
     },
     {
       "path": "css/home.css",
-      "bytes": 39500,
-      "sha256": "a7524e5c0a280d3054a8054e697f291e76ffa3dd00dde02070576beb30afab98"
+      "bytes": 40367,
+      "sha256": "f526d639a7fffa297ea39020778365feb219b5d3ef454f4fb5305fabbf8ed5da"
     },
     {
       "path": "css/polish.css",
@@ -82,8 +82,8 @@
     },
     {
       "path": "css/progressive-blur.css",
-      "bytes": 8785,
-      "sha256": "2200a7dea78396d851031a2c0d8b0204915b081ff8411f9a56758577f3db1635"
+      "bytes": 10370,
+      "sha256": "eeb7881b6a3799262557754f09dff7e5fefb78150bd2234e3b789ad33552edeb"
     },
     {
       "path": "js/settings.js",
@@ -97,8 +97,8 @@
     },
     {
       "path": "js/games.js",
-      "bytes": 205406,
-      "sha256": "347df1a13408d9259ee4c956e8a7325e79504573ae3f2ba5a9573a8a91b3260d"
+      "bytes": 206899,
+      "sha256": "8b7eea18ee4851c2f6071aaebbf4d368493ce3b81432ce58429a40eb0bcac8f1"
     },
     {
       "path": "js/daily.js",
@@ -128,12 +128,12 @@
     {
       "path": "i18n/i18n-locale.js",
       "bytes": 2942,
-      "sha256": "86c5f2cdaaf3b53ff8e661c373729f94e41cd454ceb49b39da8ae34fea4111b5"
+      "sha256": "54731a075aa464d189a7ba5e13f2896a9d2b309cf4bb1e63fb8e5020dc6d330b"
     },
     {
       "path": "i18n/i18n.js",
-      "bytes": 74553,
-      "sha256": "9ada6feec2b9f116a44c08a7f93b938aa901b0d72d7e7d677c49ec47d2c2c763"
+      "bytes": 74593,
+      "sha256": "c6219ffcb0249f82014761bd486a510d18dd8739d172fc27d415af7154ae74c3"
     },
     {
       "path": "js/native.js",

@@ -83,6 +83,36 @@ test('holding a cover and dragging it arranges the collection, and the layout ke
   expect((await readOrder(page)).numbers).toEqual(moved.numbers);
 });
 
+// The arrangement is the reader's, so it can be given back: the way out sits on
+// the line under the collection, appears only once there is something to undo,
+// and leaves 01–06 behind when it is used.
+test('the reset under the collection puts the default order back', async ({ page }) => {
+  await openHub(page);
+  const reset = page.locator('#hub-order-reset');
+  await expect(reset).toBeHidden();
+
+  await holdAndDrag(page, 0, 2);
+  await expect.poll(async () => (await readOrder(page)).order)
+    .toEqual(['sudoku', 'ttt', 'merge', 'mines', 'water', 'fruit']);
+  await expect(reset).toBeVisible();
+
+  await reset.click();
+  await expect.poll(async () => (await readOrder(page)).order).toEqual(ORDER);
+  const back = await readOrder(page);
+  expect(back.stored).toBeNull();
+  expect(back.numbers).toEqual([
+    'merge:01', 'sudoku:02', 'ttt:03', 'mines:04', 'water:05', 'fruit:06'
+  ]);
+  await expect(reset).toBeHidden();
+
+  // And it stays back: the reset removes the saved order rather than writing
+  // the default one over it.
+  await page.reload();
+  await expect(page.locator('#boot-splash')).toBeHidden();
+  await expect.poll(async () => (await readOrder(page)).order).toEqual(ORDER);
+  await expect(page.locator('#hub-order-reset')).toBeHidden();
+});
+
 test('the numbered shortcuts follow the arrangement, colour included', async ({ page }) => {
   await openHub(page);
   await holdAndDrag(page, 0, 2);

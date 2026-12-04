@@ -8,6 +8,7 @@
     "ogDescription": "六款游戏。无凑数内容。 一键开始。进度保留在此设备。"
   },
   "messages": {
+    "Reset order": "重置顺序",
     "Rose": "玫瑰",
     "Slate": "石板",
     "Ink": "墨色",

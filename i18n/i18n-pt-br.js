@@ -8,6 +8,7 @@
     "ogDescription": "Seis jogos. Sem enrolação. Um toque para jogar. Seu progresso fica neste dispositivo."
   },
   "messages": {
+    "Reset order": "Restaurar ordem",
     "Rose": "Rosa",
     "Slate": "Ardósia",
     "Ink": "Tinta",

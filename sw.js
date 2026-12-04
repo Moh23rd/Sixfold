@@ -26,16 +26,16 @@ const SUDOKU_GAME_CODE = '5.3.6';
 const LOCALE_FONT = '5.1.4';
 const GAMES_CSS = '5.3.34';
 const POLISH_CSS = '4.0.14';
-const GAMES_JS = '5.6.8';
+const GAMES_JS = '5.6.9';
 const SUDOKU_CSS = '4.0.7';
 const V5_CSS = '5.6.11';
-const BLUR_CSS = '1.9.2';
-const HOME_CSS = '4.2.6';
+const BLUR_CSS = '1.9.3';
+const HOME_CSS = '4.2.7';
 const DAILY_CODE = '5.4.7';
 const PROFILE_CODE = '1.0.1';
 const BADGES_CODE = '1.1.2';
 const GAUNTLET_CODE = '1.0.3';
-const I18N_CODE = '6.1.2';
+const I18N_CODE = '6.1.3';
 
 // Runtime assets are deliberately small. The shell is protected separately,
 // so this budget caps everything the app can add after install.

@@ -769,6 +769,32 @@ html.perf-lite .home-ticker-track { animation: none; transform: none; }
   text-align: right;
 }
 
+/* The way back, on the same line that announces the arrangement. It is only
+   in the page while the reader's own order is: a reset that does nothing is
+   worse than no reset. */
+.home-arrange-reset {
+  margin-left: 6px;
+  padding: 2px 7px;
+  border: 1px solid var(--home-rule);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.home-arrange-reset[hidden] { display: none; }
+.home-arrange-reset:hover { background: var(--card); }
+.home-arrange-reset:active { transform: scale(0.96); }
+html[data-motion="reduced"] .home-arrange-reset { transition: none; }
+
 .home-game {
   --game-accent: var(--six-1);
   -webkit-touch-callout: none;

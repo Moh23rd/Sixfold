@@ -9,20 +9,23 @@
    toward the chrome and lands on zero exactly at the band's inner edge instead
    of meeting a line.
 
-   The slices overlap by design. The 6.1 rewrite stacked all three layers on
-   the same edge, which compounded their radii into one flat sheet of frost and
-   left the band's middle too weak to read as a ramp. The offsets below are the
-   6.0 geometry that the band shipped with, kept separate for the top and
-   bottom bands because their heights differ.
+   The slices overlap by design, but only across a cross-dissolve: one slice's
+   ramp down is the next one's ramp up, so their alphas add to one at every
+   hand-off. Two opaque slices meeting on a hard mask edge is what showed as a
+   horizontal seam, and where their alphas summed past one the passes
+   double-counted the same pixels into a halo. The geometry below mirrors for
+   both bands; only the mask direction flips between them.
 
    The radii and the falloff are tuned for a material, not a smear: the inner
-   slice barely touches the content (1.2px over the last third, fading over most
-   of its own height), the body carries a short 4.5px hand-off, and only the
-   strip under the system bar is fully frosted (14px). That pass also lifts
+   slice barely touches the content (1.2px, peaking just inside the band and
+   gone before the body opens), the body carries a short 4.5px hand-off, and
+   only the strip under the system bar is fully frosted (14px). That pass also lifts
    saturation, so colour stays in the glass instead of the blur averaging it
    into grey — the haze a reader reads as "mushy" is as much desaturation as
-   radius. Each slice holds full opacity for the last part of its falloff, so
-   the deep pass is a settled surface rather than a gradient that never lands.
+   radius. Only the deep pass keeps a hard edge, and that edge is the screen's
+   own, where there is nothing left to seam against. A fine static speckle sits
+   over the band to break up the mask's eight-bit steps, which otherwise banded
+   into visible tonal ledges across smooth colour and around high-contrast text.
 
    The band is only as tall as the chrome it protects, so at rest nothing on
    screen is touched. The layers are decorative: no motion, no pointer target,
@@ -113,56 +116,78 @@
   }
 
   /* Three passes, each painting only the slice it fades across, so the ramp
-     costs a third of the blur work of the six full-height layers it replaced. */
+     costs a third of the blur work of the six full-height layers it replaced.
+     Every slice enters from transparent and leaves through transparent: a
+     mask that ends opaque cuts the blur off mid-band, which is the seam. */
   .progressive-blur > span {
     position: absolute;
     right: 0;
     left: 0;
     -webkit-backdrop-filter: blur(var(--pb-blur, 1px));
     backdrop-filter: blur(var(--pb-blur, 1px));
-    -webkit-mask-image: linear-gradient(var(--pb-direction), rgba(0, 0, 0, 0) 0%, #000 var(--pb-fade, 50%), #000 100%);
-    mask-image: linear-gradient(var(--pb-direction), rgba(0, 0, 0, 0) 0%, #000 var(--pb-fade, 50%), #000 100%);
+    -webkit-mask-image: var(--pb-mask);
+    mask-image: var(--pb-mask);
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
     -webkit-mask-size: 100% 100%;
     mask-size: 100% 100%;
   }
 
-  /* Inner edge: a whisper of blur over the content's own edge. */
+  /* Inner edge: a whisper of blur over the content's own edge, peaking a short
+     way in and gone by the time the body pass is at full strength. */
   .progressive-blur > span:nth-child(1) {
     --pb-blur: 1.2px;
-    --pb-fade: 72%;
-    height: 34%;
+    --pb-mask: linear-gradient(var(--pb-direction), rgba(0, 0, 0, 0) 0%, #000 24%, #000 59%, rgba(0, 0, 0, 0) 100%);
+    height: 58%;
   }
 
-  /* Middle: the band's body, a short hand-off rather than a wide soft area. */
+  /* Middle: the band's body, handing over to the deep pass over the same
+     stretch of band the deep pass fades in across. */
   .progressive-blur > span:nth-child(2) {
     --pb-blur: 4.5px;
-    --pb-fade: 55%;
-    height: 46%;
+    --pb-mask: linear-gradient(var(--pb-direction), rgba(0, 0, 0, 0) 0%, #000 50%, #000 67%, rgba(0, 0, 0, 0) 100%);
+    height: 48%;
+    --pb-offset: 34%;
   }
 
   /* Outer edge, under the system bar: the full frost. Saturation rides with
      the radius so the strip keeps the content's colour instead of going grey. */
   .progressive-blur > span:nth-child(3) {
     --pb-blur: 14px;
-    --pb-fade: 38%;
-    height: 52%;
+    --pb-mask: linear-gradient(var(--pb-direction), rgba(0, 0, 0, 0) 0%, #000 47%, #000 100%);
+    height: 34%;
+    --pb-offset: 66%;
     -webkit-backdrop-filter: blur(var(--pb-blur)) saturate(1.45);
     backdrop-filter: blur(var(--pb-blur)) saturate(1.45);
   }
 
-  /* The two bands are different heights (the top carries the feather), so
-     their slices are tuned separately. A slice hangs off its own edge of the
-     band: the top band grows up from the content, the bottom band down from
-     the navigation bar. */
-  .progressive-blur--top > span:nth-child(1) { bottom: 0; }
-  .progressive-blur--top > span:nth-child(2) { bottom: 26%; }
-  .progressive-blur--top > span:nth-child(3) { bottom: 48%; }
+  /* Both bands share one geometry: every slice hangs off the band's inner edge
+     and the mask runs the other way on the bottom band, so the offsets only
+     have to be written once. */
+  .progressive-blur--top > span { bottom: var(--pb-offset, 0%); }
+  .progressive-blur--bottom > span { top: var(--pb-offset, 0%); }
 
-  .progressive-blur--bottom > span:nth-child(1) { top: 0; height: 40%; --pb-fade: 72%; }
-  .progressive-blur--bottom > span:nth-child(2) { top: 24%; height: 50%; --pb-fade: 55%; }
-  .progressive-blur--bottom > span:nth-child(3) { top: 46%; height: 54%; --pb-fade: 38%; }
+  /* A slow mask ramp in eight bits is not enough: the frost steps into visible
+     tonal ledges across smooth colour, and most of all around high-contrast
+     text. A fixed grey speckle, strongest under the bar and gone at the content
+     edge, dithers those steps away. One static texture — no motion, no extra
+     compositing, and nothing where the band is hidden. */
+  .progressive-blur::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    pointer-events: none;
+    opacity: 0.06;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='72' height='72' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 72px 72px;
+    -webkit-mask-image: linear-gradient(var(--pb-direction), rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.4) 40%, #000 100%);
+    mask-image: linear-gradient(var(--pb-direction), rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.4) 40%, #000 100%);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
 
   /* A sheet already blurs the whole page behind it, so skip the extra passes
      while one is open. */
@@ -189,6 +214,7 @@
   }
 
   html.perf-lite .progressive-blur > span { display: none; }
+  html.perf-lite .progressive-blur::after { display: none; }
 }
 
 /* The bands exist for the screens that scroll under the system bars: the hub

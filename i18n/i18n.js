@@ -657,6 +657,7 @@
     "The canonical license text distributed with Sixfold.": "El texto canónico de la licencia distribuido con Sixfold.",
     "Read the full GNU GPL v3.0 text": "Leer el texto completo de la GPL de GNU v3.0",
     "Source code": "Código fuente",
+    "Reset order": "Restablecer orden",
   };
 
   var PATTERNS = [

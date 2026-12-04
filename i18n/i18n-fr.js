@@ -3,6 +3,7 @@
   'use strict';
 
   var M = {
+    "Reset order": "Rétablir l’ordre",
     "Rose": "Rose",
     "Slate": "Ardoise",
     "Ink": "Encre",

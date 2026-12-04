@@ -8,6 +8,7 @@
     "ogDescription": "6개의 게임. 군더더기 없음. 탭 한 번으로 플레이. 진행 상황은 이 기기에 저장됩니다."
   },
   "messages": {
+    "Reset order": "순서 초기화",
     "Rose": "로즈",
     "Slate": "슬레이트",
     "Ink": "잉크",
