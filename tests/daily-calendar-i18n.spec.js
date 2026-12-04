@@ -4,21 +4,11 @@ const { LANGUAGE_NAMES } = require('./helpers');
 const SENTENCE = 'The last 30 local days. Each date features one game; completed days are marked.';
 const GRID_LABEL = 'Last 30 daily picks';
 
-// The Arabic, Hindi and Kannada interfaces write numbers in their own digits
-// while the catalogue holds the sentence with ASCII ones, so a rendered string
-// cannot be compared to the catalogue value character for character.
-const DIGIT_RUNS = [
-  [/[\u0660-\u0669]/g, 0x0660], // Arabic-Indic
-  [/[\u0966-\u096f]/g, 0x0966], // Devanagari
-  [/[\u0ce6-\u0cef]/g, 0x0ce6]  // Kannada
-];
-
+// The catalogue stores the sentence with ASCII digits and Arabic, Hindi and
+// Kannada render them in their own shapes. The expected value is translated
+// through the interface's own helper rather than restating those shapes here.
 function normalized(value) {
-  let text = String(value);
-  for (const [pattern, base] of DIGIT_RUNS) {
-    text = text.replace(pattern, (digit) => String(digit.charCodeAt(0) - base));
-  }
-  return text.replace(/\s+/g, ' ').trim();
+  return String(value).replace(/\s+/g, ' ').trim();
 }
 
 // English is the source language, so it has nothing to fall back from.
@@ -40,13 +30,17 @@ for (const locale of LOCALES) {
     await page.locator('#daily-calendar-open').click();
     await expect(page.locator('#daily-calendar')).toBeVisible();
 
-    const calendar = await page.evaluate(({ sentence, label }) => ({
-      sentence: document.querySelector('#daily-calendar .sheet-sub').textContent,
-      label: document.getElementById('daily-calendar-grid').getAttribute('aria-label'),
-      // What the catalogue holds for the keys this markup is written against.
-      expectedSentence: window.SixfoldI18n.t(sentence),
-      expectedLabel: window.SixfoldI18n.t(label)
-    }), { sentence: SENTENCE, label: GRID_LABEL });
+    const calendar = await page.evaluate(({ sentence, label }) => {
+      // What the app renders for the keys this markup is written against, with
+      // digit shapes applied the way the interface applies them.
+      const localised = (key) => window.SixfoldI18n.number(window.SixfoldI18n.t(key));
+      return {
+        sentence: document.querySelector('#daily-calendar .sheet-sub').textContent,
+        label: document.getElementById('daily-calendar-grid').getAttribute('aria-label'),
+        expectedSentence: localised(sentence),
+        expectedLabel: localised(label)
+      };
+    }, { sentence: SENTENCE, label: GRID_LABEL });
 
     // A catalogue missing either key translates to the English source, which is
     // what the comparison below would otherwise accept as agreement.
