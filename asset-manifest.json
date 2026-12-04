@@ -3,7 +3,7 @@
     {
       "path": "index.html",
       "bytes": 123107,
-      "sha256": "0a8ddc031322937054898635f3dbf64a0ad1c9ba8e6920d137f5640fbc33bee1"
+      "sha256": "3726d1d47ed1fba7233df97f4f937a390c29a447ef6a8edca33a7147ca37ed91"
     },
     {
       "path": "licenses.html",
@@ -17,8 +17,8 @@
     },
     {
       "path": "css/styles.css",
-      "bytes": 54470,
-      "sha256": "8cbb0a0f9cdf52c4611c58387cd40c523a46addc5f68962eb20638d9da175e91"
+      "bytes": 54472,
+      "sha256": "434999d4d7069e6b48d0783809ba4752dc09ee5689203c35ebd6bdd3035f8e52"
     },
     {
       "path": "js/theme.js",

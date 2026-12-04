@@ -1436,14 +1436,14 @@ html[data-motion="full"].app-ready .footer {
 }
 
 .btn {
-  transition: transform var(--motion-tap) var(--ease-out), opacity var(--motion-quick) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
+  transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-quick) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
 }
 
 .seg button,
 .palette,
 .sheet-done,
 .contact-link {
-  transition: transform var(--motion-tap) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
+  transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
 }
 
 /* Press is the one thing that has to feel instantaneous. The press shortens to
