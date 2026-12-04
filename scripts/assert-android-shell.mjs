@@ -20,7 +20,13 @@
         a padded content view, which is what read as blank borders;
      7. the band behind the status bar carries the page colour in the light
         and the dark appearance, and follows a palette tap — the strip read as
-        black borders on a phone when it kept the launch resource;
+        black borders on a phone when it kept the launch resource. Scrolled,
+        its ramp, veil and painted fallback are read from slices of the band
+        itself: the frost end loses most of its detail while the content edge
+        keeps its own, the veil pulls the frost end toward the page without
+        reaching the content edge, and the fallback covers the rows under the
+        system bar in the page colour before the band returns to its three
+        passes;
      8. the page surface itself repaints on that tap — the composited scroller
         used to keep the previous appearance's raster;
      9. leaving the legal page for the hub, through the page's own link and
@@ -442,6 +448,52 @@ const SHOW_BAND = "(() => {"
   + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
   + "})()";
 
+/* The veil is lifted on its own, leaving the three blur passes in place. Both
+   take detail away, and the veil's own job is a colour one, so the ramp is
+   measured with the veil out of the frame and the veil by the colour it adds. */
+const HIDE_VEIL = "(() => {"
+  + " const id = 'blur-probe-noveil';"
+  + " if (!document.getElementById(id)) {"
+  + "   const style = document.createElement('style');"
+  + "   style.id = id;"
+  + "   style.textContent = '.edge-glass::after{display:none!important}';"
+  + "   document.head.appendChild(style);"
+  + " }"
+  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
+  + "})()";
+const SHOW_VEIL = "(() => {"
+  + " const style = document.getElementById('blur-probe-noveil');"
+  + " if (style) style.remove();"
+  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
+  + "})()";
+
+/* The painted path, switched on through the same class the shell's own lite
+   mode sets. It is a class and not a media emulation on purpose: a phone
+   without backdrop-filter takes exactly these declarations, and this is the
+   only way to make a WebView that has the filter paint the fallback. */
+const LITE_BAND = "(() => {"
+  + " document.documentElement.classList.add('perf-lite');"
+  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
+  + "})()";
+const UNLITE_BAND = "(() => {"
+  + " document.documentElement.classList.remove('perf-lite');"
+  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
+  + "})()";
+
+/* One call that puts the page back the way the probe found it, whatever state
+   the measurement stopped in: both probe stylesheets removed, the lite class
+   off, the hub where it was scrolled to. A failure here is the page going away,
+   and the next attach re-reads it. */
+const RESTORE_PROBE = "(() => {"
+  + " for (const id of ['blur-probe-quiet', 'blur-probe-noveil']) {"
+  + "   const style = document.getElementById(id);"
+  + "   if (style) style.remove();"
+  + " }"
+  + " document.documentElement.classList.remove('perf-lite');"
+  + " const hub = document.getElementById('hub');"
+  + " if (hub && typeof window.__bandProbeScroll === 'number') hub.scrollTop = window.__bandProbeScroll;"
+  + " return ''; })()";
+
 /* How much detail the strip carries: the share of neighbouring samples whose
    brightness jumps. Blurred content has soft transitions, so the share drops;
    a band that paints nothing leaves it untouched, and one that paints a flat
@@ -484,6 +536,109 @@ const BAND_DETAIL_SHARE = 0.25;
    to blur and the sample walks to the next scroll position instead. */
 const BAND_MIN_CONTENT = 0.01;
 const BAND_SAMPLES = 3;
+
+/* The ramp is judged on its two ends rather than on a mid-band grey scale: the
+   frost end has to lose most of its detail, and the content end may lose only a
+   quarter of what the frost end lost. */
+const BAND_RAMP_SHARE = 0.4;
+const BAND_RAMP_CONTENT_SHARE = 0.25;
+/* Below this a slice is plain page: there is no ramp to read across it and no
+   veil colour to shift, so the sample walks on to the next scroll position. */
+const BAND_MIN_EDGE_CONTENT = 0.05;
+/* How far from the page colour the content under the system bar has to be, in
+   0-255 levels per channel, for the scrim to have something to cover and the
+   veil something to pull. Below it the sample is page on page, and a surface
+   painted over page is indistinguishable from no surface at all. */
+const BAND_MIN_BAR_CONTENT = 40;
+const BAND_MIN_VEIL_CONTENT = 20;
+/* The veil has to pull the frost end at least this share of the way to the page
+   (never less than `BAND_VEIL_FLOOR` levels), and must leave the content end
+   alone: more than `BAND_VEIL_EDGE_SHARE` of that pull arriving there would mean
+   the veil is a flat wash instead of a falloff. */
+const BAND_VEIL_SHARE = 0.08;
+const BAND_VEIL_FLOOR = 2.5;
+const BAND_VEIL_EDGE_SHARE = 0.35;
+/* Under the bar the scrim is opaque, so those rows may keep at most
+   `BAND_SCRIM_COVER` of the distance the content behind them had from the page
+   (`BAND_MIN_BAR_CONTENT` guarantees that distance is worth measuring). */
+const BAND_SCRIM_COVER = 0.3;
+
+/* One slice of the band, read from the middle half of its width. The clock and
+   the battery are constant edges in the outer columns, and a constant is not
+   content: it would dilute a detail reading and a colour one alike, while
+   sitting in every configuration the comparisons use. */
+function sliceStats(png, from, to) {
+  const left = Math.round(png.width * 0.25);
+  const right = Math.round(png.width * 0.75);
+  let edges = 0;
+  let pairs = 0;
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+  let samples = 0;
+  for (let y = from; y < to; y += 1) {
+    let previous = null;
+    for (let x = left; x < right; x += 1) {
+      const at = y * png.width * png.bpp + x * png.bpp;
+      const r = png.pixels[at];
+      const g = png.pixels[at + 1];
+      const b = png.pixels[at + 2];
+      red += r;
+      green += g;
+      blue += b;
+      samples += 1;
+      const lum = r * 0.299 + g * 0.587 + b * 0.114;
+      if (previous !== null) {
+        pairs += 1;
+        if (Math.abs(lum - previous) > 8) edges += 1;
+      }
+      previous = lum;
+    }
+  }
+  return {
+    detail: pairs ? edges / pairs : 0,
+    rgb: [red / samples, green / samples, blue / samples]
+  };
+}
+
+/* Three windows on the band's own box, in the screenshot's pixels:
+
+     rim     the outer 6% — the rows the system bar's own height sits on, where
+             the deepest pass is fully opaque and the scrim is at its strongest;
+     outer   the outer 35% — the frost end of the ramp;
+     inner   the inner 30% — the content edge, where the ramp has landed.
+
+The screenshot covers the whole display and the page fills the window, so the
+scale between the band's CSS box and its pixels is the screenshot's height over
+the viewport's. */
+function bandSlices(png, band) {
+  const scale = png.height / band.viewport;
+  const top = Math.round(band.top * scale);
+  const height = Math.max(1, Math.round(band.height * scale));
+  const at = (from, to) => {
+    const start = top + Math.round(height * from);
+    const end = top + Math.round(height * to);
+    return sliceStats(png, start, Math.max(start + 1, end));
+  };
+  return { rim: at(0, 0.06), outer: at(0, 0.35), inner: at(0.7, 1) };
+}
+
+/* `--page` as channels, from either the hex token the app ships or the rgb()
+   form a computed style answers with. */
+function colourOf(text) {
+  const value = String(text || '').trim().toLowerCase();
+  const rgb = value.match(/^rgba?\(([^)]+)\)$/);
+  if (rgb) {
+    const parts = rgb[1].split(/[,\s/]+/).filter(Boolean).map(Number);
+    return parts.length >= 3 ? parts.slice(0, 3) : null;
+  }
+  const hex = value.replace('#', '');
+  const full = hex.length === 3 ? hex.split('').map((digit) => digit + digit).join('') : hex;
+  if (!/^[0-9a-f]{6}$/.test(full)) return null;
+  return [0, 2, 4].map((i) => Number.parseInt(full.slice(i, i + 2), 16));
+}
+
+const colourDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 async function captureStrip() {
   if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
@@ -580,6 +735,22 @@ async function bandSoftens(theme) {
     return;
   }
 
+  /* The band's box and the page colour it is measured against, read together so
+     a slice can be placed on the screenshot without guessing at the bar
+     heights, and so a palette that moved between the strip check and this one is
+     caught rather than baked in. */
+  const band = await evaluate(
+    "(() => { const band = document.querySelector('.edge-glass--top');" +
+      " if (!band) return 'the hub has no top band';" +
+      " const rect = band.getBoundingClientRect();" +
+      " return { top: rect.top, height: rect.height, viewport: innerHeight," +
+      "   page: getComputedStyle(document.documentElement).getPropertyValue('--page').trim() }; })()"
+  );
+  if (typeof band === 'string') fail(band);
+  const page = colourOf(band.page);
+  if (!page) fail(`the ${theme} page colour '${band.page}' is not one the band's slices can be measured against`);
+  if (!(band.height >= 8)) fail(`the ${theme} band has no height (${band.height}px), so its ramp cannot be read`);
+
   const saved = await evaluate(
     "(() => { const hub = document.getElementById('hub');" +
       " if (!hub) return 'the hub is not on screen';" +
@@ -599,34 +770,105 @@ async function bandSoftens(theme) {
     await wait(400);
   };
 
+  const shot = async () => {
+    const png = await captureStrip();
+    return { strip: stripDetail(png), slices: bandSlices(png, band) };
+  };
+  const meanOf = (samples, pick) => samples.reduce((sum, sample) => sum + pick(sample), 0) / samples.length;
+  const pull = (samples, slice) => meanOf(samples, (sample) => colourDistance(sample.slices[slice].rgb, page));
+
   try {
-    let measured = null;
-    for (const fraction of [0.55, 0.95, 1.15, 0.75]) {
+    /* Walk the hub for a position where every reading has something to read. A
+       ramp cannot be measured over plain page, and a scrim that covers nothing
+       proves nothing, so the position needs content under the system bar itself
+       as well as at both ends of the band. The strip's own content check still
+       applies, so a position that satisfied the softening gate before is still
+       the first one tried. */
+    const scan = [];
+    for (const fraction of [0.35, 0.55, 0.75, 1.15]) {
       await scrollTo(fraction);
       const hidden = await evaluate(HIDE_BAND, true);
       if (hidden) fail(hidden);
-      const dead = [];
-      for (let sample = 0; sample < BAND_SAMPLES; sample += 1) dead.push(stripDetail(await captureStrip()));
-      const shown = await evaluate(SHOW_BAND, true);
-      if (shown) fail(shown);
-      const worked = [];
-      for (let sample = 0; sample < BAND_SAMPLES; sample += 1) worked.push(stripDetail(await captureStrip()));
-
-      const deadBand = summarizeStrip(dead);
-      const workingBand = summarizeStrip(worked);
-      log(
-        `the ${theme} strip at ${fraction} of the hub: dead band detail ${deadBand.detail.toFixed(4)}` +
-          ` (spread ${deadBand.detailSpread.toFixed(4)}) at mean ${deadBand.mean.toFixed(1)},` +
-          ` working band detail ${workingBand.detail.toFixed(4)} (spread ${workingBand.detailSpread.toFixed(4)})` +
-          ` at mean ${workingBand.mean.toFixed(1)}`
-      );
-      if (deadBand.detail < BAND_MIN_CONTENT) continue;
-      measured = { fraction, deadBand, workingBand };
-      break;
+      const dead = await shot();
+      scan.push({
+        fraction,
+        ...dead,
+        barPull: colourDistance(dead.slices.rim.rgb, page),
+        outerPull: colourDistance(dead.slices.outer.rgb, page)
+      });
     }
-    if (!measured) fail(`no scroll position put content under the ${theme} status bar to blur`);
 
-    const { fraction, deadBand, workingBand } = measured;
+    const ready = scan.find(
+      (position) =>
+        position.strip.detail >= BAND_MIN_CONTENT &&
+        position.barPull >= BAND_MIN_BAR_CONTENT &&
+        position.outerPull >= BAND_MIN_VEIL_CONTENT &&
+        position.slices.outer.detail >= BAND_MIN_EDGE_CONTENT &&
+        position.slices.inner.detail >= BAND_MIN_EDGE_CONTENT
+    );
+    if (!ready) {
+      const fullest = scan.reduce((best, position) => (position.strip.detail > best.strip.detail ? position : best), scan[0]);
+      fail(
+        `no scroll position put content across the ${theme} band to measure its ramp, veil and fallback:` +
+          ` the fullest was ${fullest.fraction} of the hub, with strip detail ${fullest.strip.detail.toFixed(4)},` +
+          ` ${Math.round(fullest.barPull)} levels from the page under the bar,` +
+          ` ${Math.round(fullest.outerPull)} at the frost end, and detail` +
+          ` ${fullest.slices.outer.detail.toFixed(4)} there against ${fullest.slices.inner.detail.toFixed(4)} at the content edge`
+      );
+    }
+    const { fraction } = ready;
+    await scrollTo(fraction);
+
+    /* Four readings at one scroll position, so they differ only in what the
+       band is doing:
+
+         dead    the band lifted — what a band that painted nothing would leave;
+         blur    the band without its veil, so the ramp is judged on the blur
+                 alone (the veil takes detail away too, which is its own gate);
+         glass   the band as it ships;
+         scrim   the painted fallback — the block a phone without
+                 backdrop-filter, lite mode and Reduce Transparency all get. */
+    const rounds = {};
+    const run = async (name) => {
+      const samples = [];
+      for (let sample = 0; sample < BAND_SAMPLES; sample += 1) samples.push(await shot());
+      rounds[name] = samples;
+    };
+
+    // The scan left the band lifted, so this is the same frame a dead band shows.
+    await run('dead');
+    let step = await evaluate(SHOW_BAND, true);
+    if (step) fail(step);
+    step = await evaluate(HIDE_VEIL, true);
+    if (step) fail(step);
+    await run('blur');
+    step = await evaluate(SHOW_VEIL, true);
+    if (step) fail(step);
+    await run('glass');
+    step = await evaluate(LITE_BAND, true);
+    if (step) fail(step);
+    await run('scrim');
+
+    /* What the painted path is made of while it is on, then what the band goes
+       back to when it is off. The fallback is a switch, not a one-way state: a
+       band that stays painted after lite mode ends would keep a phone's glass
+       off for the rest of the session. */
+    const painted = await evaluate(
+      "(() => { const band = document.querySelector('.edge-glass--top');" +
+        " const visible = Array.from(band.querySelectorAll('span')).filter((span) => getComputedStyle(span).display !== 'none');" +
+        " return { background: getComputedStyle(band).backgroundColor, spans: visible.length }; })()"
+    );
+    step = await evaluate(UNLITE_BAND, true);
+    if (step) fail(step);
+    const restored = await evaluate(
+      "(() => Array.from(document.querySelectorAll('.edge-glass--top span')).filter((span) => {" +
+        "   const style = getComputedStyle(span);" +
+        "   const blur = style.webkitBackdropFilter || style.backdropFilter;" +
+        "   return style.display !== 'none' && blur && blur !== 'none'; }).length)()"
+    );
+
+    const deadBand = summarizeStrip(rounds.dead.map((sample) => sample.strip));
+    const workingBand = summarizeStrip(rounds.glass.map((sample) => sample.strip));
     const noise = Math.max(deadBand.detailSpread, workingBand.detailSpread);
     const drop = deadBand.detail - workingBand.detail;
     // The absolute floor is what makes the share a sensitivity setting rather
@@ -652,13 +894,124 @@ async function bandSoftens(theme) {
           ` (a drop of ${drop.toFixed(4)}, needing ${need.toFixed(4)})`
       );
     }
+
+    /* The ramp, on the blur alone: the frost end of the band has to lose most of
+       its detail, and the content edge has to keep nearly all of its own. A
+       single constant-radius pass would take detail away evenly and leave both
+       ends alike; a ramp that fades out too early leaves the frost end sharp;
+       one that never fades keeps the content edge soft. */
+    const deadFrost = meanOf(rounds.dead, (sample) => sample.slices.outer.detail);
+    const deadEdge = meanOf(rounds.dead, (sample) => sample.slices.inner.detail);
+    const blurFrost = meanOf(rounds.blur, (sample) => sample.slices.outer.detail);
+    const blurEdge = meanOf(rounds.blur, (sample) => sample.slices.inner.detail);
+    const frostDrop = deadFrost - blurFrost;
+    const edgeDrop = deadEdge - blurEdge;
+    const frostNeed = BAND_RAMP_SHARE * deadFrost;
+    const edgeAllowed = BAND_RAMP_CONTENT_SHARE * frostDrop;
+    log(
+      `the ${theme} blur ramp at ${fraction} of the hub: frost end ${blurFrost.toFixed(4)} against` +
+        ` ${deadFrost.toFixed(4)} sharp (drop ${frostDrop.toFixed(4)}, needing ${frostNeed.toFixed(4)}),` +
+        ` content edge ${blurEdge.toFixed(4)} against ${deadEdge.toFixed(4)}` +
+        ` (drop ${edgeDrop.toFixed(4)}, allowed ${edgeAllowed.toFixed(4)})`
+    );
+    if (frostDrop < frostNeed) {
+      bandProblems.push(
+        `the ${theme} band's frost end did not soften at ${fraction} of the hub: detail ${blurFrost.toFixed(4)}` +
+          ` against ${deadFrost.toFixed(4)} without the band (a drop of ${frostDrop.toFixed(4)}, needing ${frostNeed.toFixed(4)})`
+      );
+    }
+    if (edgeDrop > edgeAllowed) {
+      bandProblems.push(
+        `the ${theme} band's ramp did not reach the content edge at ${fraction} of the hub:` +
+          ` the edge lost ${edgeDrop.toFixed(4)} of detail (${blurEdge.toFixed(4)} against ${deadEdge.toFixed(4)}),` +
+          ` more than ${edgeAllowed.toFixed(4)} of the frost end's ${frostDrop.toFixed(4)} drop`
+      );
+    }
+
+    /* The veil, by the colour it adds: with the same blur behind it, the frost
+       end has to move toward the page colour and the content edge has to stay
+       where it is. A veil that paints nothing leaves both ends unmoved; one that
+       is a flat wash moves both. */
+    const veilOff = pull(rounds.blur, 'outer');
+    const veilOn = pull(rounds.glass, 'outer');
+    const veilEdgeOff = pull(rounds.blur, 'inner');
+    const veilEdgeOn = pull(rounds.glass, 'inner');
+    const veilGain = veilOff - veilOn;
+    const veilNeed = Math.max(BAND_VEIL_FLOOR, BAND_VEIL_SHARE * veilOff);
+    const veilEdgeGain = Math.abs(veilEdgeOn - veilEdgeOff);
+    log(
+      `the ${theme} veil at ${fraction} of the hub: frost end ${veilOn.toFixed(1)} levels from the page` +
+        ` against ${veilOff.toFixed(1)} without it (a gain of ${veilGain.toFixed(1)}, needing ${veilNeed.toFixed(1)}),` +
+        ` content edge moved ${veilEdgeGain.toFixed(1)}`
+    );
+    if (veilGain < veilNeed) {
+      bandProblems.push(
+        `the ${theme} band's veil did not pull the content under the bar toward the page at ${fraction} of the hub:` +
+          ` ${veilOn.toFixed(1)} levels from it against ${veilOff.toFixed(1)} with the veil lifted` +
+          ` (a gain of ${veilGain.toFixed(1)}, needing ${veilNeed.toFixed(1)})`
+      );
+    }
+    if (veilEdgeGain > BAND_VEIL_EDGE_SHARE * Math.max(veilGain, 0)) {
+      bandProblems.push(
+        `the ${theme} band's veil is a flat wash rather than a falloff: the content edge at ${fraction} of the hub` +
+          ` moved ${veilEdgeGain.toFixed(1)} levels, more than ${(BAND_VEIL_EDGE_SHARE * 100).toFixed(0)}% of the` +
+          ` ${veilGain.toFixed(1)} the frost end moved`
+      );
+    }
+
+    /* The painted fallback: the rows the system bar sits on have to read as the
+       page colour and carry none of the content behind them, while the same rows
+       with the band lifted show that content. */
+    const scrimBar = pull(rounds.scrim, 'rim');
+    const deadBar = pull(rounds.dead, 'rim');
+    const scrimDetail = meanOf(rounds.scrim, (sample) => sample.slices.rim.detail);
+    const deadDetail = meanOf(rounds.dead, (sample) => sample.slices.rim.detail);
+    const paintedFill = colourOf(painted.background);
+    log(
+      `the ${theme} painted fallback at ${fraction} of the hub: ${scrimBar.toFixed(1)} levels from the page` +
+        ` against ${deadBar.toFixed(1)} behind a lifted band, detail ${scrimDetail.toFixed(4)} against` +
+        ` ${deadDetail.toFixed(4)}; fill ${painted.background}, ${painted.spans} visible span(s); after it ${restored} blur pass(es)`
+    );
+    if (!paintedFill || colourDistance(paintedFill, page) > 8) {
+      bandProblems.push(
+        `the ${theme} band's painted fallback is not the page colour: background ${painted.background}` +
+          ` against --page ${band.page}`
+      );
+    }
+    if (painted.spans !== 0) {
+      bandProblems.push(
+        `the ${theme} band's painted fallback left ${painted.spans} blur span(s) visible, so it is still compositing them`
+      );
+    }
+    if (scrimBar > BAND_SCRIM_COVER * deadBar) {
+      bandProblems.push(
+        `the ${theme} band's painted fallback did not cover the content under the system bar at ${fraction} of the hub:` +
+          ` ${scrimBar.toFixed(1)} levels from the page against ${deadBar.toFixed(1)} behind a lifted band`
+      );
+    }
+    if (scrimDetail > 0.5 * deadDetail) {
+      bandProblems.push(
+        `the ${theme} band's painted fallback left ${scrimDetail.toFixed(4)} detail under the system bar, against` +
+          ` ${deadDetail.toFixed(4)} with the band lifted`
+      );
+    }
+    if (restored !== 3) {
+      bandProblems.push(
+        `the ${theme} band came back with ${restored} backdrop pass(es) after the painted fallback, not the ramp's three`
+      );
+    }
+
+    console.log(
+      `::notice title=Band ramp, veil and fallback (${theme})::` +
+        `at ${fraction} of the hub: frost end ${blurFrost.toFixed(4)} against ${deadFrost.toFixed(4)} sharp,` +
+        ` content edge ${blurEdge.toFixed(4)} against ${deadEdge.toFixed(4)};` +
+        ` veil ${veilOn.toFixed(1)} levels from the page against ${veilOff.toFixed(1)} without it;` +
+        ` painted fallback ${scrimBar.toFixed(1)} against ${deadBar.toFixed(1)} behind a lifted band,` +
+        ` and ${restored} blur pass(es) back once it is off`
+    );
   } finally {
     try {
-      await evaluate(
-        "(() => { const hub = document.getElementById('hub');" +
-          " if (hub && typeof window.__bandProbeScroll === 'number') hub.scrollTop = window.__bandProbeScroll;" +
-          " return ''; })()"
-      );
+      await evaluate(RESTORE_PROBE, true);
     } catch (error) {
       /* the next attach re-reads the page */
     }
