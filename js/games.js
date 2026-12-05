@@ -175,6 +175,15 @@
     saveCard(data);
   }
 
+  // The picture a Save button writes is on the result card itself, so a reader
+  // sees it before tapping. The card's own data is passed each time, so the
+  // preview and the saved file are the same draw.
+  function previewResult(card, data) {
+    if (!card || !window.MergeShareCard || !window.MergeShareCard.preview) return;
+    const img = card.querySelector('.result-preview img');
+    if (img) window.MergeShareCard.preview(img, data);
+  }
+
   function shareAppData() {
     let summary = null;
     try {
@@ -201,6 +210,7 @@
 
   window.MergeShare = {
     result: shareResult,
+    preview: previewResult,
     app: shareApp,
     daily: shareDaily,
     save: saveCard,
@@ -627,6 +637,7 @@
       button.hidden = true;
       button.addEventListener('click', function () {
         dismissed = false;
+        card.removeAttribute('data-dismissed');
         card.hidden = false;
         sync();
         if (primary) primary.focus({ preventScroll: true });
@@ -639,7 +650,14 @@
       const open = !card.hidden;
       setCompactInert(card, screenEl, open);
       if (!chip) chip = makeChip();
-      if (open) dismissed = false;
+      if (open) {
+        dismissed = false;
+        card.removeAttribute('data-dismissed');
+        // The card may have been closed while the page changed its colours.
+        // Opening it repaints the thumbnail before it is seen.
+        const img = card.querySelector('.result-preview img');
+        if (img && window.MergeShareCard) window.MergeShareCard.refresh(img);
+      }
       chip.hidden = open || !dismissed;
       if (!open && dismissed) chip.focus({ preventScroll: true });
     }
@@ -647,6 +665,9 @@
     entry.dismiss = function () {
       if (card.hidden) return;
       dismissed = true;
+      // Render passes run on appearance changes; without this mark a solved
+      // board would raise its card again every time the palette moved.
+      card.setAttribute('data-dismissed', '');
       card.hidden = true;
       // Closing the card is the reader's answer: no new round may start under
       // their hands three seconds later.
@@ -2123,6 +2144,7 @@
     let selected = -1;
     let history = [];
     let solved = false;
+    let previewed = false;
     let busy = false;
     let statusTimer = 0;
     let dailyActive = false;
@@ -2319,7 +2341,21 @@
     function render(liquidTubes) {
       if (!tubesEl) return;
       updateStats();
-      if (winEl) winEl.hidden = !solved;
+      if (!solved) {
+        previewed = false;
+        // A board that is no longer clear is a new result next time, so the
+        // reader's dismissal of the last one does not stick to it.
+        if (winEl) winEl.removeAttribute('data-dismissed');
+      }
+      if (winEl) {
+        winEl.hidden = !solved || winEl.hasAttribute('data-dismissed');
+        // The card carries the picture a save will write; draw it once when the
+        // level first clears, not on every render.
+        if (solved && !previewed) {
+          previewed = true;
+          previewResult(winEl, shareData());
+        }
+      }
       if (statusEl) statusEl.hidden = solved;
       ensureTubeViews();
       const columns = tubes.length <= 3 ? tubes.length : tubes.length <= 6 ? 3 : 4;
@@ -2637,18 +2673,22 @@
     });
     nextBtn.addEventListener('click', nextLevel);
 
+    function shareData() {
+      return {
+        game: 'Water Sort', number: '05', kind: 'SORTING',
+        title: 'Water Sort',
+        score: moves,
+        label: 'MOVES',
+        meta: ['Level ' + (level + 1) + ' of ' + LEVELS.length, 'Every colour has its own tube.'],
+        accent: shareAccent('#39a9a1')
+      };
+    }
+
     const shareBtn = $('water-share');
     if (shareBtn) {
       shareBtn.addEventListener('click', function () {
         shareResult('Water Sort', 'I sorted Water Sort level ' + (level + 1) + ' of ' + LEVELS.length +
-          ' in ' + moves + (moves === 1 ? ' move' : ' moves') + '. Can you?', {
-          game: 'Water Sort', number: '05', kind: 'SORTING',
-          title: 'Water Sort',
-          score: moves,
-          label: 'MOVES',
-          meta: ['Level ' + (level + 1) + ' of ' + LEVELS.length, 'Every colour has its own tube.'],
-          accent: shareAccent('#39a9a1')
-        });
+          ' in ' + moves + (moves === 1 ? ' move' : ' moves') + '. Can you?', shareData());
       });
     }
 
@@ -2928,7 +2968,10 @@
         cell.setAttribute('aria-label', 'Row ' + row + ', column ' + col + ', ' + (mark || 'empty'));
       });
       drawStrike();
-      if (resultEl) resultEl.hidden = !over;
+      if (resultEl) {
+        if (!over) resultEl.removeAttribute('data-dismissed');
+        resultEl.hidden = !over || resultEl.hasAttribute('data-dismissed');
+      }
       if (over) {
         if (resultTitle) {
           resultTitle.textContent = mode === 'two'
@@ -2989,6 +3032,7 @@
         ? (mark ? mark + ' wins this round.' : 'A draw. Every square filled.')
         : (mark === 'X' ? 'You win. Three in a row.' : mark === 'O' ? 'Computer wins this round.' : 'A draw. Every square filled.'));
       render();
+      previewResult(resultEl, shareData());
       const playerWin = Boolean(mark) && (mode === 'two' || mark === 'X');
       const winCard = resultCopy && resultCopy.closest('.play-win');
       if (playerWin) {
@@ -3310,6 +3354,19 @@
     againBtn.addEventListener('click', newRound);
     newBtn.addEventListener('click', newRound);
 
+    function shareData() {
+      const level = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+      const isTwo = mode === 'two';
+      return {
+        game: 'Tic Tac Toe', number: '03', kind: 'CLASSIC',
+        title: winner ? (isTwo ? winner + ' wins' : winner === 'X' ? 'You win' : 'Computer wins') : 'A draw',
+        score: isTwo ? (twoStats.x + '–' + twoStats.o) : (stats.wins + '–' + stats.losses),
+        label: isTwo ? 'X – O' : 'WINS – LOSSES',
+        meta: [isTwo ? '2 players' : level],
+        accent: shareAccent('#e3b94a')
+      };
+    }
+
     const shareBtn = $('ttt-share');
     if (shareBtn) {
       shareBtn.addEventListener('click', function () {
@@ -3321,16 +3378,7 @@
             : winner === 'O'
               ? 'The ' + level + ' computer got me at Tic Tac Toe.'
               : 'I drew against the ' + level + ' computer at Tic Tac Toe.';
-        const isTwo = mode === 'two';
-        const draws = isTwo ? twoStats.draws : stats.draws;
-        shareResult('Tic Tac Toe', copy, {
-          game: 'Tic Tac Toe', number: '03', kind: 'CLASSIC',
-          title: winner ? (isTwo ? winner + ' wins' : winner === 'X' ? 'You win' : 'Computer wins') : 'A draw',
-          score: isTwo ? (twoStats.x + '–' + twoStats.o) : (stats.wins + '–' + stats.losses),
-          label: isTwo ? 'X – O' : 'WINS – LOSSES',
-          meta: [isTwo ? '2 players' : level],
-          accent: shareAccent('#e3b94a')
-        });
+        shareResult('Tic Tac Toe', copy, shareData());
       });
     }
 
@@ -3989,6 +4037,7 @@
       if (window.MergeHaptics) window.MergeHaptics.over();
       if (window.MergeCelebrate) window.MergeCelebrate.clear(document.querySelector('.fruit-stage'));
       render(0);
+      previewResult(overlay, shareData());
       if (againBtn) againBtn.focus({ preventScroll: true });
       scheduleAutoNext(againBtn, beginNewRun);
     }
@@ -4571,18 +4620,23 @@
     againBtn.addEventListener('click', beginNewRun);
     newBtn.addEventListener('click', beginNewRun);
 
+    function shareData() {
+      const gameName = numberMode ? 'Number Merge' : 'Fruit Merge';
+      return {
+        game: gameName, number: '06', kind: numberMode ? 'NUMBERS' : 'MERGING',
+        title: 'Round complete',
+        score: score,
+        label: 'POINTS',
+        meta: ['Best ' + best],
+        accent: shareAccent('#5b8fd5')
+      };
+    }
+
     const shareBtn = $('fruit-share');
     if (shareBtn) {
       shareBtn.addEventListener('click', function () {
         const gameName = numberMode ? 'Number Merge' : 'Fruit Merge';
-        shareResult(gameName, 'I scored ' + score + ' in ' + gameName + '. My best is ' + best + '. Can you beat it?', {
-          game: gameName, number: '06', kind: numberMode ? 'NUMBERS' : 'MERGING',
-          title: 'Round complete',
-          score: score,
-          label: 'POINTS',
-          meta: ['Best ' + best],
-          accent: shareAccent('#5b8fd5')
-        });
+        shareResult(gameName, 'I scored ' + score + ' in ' + gameName + '. My best is ' + best + '. Can you beat it?', shareData());
       });
     }
 
@@ -4884,6 +4938,7 @@
 
     function reset(message) {
       cancelAutoNext();
+      if (resultEl) resultEl.removeAttribute('data-dismissed');
       if (dailyActive && window.SixfoldDaily) {
         mineRandom = window.SixfoldDaily.seededRandom(dailySeed + '|field');
       }
@@ -4986,7 +5041,7 @@
           : dailyActive
             ? 'Try the same seeded field again.'
             : 'Try a fresh field. The first square is always safe.';
-        if (resultEl) resultEl.hidden = false;
+        if (resultEl) resultEl.hidden = resultEl.hasAttribute('data-dismissed');
         // On a loss the result card already says "Mine hit"; keeping the status
         // line too made the page taller in landscape and pushed the board off.
         if (statusEl) statusEl.hidden = true;
@@ -5017,6 +5072,7 @@
         status('Mine hit. The field is revealed.');
       }
       render();
+      previewResult(resultEl, shareData());
       const winResultCard = resultTitle && resultTitle.closest('.play-win');
       if (window.MergeCelebrate) {
         if (win) window.MergeCelebrate.win(winResultCard, { stamp: 'CLEARED' });
@@ -5231,20 +5287,24 @@
     againBtn.addEventListener('click', function () { reset('Fresh field. The first square is always safe.'); });
     newBtn.addEventListener('click', function () { reset('Fresh field. The first square is always safe.'); });
 
+    function shareData() {
+      return {
+        game: 'Minesweeper', number: '04', kind: 'LOGIC',
+        title: won ? 'Field cleared' : 'Mine hit',
+        score: formatTime(elapsedTime()),
+        label: won ? 'TIME' : 'LASTED',
+        meta: [currentLevel().label, won ? 'Every safe square is open.' : 'Mine hit.'],
+        accent: shareAccent('#8bbd54')
+      };
+    }
+
     const shareBtn = $('mines-share');
     if (shareBtn) {
       shareBtn.addEventListener('click', function () {
         const copy = won
           ? 'I cleared Minesweeper on ' + currentLevel().label + ' in ' + formatTime(elapsedTime()) + '.'
           : 'The ' + currentLevel().label + ' Minesweeper field got me after ' + formatTime(elapsedTime()) + '.';
-        shareResult('Minesweeper', copy, {
-          game: 'Minesweeper', number: '04', kind: 'LOGIC',
-          title: won ? 'Field cleared' : 'Mine hit',
-          score: formatTime(elapsedTime()),
-          label: won ? 'TIME' : 'LASTED',
-          meta: [currentLevel().label, won ? 'Every safe square is open.' : 'Mine hit.'],
-          accent: shareAccent('#8bbd54')
-        });
+        shareResult('Minesweeper', copy, shareData());
       });
     }
 

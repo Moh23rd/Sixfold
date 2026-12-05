@@ -780,5 +780,83 @@
     }
   }
 
-  window.MergeShareCard = { draw: draw, file: file, fileSync: fileSync, save: save };
+  /* ---------- live previews ---------- */
+
+  // The small picture on a result card is the one its Save button writes: the
+  // same draw, at thumbnail size, shown before the tap. The data stays with the
+  // image, so a repaint needs nothing from the game that opened the card. Merge
+  // keeps its own preview in js/game.js because a save reuses the file it drew;
+  // the compact result cards and Wordle use this.
+  const previews = new Map();
+  let previewListening = false;
+
+  function repaintPreview(img, entry) {
+    const token = entry.token + 1;
+    entry.token = token;
+    let pending;
+    try {
+      pending = file(entry.data);
+    } catch (err) {
+      pending = Promise.reject(err);
+    }
+    pending.then(function (blob) {
+      if (entry.token !== token) return;
+      const nextUrl = URL.createObjectURL(blob);
+      const incoming = new Image();
+      incoming.onload = function () {
+        if (entry.token !== token) {
+          URL.revokeObjectURL(nextUrl);
+          return;
+        }
+        if (entry.url) URL.revokeObjectURL(entry.url);
+        entry.url = nextUrl;
+        img.src = nextUrl;
+        img.hidden = false;
+        const figure = img.closest ? img.closest('.result-preview') : null;
+        if (figure) figure.hidden = false;
+        // The swap fades in only once it is decoded, so a theme change never
+        // leaves a blank square where the old picture was.
+        img.classList.remove('is-fresh');
+        void img.offsetWidth;
+        img.classList.add('is-fresh');
+      };
+      incoming.onerror = function () { URL.revokeObjectURL(nextUrl); };
+      incoming.src = nextUrl;
+    }).catch(function () {
+      /* an absent preview is not a save failure; the Save button reports that */
+    });
+  }
+
+  function preview(img, data) {
+    if (!img || !data) return;
+    if (!previewListening) {
+      previewListening = true;
+      window.addEventListener('merge:appearance', function () {
+        previews.forEach(function (entry, element) {
+          // A closed card is repainted when it opens (refresh), so a palette
+          // switch does not pay for a draw nobody can see.
+          if (element.closest && element.closest('[hidden]')) return;
+          repaintPreview(element, entry);
+        });
+      });
+    }
+    let entry = previews.get(img);
+    if (!entry) {
+      entry = { token: 0, url: '', data: null };
+      previews.set(img, entry);
+    }
+    entry.data = data;
+    repaintPreview(img, entry);
+  }
+
+  // A card that was closed while the page changed repaints when it opens.
+  function refresh(img) {
+    const entry = img && previews.get(img);
+    if (entry) repaintPreview(img, entry);
+  }
+
+  window.MergeShareCard = {
+    draw: draw, file: file, fileSync: fileSync, save: save,
+    preview: preview, refresh: refresh
+  };
 })();

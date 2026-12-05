@@ -2,8 +2,8 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 123191,
-      "sha256": "a2aa5681afe55c253ad29eaa504f3c311688ea94c1145f83cd56f2cf49808818"
+      "bytes": 124689,
+      "sha256": "e5958ed8f2da93729966219ea93532985376a4ffb39d97724978c914b4f6596c"
     },
     {
       "path": "licenses.html",
@@ -17,8 +17,8 @@
     },
     {
       "path": "css/styles.css",
-      "bytes": 54472,
-      "sha256": "434999d4d7069e6b48d0783809ba4752dc09ee5689203c35ebd6bdd3035f8e52"
+      "bytes": 54932,
+      "sha256": "c117d28ca1a1969026578841560d274fb6b6bccadd8367379d0ed07b1a099068"
     },
     {
       "path": "js/theme.js",
@@ -47,8 +47,8 @@
     },
     {
       "path": "js/sharecard.js",
-      "bytes": 27589,
-      "sha256": "62edc98f48d3d029704147a9fbebd8defa5cc10bc13af0b51fa14f18a6c57e3a"
+      "bytes": 30295,
+      "sha256": "1fa4f9b8c70bdb6e695bd030a4f187671db7002b4cea80451a70839b795a1626"
     },
     {
       "path": "js/install.js",
@@ -92,13 +92,13 @@
     },
     {
       "path": "js/sudoku.js",
-      "bytes": 49033,
-      "sha256": "318f614b1ddb4e233a1164d26fcfa6635a5fae96c864e7b2674a7253b1e51386"
+      "bytes": 49571,
+      "sha256": "d6481a5470df830d3bec44e557cf29fbf797c4d9d62c1da288e35d909b24236d"
     },
     {
       "path": "js/games.js",
-      "bytes": 209286,
-      "sha256": "38b6ec91deead87de518aba69f37489a969665d7333215899045fc961d8ad0c1"
+      "bytes": 211574,
+      "sha256": "f2649c61e6a1308ac9103a04ecd265cac9e81c605892c43de0435f4955cdfbd3"
     },
     {
       "path": "js/daily.js",
@@ -143,7 +143,7 @@
     {
       "path": "js/wordle-loader.js",
       "bytes": 4740,
-      "sha256": "d3f0e56c558df6a395b9e1305bb0bc4d575788c03ace7cba1d4b4f6f32b5961c"
+      "sha256": "dcea0d0c98346b7a7cfd02780155af2ff60a7ad89e67a451ab57d0c6e568f10e"
     },
     {
       "path": "js/wordle-words.js",
@@ -157,8 +157,8 @@
     },
     {
       "path": "js/wordle.js",
-      "bytes": 27350,
-      "sha256": "2e73b3f1e023b561e24e302b1bf03087015ad6d0adc5f51aaf1877578c026af6"
+      "bytes": 27751,
+      "sha256": "3adf3fb3600f0377206ab5bd36eaf385615b40f592c8c0cdc0c92cbe76abf87e"
     },
     {
       "path": "icons/icon-180.png",

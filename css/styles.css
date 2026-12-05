@@ -601,6 +601,25 @@ html[data-motion="reduced"] .hint.is-warning { animation: none; }
   text-align: center;
 }
 
+/* Compact result cards carry a smaller copy of the same thumbnail, so the
+   picture a Save button writes is visible before it is tapped. */
+.result-preview--thumb {
+  flex: none;
+  width: 56px;
+  margin: 0;
+}
+
+.result-preview--thumb .result-thumb { border-radius: 9px; }
+
+/* The tag and title sit beside the thumbnail on the card-shaped results. */
+.result-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.result-head > div { min-width: 0; }
+
 .overlay-card p {
   margin: 0;
   font-size: 13px;

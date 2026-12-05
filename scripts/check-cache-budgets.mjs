@@ -34,9 +34,11 @@ const CLASS_BUDGETS = {
   // that the share card now reads the page's own paper, ink and rule, picks
   // whichever of the two inks reads on a filled swatch, and keys its paper
   // cache by colour so a palette or theme switch repaints it; that is about
-  // 2 KiB. The class sits at 682.0 KiB; the next game-sized addition should
-  // still have to justify itself.
-  js: 684 * KIB,
+  // 2 KiB. The result cards then gained the picture a save will write: the
+  // preview registry, the data builders both the card and the save read from,
+  // and the six hookups, about 5 KiB more. The class sits at 687.8 KiB; the
+  // next game-sized addition should still have to justify itself.
+  js: 689 * KIB,
   i18n: 100 * KIB,
   // 88 KiB: the launcher mark is gradient artwork (a lit plate with six tiles
   // and a ring), not the flat two-colour numeral it replaced, so the PNG and

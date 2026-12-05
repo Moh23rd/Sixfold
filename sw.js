@@ -15,18 +15,18 @@ const ASSET = '5.0.1';
 // Haptics has its own suffix: its patterns change without touching the other
 // shared-baseline scripts, and an installed app must pick the new pulse up.
 const HAPTICS_JS = '6.0.20';
-const SHARE_CARD = '5.3.7';
-const STYLE_ASSET = '5.5.4';
+const SHARE_CARD = '5.3.8';
+const STYLE_ASSET = '5.5.5';
 const FONT_ASSET = '5.0.2';
 const THEME_JS = '6.1.2';
 const OVERSCROLL_JS = '6.0.5';
 const GAME_CODE = '5.3.9';
-const WORDLE_CODE = '5.3.4-wordle';
-const SUDOKU_GAME_CODE = '5.3.6';
+const WORDLE_CODE = '5.3.5-wordle';
+const SUDOKU_GAME_CODE = '5.3.7';
 const LOCALE_FONT = '5.1.4';
 const GAMES_CSS = '5.3.40';
 const POLISH_CSS = '4.0.16';
-const GAMES_JS = '5.6.11';
+const GAMES_JS = '5.6.12';
 const SUDOKU_CSS = '4.0.9';
 const V5_CSS = '5.6.11';
 const EDGE_CSS = '1.0.0';

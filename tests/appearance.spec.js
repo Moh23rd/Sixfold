@@ -799,6 +799,9 @@ test('back dismisses the Sudoku result and stays in Sudoku', async ({ page }) =>
   }, solved);
   await page.reload();
   await page.waitForFunction(() => !document.getElementById('sudoku-result').hidden);
+  const sudokuPreview = page.locator('#sudoku-result .result-preview img');
+  await expect(sudokuPreview, 'the solved card shows the card it will save').toBeVisible();
+  expect(await sudokuPreview.evaluate((img) => img.naturalWidth)).toBe(1080);
 
   expect(await pressBack(page), 'the solved card answers back').toBe(true);
   await expect(page.locator('#sudoku-result')).toBeHidden();
@@ -831,6 +834,9 @@ test('back dismisses the Wordle result and stays in Wordle', async ({ page }) =>
   }
   await page.locator('#wordle-keyboard [data-key="Enter"]').click();
   await expect(page.locator('#wordle-result')).toBeVisible();
+  const wordlePreview = page.locator('#wordle-result .result-preview img');
+  await expect(wordlePreview, 'the result card shows the card it will save').toBeVisible();
+  expect(await wordlePreview.evaluate((img) => img.naturalWidth)).toBe(1080);
 
   expect(await pressBack(page), 'the result card answers back').toBe(true);
   await expect(page.locator('#wordle-result')).toBeHidden();
@@ -1047,6 +1053,11 @@ for (const game of COMPACT_RESULTS) {
     await game.open(page);
     const card = page.locator(game.card);
     await expect(card).toHaveAttribute('role', 'dialog');
+    // The card shows the picture its Save button will write, drawn before the
+    // tap rather than only when the file is built.
+    const preview = card.locator('.result-preview img');
+    await expect(preview, game.name + ' shows the card it will save').toBeVisible();
+    expect(await preview.evaluate((img) => img.naturalWidth), game.name + ' preview is a full card').toBe(1080);
     // A panel over the board, not a wall around the frame: the header and
     // footer stay available, so the card is not a modal dialog.
     await expect(card).not.toHaveAttribute('aria-modal', 'true');
@@ -1754,4 +1765,34 @@ test('a launch paints the palette page colour on its first frame', async ({ page
   // The inline write serialises as rgb(), the computed --page is hex.
   const rgb = 'rgb(' + [1, 3, 5].map((i) => parseInt(painted.slice(i, i + 2), 16)).join(',') + ')';
   expect(first, 'the first frame is the palette page colour, not the flat base').toBe(rgb);
+});
+
+// The preview is the card's own picture, so it has to follow a colour change:
+// while it is on screen, and again when a card that was closed through the
+// change is brought back from its Result chip.
+test('a result preview repaints with the page, open or reopened', async ({ page }) => {
+  await finishWaterSort(page);
+  const preview = page.locator('#water-win .result-preview img');
+  await expect(preview).toBeVisible();
+  const light = await preview.getAttribute('src');
+  expect(light).toMatch(/^blob:/);
+
+  const waitForNewPicture = (before) => page.waitForFunction((src) => {
+    const img = document.querySelector('#water-win .result-preview img');
+    return Boolean(img && img.getAttribute('src') && img.getAttribute('src') !== src);
+  }, before);
+
+  await page.evaluate(() => document.querySelector('[data-palette-opt="ocean"]').click());
+  await waitForNewPicture(light);
+  const ocean = await preview.getAttribute('src');
+  await expect(preview, 'the repainted picture is still on the card').toBeVisible();
+
+  // Close through a second switch, then open from the chip: the card must not
+  // show the picture it had before the page changed.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#water-win')).toBeHidden();
+  await page.evaluate(() => document.querySelector('[data-palette-opt="dusk"]').click());
+  await page.locator('#water .play-result-chip').click();
+  await expect(page.locator('#water-win')).toBeVisible();
+  await waitForNewPicture(ocean);
 });
