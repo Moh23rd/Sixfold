@@ -575,13 +575,42 @@ html[data-theme="dark"] .play-screen { background: var(--page); }
 .daily-share[data-save="busy"],
 .overlay-save[data-save="busy"] { opacity: 0.55; transform: scale(0.94); }
 
-.result-share[data-save="done"],
-.daily-share[data-save="done"],
-.overlay-save[data-save="done"] { border-color: var(--ink); }
+/* The done confirmation is a ring on a child layer, never a border colour on
+   the button itself. The WebView can hold that border at its resting paint —
+   the same stall the hub pill's tab was moved off — and on the daily card the
+   resting border already resolves to ink, while the overlay's save is a text
+   link with no border at all. A pseudo-element is its own paint, so the ring
+   lands no matter how the button's own border behaves. */
+.result-share,
+.daily-share,
+.overlay-save { position: relative; }
+
+.result-share::after,
+.daily-share::after,
+.overlay-save::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms var(--ease-out);
+}
+
+.result-share[data-save="done"]::after,
+.daily-share[data-save="done"]::after,
+.overlay-save[data-save="done"]::after { opacity: 1; }
 
 html[data-motion="reduced"] .result-share,
 html[data-motion="reduced"] .daily-share,
-html[data-motion="reduced"] .overlay-save { transition: none; }
+html[data-motion="reduced"] .overlay-save,
+html[data-motion="reduced"] .result-share::after,
+html[data-motion="reduced"] .daily-share::after,
+html[data-motion="reduced"] .overlay-save::after { transition: none; }
 .result-share:active { transform: scale(0.94); }
 .result-share:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
