@@ -84,7 +84,7 @@
     "Warm": "ಬೆಚ್ಚನೆ",
     "What’s new in 6.0": "6.0ರಲ್ಲಿ ಹೊಸದು",
     "What’s new in 6.1": "6.1ರಲ್ಲಿ ಹೊಸದು",
-    "Arrange the hub (beta): hold a cover and drag it, and the six stay where you put them.": "ಮುಖಪುಟವನ್ನು ಜೋಡಿಸಿ (ಬೀಟಾ): ಕಾರ್ಡ್ ಒತ್ತಿ ಹಿಡಿದು ಎಳೆಯಿರಿ — ಆರು ಆಟಗಳು ನೀವಿಟ್ಟಲ್ಲೇ ಇರುತ್ತವೆ.",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "ಮುಖಪುಟವನ್ನು ಜೋಡಿಸಿ: ಕಾರ್ಡ್ ಒತ್ತಿ ಹಿಡಿದು ಎಳೆಯಿರಿ — ಆರು ಆಟಗಳು ನೀವಿಟ್ಟಲ್ಲೇ ಇರುತ್ತವೆ.",
     "Hub edges are properly blurred again, with a soft ramp instead of a hard band.": "ಮುಖಪುಟದ ಅಂಚುಗಳು ಮತ್ತೆ ಮಸುಕಾಗಿವೆ, ಗಡಸು ಪಟ್ಟಿಯ ಬದಲು ಮೃದುವಾದ ಪರಿವರ್ತನೆ.",
     "Hold a card to rearrange.": "ಕ್ರಮ ಬದಲಿಸಲು ಕಾರ್ಡ್ ಒತ್ತಿ ಹಿಡಿಯಿರಿ.",
     "Infinite": "ಅನಂತ",

@@ -12,7 +12,7 @@ const WHATS_NEW_ITEMS = [
   'Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.',
   'Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.',
   'Your badges page counts every round you play, not only the daily ones.',
-  'Arrange the hub (beta): hold a cover and drag it, and the six stay where you put them.',
+  'Arrange the hub: hold a cover and drag it, and the six stay where you put them.',
   'Hub edges are properly blurred again, with a soft ramp instead of a hard band.',
   'A full-bleed Android icon, so the launcher mask no longer squashes the mark.',
   'Two ways to play: the installable web app and the direct Android APK — both on 6.1.'
@@ -72,6 +72,21 @@ test.describe('What’s New 6.1', () => {
       }
     });
   }
+});
+
+test('a dismissal saved under the beta key still shows the corrected note', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.addInitScript(() => {
+    localStorage.setItem('sixfold.whats-new.dismissed', '6.1');
+  });
+  await page.goto('/');
+  const panel = page.locator('#whats-new');
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveAttribute('data-version', '6.1.0');
+  await panel.locator('.whats-new-details summary').click();
+  await expect(panel.locator('.whats-new-list')).toContainText(
+    'Arrange the hub: hold a cover and drag it, and the six stay where you put them.'
+  );
 });
 
 test('dismissing the card fades it in place before hiding it', async ({ page }) => {

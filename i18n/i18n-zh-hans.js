@@ -84,7 +84,7 @@
     "Warm": "暖色",
     "What’s new in 6.0": "6.0 新功能",
     "What’s new in 6.1": "6.1 新功能",
-    "Arrange the hub (beta): hold a cover and drag it, and the six stay where you put them.": "整理主页（测试版）：按住一张卡片拖动，六个游戏就会留在你放的位置。",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "整理主页：按住一张卡片拖动，六个游戏就会留在你放的位置。",
     "Hub edges are properly blurred again, with a soft ramp instead of a hard band.": "主页边缘重新有了模糊效果，用柔和过渡代替生硬的色带。",
     "Hold a card to rearrange.": "长按卡片即可重新排序。",
     "Infinite": "无限",

@@ -84,7 +84,7 @@
     "Warm": "गर्म",
     "What’s new in 6.0": "6.0 में नया",
     "What’s new in 6.1": "6.1 में नया",
-    "Arrange the hub (beta): hold a cover and drag it, and the six stay where you put them.": "होम को व्यवस्थित करें (बीटा): किसी कार्ड को दबाए रखें और खींचें — छहों वहीं रहेंगे जहाँ आप रखेंगे।",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "होम को व्यवस्थित करें: किसी कार्ड को दबाए रखें और खींचें — छहों वहीं रहेंगे जहाँ आप रखेंगे।",
     "Hub edges are properly blurred again, with a soft ramp instead of a hard band.": "होम के किनारे फिर से धुँधले हैं, सख्त पट्टी की जगह कोमल ढलान के साथ।",
     "Hold a card to rearrange.": "क्रम बदलने के लिए कार्ड दबाए रखें।",
     "Infinite": "अनंत",

@@ -84,7 +84,7 @@
     "Warm": "دافئ",
     "What’s new in 6.0": "الجديد في 6.0",
     "What’s new in 6.1": "الجديد في 6.1",
-    "Arrange the hub (beta): hold a cover and drag it, and the six stay where you put them.": "رتّب الصفحة الرئيسية (بيتا): اضغط مطولًا على بطاقة واسحبها، وتبقى الستة حيث تضعها.",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "رتّب الصفحة الرئيسية: اضغط مطولًا على بطاقة واسحبها، وتبقى الستة حيث تضعها.",
     "Hub edges are properly blurred again, with a soft ramp instead of a hard band.": "حواف الصفحة الرئيسية مموّهة مجددًا، بتدرّج ناعم بدل شريط حاد.",
     "Hold a card to rearrange.": "اضغط مطولًا على بطاقة لإعادة ترتيبها.",
     "Infinite": "لانهائي",

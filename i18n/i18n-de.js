@@ -79,7 +79,7 @@
     "Warm": "Warm",
     "What’s new in 6.0": "Neu in 6.0",
     "What’s new in 6.1": "Neu in 6.1",
-    "Arrange the hub (beta): hold a cover and drag it, and the six stay where you put them.": "Startseite anordnen (Beta): Halte eine Karte gedrückt und zieh sie – die sechs bleiben, wo du sie hinlegst.",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "Startseite anordnen: Halte eine Karte gedrückt und zieh sie – die sechs bleiben, wo du sie hinlegst.",
     "Hub edges are properly blurred again, with a soft ramp instead of a hard band.": "Die Ränder des Starts sind wieder weichgezeichnet – mit einem sanften Verlauf statt eines harten Bands.",
     "Hold a card to rearrange.": "Halte eine Karte gedrückt zum Umsortieren.",
     "Infinite": "Unendlich",

@@ -84,7 +84,7 @@
     "Warm": "ウォーム",
     "What’s new in 6.0": "6.0 の新機能",
     "What’s new in 6.1": "6.1 の新機能",
-    "Arrange the hub (beta): hold a cover and drag it, and the six stay where you put them.": "ホームを並べ替え（ベータ）：カードを長押ししてドラッグすると、6つは置いた場所に残ります。",
+    "Arrange the hub: hold a cover and drag it, and the six stay where you put them.": "ホームを並べ替え：カードを長押ししてドラッグすると、6つは置いた場所に残ります。",
     "Hub edges are properly blurred again, with a soft ramp instead of a hard band.": "ホームの端が再びぼかされ、硬い帯ではなく滑らかなグラデーションになりました。",
     "Hold a card to rearrange.": "カードを長押しして並べ替えます。",
     "Infinite": "無限",
