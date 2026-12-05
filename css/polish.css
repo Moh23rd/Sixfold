@@ -808,6 +808,7 @@ html[data-theme="dark"] .sheet-card .wipe-open:hover {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "stamp stamp"
+    "preview preview"
     "body body"
     "next share";
   align-items: center;
@@ -830,6 +831,14 @@ html[data-theme="dark"] .sheet-card .wipe-open:hover {
 
 .play-feedback .play-win > .win-stamp {
   grid-area: stamp;
+  justify-self: center;
+  margin: 0 0 2px;
+}
+
+/* The picture the Save button writes sits above the sentence, so the whole
+   card reads as the thing that will be saved. */
+.play-feedback .play-win > .result-preview {
+  grid-area: preview;
   justify-self: center;
   margin: 0 0 2px;
 }
