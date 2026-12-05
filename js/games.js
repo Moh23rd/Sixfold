@@ -2153,6 +2153,10 @@
     let tubeViews = [];
     let tubeGeometry = [];
 
+    function reducedMotion() {
+      return document.documentElement.getAttribute('data-motion') === 'reduced';
+    }
+
     function colorOf(index) {
       const base = COLORS[index] || COLORS[0];
       const theme = window.MergeTheme;
@@ -2265,7 +2269,7 @@
         glass.appendChild(shine);
         button.appendChild(glass);
         tubesEl.appendChild(button);
-        tubeViews.push({ button: button, glass: glass, liquid: null, segments: [] });
+        tubeViews.push({ button: button, glass: glass, liquid: null, segments: [], cork: null });
         changed = true;
       }
       while (tubeViews.length > tubes.length) {
@@ -2338,7 +2342,7 @@
       return item;
     }
 
-    function render(liquidTubes) {
+    function render(liquidTubes, deferCorks) {
       if (!tubesEl) return;
       updateStats();
       if (!solved) {
@@ -2385,107 +2389,217 @@
         if (button.title !== title) button.title = title;
         if (!liquidTubes || liquidTubes.indexOf(index) !== -1) updateTubeLiquid(view, tube);
       });
+      if (!deferCorks) syncCorks();
     }
 
-    function pourStream(fromIndex, toIndex, color, sourceGeometry, targetGeometry, amount, pourMs) {
-      const from = tubesEl.querySelector('[data-index="' + fromIndex + '"]');
-      const to = tubesEl.querySelector('[data-index="' + toIndex + '"]');
-      if (!from || !to) return;
-      const toGlass = to.querySelector('.water-glass') || to;
-      const a = sourceGeometry ? sourceGeometry.glass : (from.querySelector('.water-glass') || from).getBoundingClientRect();
-      const b = targetGeometry ? targetGeometry.glass : toGlass.getBoundingClientRect();
-      const targetCount = Math.min(CAP, tubes[toIndex].length);
-      const dx = b.left + b.width / 2;
-      const dy = b.bottom - 2 - (b.height - 5) * (targetCount / CAP);
-      const pourRight = dx >= a.left + a.width / 2;
-      const tilt = (pourRight ? 6 : -6) * Math.PI / 180;
-      const halfWidth = a.width / 2;
-      const localX = pourRight ? halfWidth : -halfWidth;
-      const sx = a.left + halfWidth + localX * Math.cos(tilt) + a.height * Math.sin(tilt) + (pourRight ? -1 : 1);
-      const sy = a.bottom + localX * Math.sin(tilt) - a.height * Math.cos(tilt) + 2;
-      const span = dx - sx;
-      const drop = dy - sy;
-      const sag = Math.max(8, Math.abs(span) * 0.1 + Math.max(0, drop) * 0.16);
-      const cx = sx + span * 0.62;
-      const cy = sy + drop * 0.16 + sag;
-      const d = 'M ' + sx + ' ' + sy + ' Q ' + cx + ' ' + cy + ' ' + dx + ' ' + dy;
-      const layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      layer.setAttribute('class', 'water-pour-layer');
-      layer.setAttribute('viewBox', '0 0 ' + window.innerWidth + ' ' + window.innerHeight);
-      layer.setAttribute('aria-hidden', 'true');
+    function isCorked(tube) {
+      if (!tube || tube.length !== CAP) return false;
+      for (let i = 1; i < tube.length; i += 1) {
+        if (tube[i] !== tube[0]) return false;
+      }
+      return true;
+    }
 
-      const splashWidth = Math.max(5, a.width * (0.08 + amount * 0.018));
-      const impacts = Math.max(1, Math.min(4, amount));
-      const impactGap = impacts > 1 ? (pourMs * 0.38) / (impacts - 1) : 0;
-      const impactDelay = pourMs * 0.16;
-      const impactDuration = Math.max(280, Math.min(460, pourMs * 0.42));
+    function removeCork(view) {
+      if (view.cork) {
+        view.cork.remove();
+        view.cork = null;
+      }
+    }
 
-      for (let impact = 0; impact < impacts; impact++) {
-        const at = impactDelay + impact * impactGap;
-        const scaleFactor = 1 - impact * 0.055;
-        const splash = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
-        splash.setAttribute('class', 'water-pour-splash');
-        splash.setAttribute('cx', String(dx));
-        splash.setAttribute('cy', String(dy));
-        splash.setAttribute('rx', String(splashWidth * scaleFactor));
-        splash.setAttribute('ry', '2.4');
-        splash.setAttribute('fill', color.hex);
-        splash.style.animationDelay = Math.round(at) + 'ms';
-        splash.style.animationDuration = Math.round(impactDuration) + 'ms';
-        layer.appendChild(splash);
+    function animateCork(view) {
+      if (!view.cork || reducedMotion()) return;
+      const cork = view.cork;
+      const glass = view.glass;
+      const board = tubesEl.closest('.water-board');
+      const flash = document.createElement('span');
+      flash.className = 'water-cork-flash';
+      flash.setAttribute('aria-hidden', 'true');
+      glass.appendChild(flash);
+      glass.classList.add('is-cork-flashing');
+      if (board) board.classList.add('is-corking');
+      cork.style.willChange = 'transform, opacity';
+      const drop = cork.animate([
+        { transform: 'translate(-50%, -40px) rotate(-2deg)', opacity: 0 },
+        { transform: 'translate(-50%, 2px) rotate(3deg)', opacity: 1, offset: 0.55 },
+        { transform: 'translate(-50%, -4px) rotate(-2.4deg)', offset: 0.74 },
+        { transform: 'translate(-50%, 1px) rotate(1.6deg)', offset: 0.88 },
+        { transform: 'translate(-50%, 0) rotate(0deg)', opacity: 1 }
+      ], { duration: 350, easing: 'ease-out', fill: 'both' });
+      let settled = false;
+      function settle() {
+        if (settled) return;
+        settled = true;
+        if (drop.playState !== 'idle') drop.cancel();
+        cork.style.willChange = '';
+        glass.classList.remove('is-cork-flashing');
+        flash.remove();
+        if (board) board.classList.remove('is-corking');
+      }
+      drop.onfinish = settle;
+      window.setTimeout(settle, 430);
+    }
 
-        const ring = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
-        ring.setAttribute('class', 'water-pour-ring');
-        ring.setAttribute('cx', String(dx));
-        ring.setAttribute('cy', String(dy));
-        ring.setAttribute('rx', String(splashWidth * scaleFactor * 1.18));
-        ring.setAttribute('ry', '2.2');
-        ring.setAttribute('fill', 'none');
-        ring.setAttribute('stroke', color.light);
-        ring.setAttribute('stroke-width', '1.1');
-        ring.style.animationDelay = Math.round(at + 14) + 'ms';
-        ring.style.animationDuration = Math.round(impactDuration * 0.95) + 'ms';
-        layer.appendChild(ring);
+    function ensureCork(view, animate) {
+      if (!view.cork) {
+        const cork = document.createElement('span');
+        cork.className = 'water-cork';
+        cork.setAttribute('aria-hidden', 'true');
+        view.glass.appendChild(cork);
+        view.cork = cork;
+      }
+      if (animate) animateCork(view);
+    }
 
-        const drops = amount > 1 ? 2 : 1;
-        for (let dropIndex = 0; dropIndex < drops; dropIndex++) {
-          const direction = dropIndex % 2 === 0 ? -1 : 1;
-          const drop = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-          drop.setAttribute('class', 'water-pour-drop');
-          drop.setAttribute('cx', String(dx));
-          drop.setAttribute('cy', String(dy));
-          drop.setAttribute('r', String(1.2 + amount * 0.18 + impact * 0.06));
-          drop.setAttribute('fill', color.light);
-          drop.setAttribute('fill-opacity', '0.9');
-          const finalX = direction * (6 + impact * 2 + dropIndex * 3);
-          const apexY = -(5 + impact * 1.5 + dropIndex * 3) * 1.2;
-          drop.style.setProperty('--drop-x', finalX + 'px');
-          drop.style.setProperty('--drop-x-mid', (finalX * 0.7).toFixed(1) + 'px');
-          drop.style.setProperty('--drop-y-mid', apexY.toFixed(1) + 'px');
-          drop.style.animationDelay = Math.round(at + 14 + dropIndex * 18) + 'ms';
-          drop.style.animationDuration = Math.round(Math.max(300, impactDuration * 0.9)) + 'ms';
-          layer.appendChild(drop);
-        }
+    function syncCorks(animateIndex) {
+      tubeViews.forEach(function (view, index) {
+        if (isCorked(tubes[index])) ensureCork(view, animateIndex === index);
+        else removeCork(view);
+      });
+    }
+
+    function surfaceY(glass, fill) {
+      return glass.bottom - 2 - (glass.height - 5) * (fill / CAP);
+    }
+
+    function createStream(glass, before, after, color, duration) {
+      const top = glass.top - 2;
+      const full = Math.max(1, glass.bottom - 2 - top);
+      const from = Math.max(0, Math.min(1, (surfaceY(glass, before) - top) / full));
+      const to = Math.max(0, Math.min(1, (surfaceY(glass, after) - top) / full));
+      const line = document.createElement('span');
+      line.className = 'water-pour-stream';
+      line.setAttribute('aria-hidden', 'true');
+      line.style.left = (glass.left + glass.width / 2 - 1) + 'px';
+      line.style.top = top + 'px';
+      line.style.height = full + 'px';
+      line.style.setProperty('--pour-color', color.hex);
+      line.style.willChange = 'transform, opacity';
+      document.body.appendChild(line);
+      const animation = line.animate([
+        { transform: 'scaleY(' + from + ')', opacity: 0 },
+        { transform: 'scaleY(' + from + ')', opacity: 1, offset: 0.06 },
+        { transform: 'scaleY(' + to + ')', opacity: 1, offset: 0.9 },
+        { transform: 'scaleY(' + to + ')', opacity: 0 }
+      ], { duration: duration, easing: 'ease-out', fill: 'both' });
+      return { element: line, animation: animation };
+    }
+
+    function startPour(sourceIndex, index, sourceGeometry, targetGeometry, pouredColor, sourceBefore, amount, destinationBefore, drainMs) {
+      const sourceEl = tubesEl.querySelectorAll('.water-tube')[sourceIndex];
+      const targetEl = tubesEl.querySelectorAll('.water-tube')[index];
+      const targetGlass = targetGeometry && targetGeometry.glass;
+      const sourceRect = sourceGeometry && sourceGeometry.tube;
+      if (!sourceEl || !targetEl || !targetGlass || !sourceRect || !sourceEl.animate) {
+        busy = false;
+        render();
+        return;
       }
 
-      [
-        { className: 'water-stream-edge', stroke: color.deep, width: 3.4 + amount * 0.45, opacity: 0.42 },
-        { className: 'water-stream-core', stroke: color.hex, width: 1.8 + amount * 0.22, opacity: 0.95 }
-      ].forEach(function (stroke) {
-        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('class', stroke.className);
-        path.setAttribute('d', d);
-        path.setAttribute('pathLength', '1');
-        path.setAttribute('fill', 'none');
-        path.setAttribute('stroke', stroke.stroke);
-        path.setAttribute('stroke-width', String(stroke.width));
-        path.setAttribute('stroke-opacity', String(stroke.opacity));
-        path.setAttribute('stroke-linecap', 'round');
-        layer.appendChild(path);
-      });
-      layer.style.setProperty('--pour-ms', pourMs + 'ms');
-      document.body.appendChild(layer);
-      window.setTimeout(function () { layer.remove(); }, pourMs + 420);
+      const board = tubesEl.closest('.water-board');
+      const targetLiquid = targetEl.querySelector('.water-liquid');
+      const moveMs = 300;
+      const tiltMs = 260;
+      const returnMs = 300;
+      const delay = moveMs + tiltMs;
+      const totalMove = moveMs + tiltMs + drainMs;
+      const travelAt = moveMs / totalMove;
+      const tiltAt = (moveMs + tiltMs) / totalMove;
+      const neckX = sourceRect.left + sourceRect.width / 2;
+      const neckY = sourceRect.top + 4;
+      const mouthX = targetGlass.left + targetGlass.width / 2;
+      const mouthY = targetGlass.top - 2;
+      const dx = mouthX - neckX;
+      const dy = mouthY - neckY;
+      const travel = 'translate3d(' + dx.toFixed(2) + 'px, ' + dy.toFixed(2) + 'px, 0)';
+      const sourceScale = Math.max(0, Math.min(1, (sourceBefore.length - amount) / sourceBefore.length));
+      const receiveScale = Math.max(0, Math.min(1, destinationBefore / tubes[index].length));
+      let stream = null;
+      let bubbles = null;
+      let returnAnim = null;
+
+      function later(fn, ms) {
+        return window.setTimeout(fn, ms);
+      }
+
+      sourceEl.style.setProperty('--source-scale', String(sourceScale));
+      sourceEl.style.setProperty('--drain-ms', drainMs + 'ms');
+      sourceEl.style.setProperty('--pour-delay', delay + 'ms');
+      targetEl.style.setProperty('--receive-scale', String(receiveScale));
+      targetEl.style.setProperty('--drain-ms', drainMs + 'ms');
+      targetEl.style.setProperty('--pour-delay', delay + 'ms');
+      sourceEl.style.willChange = 'transform';
+      sourceEl.classList.add('is-pouring');
+      targetEl.classList.add('is-receiving');
+      if (board) board.classList.add('is-animating');
+
+      if (targetLiquid) {
+        bubbles = document.createElement('span');
+        bubbles.className = 'water-bubbles';
+        bubbles.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < 3; i += 1) {
+          const bubble = document.createElement('i');
+          bubble.className = 'water-bubble';
+          bubbles.appendChild(bubble);
+        }
+        targetLiquid.appendChild(bubbles);
+      }
+
+      const sourceAnim = sourceEl.animate([
+        { transform: 'translate3d(0, 0, 0) rotate(0deg)' },
+        { transform: travel + ' rotate(0deg)', offset: travelAt },
+        { transform: travel + ' rotate(60deg)', offset: tiltAt },
+        { transform: travel + ' rotate(80deg)' }
+      ], { duration: totalMove, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' });
+
+      function finish() {
+        if (!busy) return;
+        busy = false;
+        if (sourceAnim) sourceAnim.cancel();
+        if (returnAnim) returnAnim.cancel();
+        if (stream) { stream.element.remove(); stream = null; }
+        if (bubbles) { bubbles.remove(); bubbles = null; }
+        sourceEl.classList.remove('is-pouring');
+        targetEl.classList.remove('is-receiving');
+        sourceEl.style.willChange = '';
+        targetEl.style.willChange = '';
+        sourceEl.style.removeProperty('--source-scale');
+        sourceEl.style.removeProperty('--drain-ms');
+        sourceEl.style.removeProperty('--pour-delay');
+        targetEl.style.removeProperty('--receive-scale');
+        targetEl.style.removeProperty('--drain-ms');
+        targetEl.style.removeProperty('--pour-delay');
+        if (board) board.classList.remove('is-animating');
+        render([sourceIndex, index], true);
+        syncCorks();
+      }
+
+      later(function () {
+        stream = createStream(targetGlass, destinationBefore, tubes[index].length, pouredColor, drainMs);
+      }, delay);
+
+      later(function () {
+        if (stream) {
+          stream.animation.cancel();
+          stream.element.remove();
+          stream = null;
+        }
+        if (bubbles) {
+          bubbles.remove();
+          bubbles = null;
+        }
+        syncCorks(index);
+        if (!sourceEl.isConnected) {
+          finish();
+          return;
+        }
+        sourceAnim.cancel();
+        returnAnim = sourceEl.animate([
+          { transform: travel + ' rotate(80deg)' },
+          { transform: 'translate3d(0, 0, 0) rotate(0deg)' }
+        ], { duration: returnMs, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'both' });
+        later(finish, Math.max(returnMs, 350) + 20);
+      }, delay + drainMs);
     }
 
     function chooseTube(index) {
@@ -2518,6 +2632,7 @@
       history.push({ tubes: cloneTubes(tubes), moves: moves });
       const source = tubes[sourceIndex];
       const destination = tubes[index];
+      const sourceBefore = source.slice();
       const destinationBefore = destination.length;
       destination.push.apply(destination, source.splice(source.length - amount, amount));
       moves += 1;
@@ -2525,58 +2640,22 @@
       solved = isSorted(tubes);
       coachEvent('water', 'pour', { moves: moves });
       saveState();
-      render([sourceIndex, index]);
-      const sourceEl = tubesEl.querySelector('[data-index="' + sourceIndex + '"]');
-      const targetEl = tubesEl.querySelector('[data-index="' + index + '"]');
-      const sourceGlass = sourceEl ? sourceEl.querySelector('.water-glass') : null;
+      // Update the destination now, but leave the source showing its pre-pour
+      // level until the bottle returns. A single transform on each liquid does
+      // the drain and the fill, so neither tube has to relayout mid-pour.
+      busy = true;
+      render([index], true);
       const sourceGeometry = cachedTubeGeometry(sourceIndex);
       const targetGeometry = cachedTubeGeometry(index);
-      // A pour is a beat, not a wait: 335ms for one segment up to 560ms for a
-      // full four. The level's win card lands with the last drop instead of
-      // opening over a tube that is still pouring.
-      // Reduced motion has no choreography to show, so it also skips the wait:
-      // render() has already applied the new levels, and holding the tube
-      // tilted with input blocked for half a second would be a pause, not calm.
-      const calm = document.documentElement.getAttribute('data-motion') === 'reduced';
-      const pourMs = Math.min(560, 260 + amount * 75);
-      let drain = null;
-      if (!calm && sourceEl) {
-        sourceEl.style.setProperty('--pour-ms', pourMs + 'ms');
-        if (sourceGlass) {
-          const remainingTop = tubes[sourceIndex].length
-            ? colorOf(tubes[sourceIndex][tubes[sourceIndex].length - 1])
-            : null;
-          drain = document.createElement('span');
-          drain.className = 'water-drain';
-          drain.style.setProperty('--drain', pouredColor.hex);
-          drain.style.setProperty('--drain-deep', pouredColor.deep);
-          drain.style.setProperty('--poured', String(amount));
-          drain.style.setProperty('--fill', String(tubes[sourceIndex].length));
-          if (remainingTop) drain.style.setProperty('--drain-below', remainingTop.hex);
-          sourceGlass.insertBefore(drain, sourceGlass.querySelector('.water-shine'));
-        }
-        sourceEl.classList.add('is-pouring');
-      }
-      if (!calm && targetEl) {
-        targetEl.style.setProperty('--before-fill', String(destinationBefore));
-        targetEl.style.setProperty('--pour-ms', pourMs + 'ms');
-        targetEl.classList.add('is-receiving');
-      }
-      const sourceRect = sourceGeometry ? sourceGeometry.tube : null;
-      const targetRect = targetGeometry ? targetGeometry.tube : null;
-      if (sourceEl && sourceRect && targetRect) {
-        sourceEl.style.setProperty('--pour-tilt',
-          (targetRect.left + targetRect.width / 2 >= sourceRect.left + sourceRect.width / 2 ? 6 : -6) + 'deg');
-      }
-      if (!calm) {
-        pourStream(sourceIndex, index, pouredColor, sourceGeometry, targetGeometry, amount, pourMs);
-        busy = true;
-        window.setTimeout(function () {
-          busy = false;
-          if (sourceEl) sourceEl.classList.remove('is-pouring');
-          if (targetEl) targetEl.classList.remove('is-receiving');
-          if (drain) drain.remove();
-        }, pourMs + 50);
+      const calm = reducedMotion();
+      const drainMs = Math.min(500, 220 + amount * 70);
+      if (calm) {
+        busy = false;
+        render();
+        syncCorks();
+      } else {
+        startPour(sourceIndex, index, sourceGeometry, targetGeometry, pouredColor,
+          sourceBefore, amount, destinationBefore, drainMs);
       }
       if (solved) {
         if (window.MergeCoach) window.MergeCoach.complete('water');
@@ -2640,6 +2719,7 @@
     }
 
     function undo() {
+      if (busy) return;
       cancelAutoNext();
       if (!history.length) {
         status('Nothing to undo yet.', 1700);
@@ -2667,6 +2747,7 @@
 
     undoBtn.addEventListener('click', undo);
     newBtn.addEventListener('click', function () {
+      if (busy) return;
       loadLevel(dailyActive ? dailyLevel : level, dailyActive
         ? 'Daily Sixfold. Same seeded level.'
         : 'Fresh board. Same colours, same calm.');
@@ -2694,7 +2775,7 @@
 
     document.addEventListener('keydown', function (event) {
       if (current !== 'water' || event.defaultPrevented || document.documentElement.classList.contains('sheet-open')) return;
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (busy || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target;
       if (target && target.closest && target.closest('input, textarea, select')) return;
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -2730,11 +2811,11 @@
     // so rebuilding it here painted a screen nobody was looking at — in the
     // middle of the appearance fade that triggered it.
     window.addEventListener('merge:appearance', function () {
-      if (current !== 'water') return;
+      if (current !== 'water' || busy) return;
       render();
     });
     window.addEventListener('resize', function () {
-      render();
+      if (!busy) render();
       window.requestAnimationFrame(measureTubeGeometry);
     });
 

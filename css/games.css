@@ -803,7 +803,7 @@ html[data-theme="dark"] .water-board {
     inset -4px 0 8px -7px rgba(0, 0, 0, 0.22),
     inset 0 -12px 18px -16px rgba(0, 0, 0, 0.35),
     0 10px 14px -14px rgba(0, 0, 0, 0.55);
-  overflow: hidden;
+  overflow: visible;
   transform-origin: 50% 100%;
   transition: transform 180ms var(--ease-spring);
 }
@@ -823,42 +823,6 @@ html[data-theme="dark"] .water-board {
     inset 0 0 0 1px rgba(255, 255, 255, 0.06),
     0 -2px 5px rgba(0, 0, 0, 0.08);
   transform-origin: 50% 100%;
-}
-
-.water-drain {
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  bottom: calc(var(--fill, 0) * 25% - 1px);
-  z-index: 2;
-  height: calc(var(--poured, 1) * 25%);
-  overflow: hidden;
-  border-radius: 1px 1px 0 0;
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.02) 30% 70%, rgba(0, 0, 0, 0.16)),
-    linear-gradient(to top,
-      var(--drain-below, var(--drain)) 0,
-      color-mix(in srgb, var(--drain-below, var(--drain)) 58%, var(--drain)) 3px,
-      var(--drain) 8px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  pointer-events: none;
-  transform-origin: 50% 100%;
-  animation: sourceDrain var(--pour-ms, 400ms) var(--ease-out) both;
-}
-
-.water-drain::before {
-  content: "";
-  position: absolute;
-  top: 1px;
-  left: 0;
-  right: 0;
-  height: 7px;
-  border-radius: 50% 50% 38% 38% / 90% 90% 18% 18%;
-  background:
-    radial-gradient(ellipse at 50% 100%, transparent 0 54%, rgba(255, 255, 255, 0.28) 62%, rgba(255, 255, 255, 0.03) 82%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0) 78%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
-  pointer-events: none;
 }
 
 html[data-theme="dark"] .water-glass {
@@ -976,14 +940,123 @@ html[data-theme="dark"] .water-glass {
   animation: targetPulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-.water-tube.is-pouring .water-glass {
-  transform: translateY(-13px) rotate(var(--pour-tilt, -5deg));
-  animation: waterTip var(--pour-ms, 420ms) var(--ease-out) both;
+.water-board.is-animating,
+.water-board.is-corking { overflow: visible; }
+
+.water-tube.is-pouring {
+  z-index: 46;
+  transform-origin: 50% 4px;
 }
-.water-tube.is-receiving .water-liquid { animation: waterRise var(--pour-ms, 340ms) var(--ease-out) both; }
-.water-tube.is-receiving .water-glass { animation: receivePulse 300ms var(--ease-out); }
-.water-tube.is-receiving .water-seg.water-surface::before { animation: waterSurfaceSettle var(--pour-ms, 340ms) var(--ease-out) both; }
+
+.water-tube.is-pouring .water-liquid {
+  transform-origin: 50% 0;
+  animation: waterSourceDrain var(--drain-ms, 300ms) linear var(--pour-delay, 0ms) both;
+  will-change: transform;
+}
+
+.water-tube.is-receiving .water-liquid {
+  transform-origin: 50% 100%;
+  animation: waterTargetFill var(--drain-ms, 300ms) var(--ease-out) var(--pour-delay, 0ms) both;
+  will-change: transform;
+}
+
+.water-tube.is-receiving .water-glass {
+  animation: receivePulse 300ms var(--ease-out) var(--pour-delay, 0ms);
+}
+
+.water-tube.is-receiving .water-seg.water-surface::before {
+  animation: waterSurfaceSettle var(--drain-ms, 300ms) var(--ease-out) var(--pour-delay, 0ms) both;
+}
+
 .water-tube.is-invalid { animation: tubeShake 300ms var(--ease-out); }
+
+.water-bubbles {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.water-bubble {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.62);
+  opacity: 0;
+  animation: waterBubble var(--drain-ms, 300ms) ease-out var(--pour-delay, 0ms) both;
+}
+
+.water-bubble:nth-child(1) { left: 26%; bottom: 16%; }
+.water-bubble:nth-child(2) { left: 58%; bottom: 26%; animation-delay: calc(var(--pour-delay, 0ms) + 70ms); }
+.water-bubble:nth-child(3) { left: 42%; bottom: 9%; animation-delay: calc(var(--pour-delay, 0ms) + 130ms); }
+
+.water-cork {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  z-index: 7;
+  width: 15px;
+  height: 10px;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(180deg, #d8b07a, #a97845);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 4px -2px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.water-cork-flash {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 6;
+  border-radius: inherit;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.water-tube .water-glass.is-cork-flashing .water-cork-flash {
+  animation: waterCorkFlash 400ms var(--ease-out);
+}
+
+.water-pour-stream {
+  position: fixed;
+  z-index: 45;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--pour-color, #39a9a1);
+  pointer-events: none;
+  transform-origin: 50% 0;
+}
+
+@keyframes waterSourceDrain {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(var(--source-scale, 0)); }
+}
+
+@keyframes waterTargetFill {
+  from { transform: scaleY(var(--receive-scale, 0)); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes waterBubble {
+  0% { opacity: 0; transform: translateY(8px) scale(0.6); }
+  28% { opacity: 0.7; }
+  100% { opacity: 0; transform: translateY(-30px) scale(1.1); }
+}
+
+@keyframes waterCorkFlash {
+  0%, 100% { opacity: 0; }
+  35% { opacity: 0.34; }
+}
 
 .water-tube:focus-visible .water-glass {
   outline: 2px solid var(--ink);
@@ -992,81 +1065,6 @@ html[data-theme="dark"] .water-glass {
 
 .water-tube:active .water-glass { transform: translateY(1px) scale(0.985); }
 .water-tube.is-selected:active .water-glass { transform: translateY(-6px) rotate(-2.5deg) scale(0.985); }
-
-.water-pour-layer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  z-index: 45;
-  pointer-events: none;
-  overflow: visible;
-}
-
-.water-pour-layer path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  animation: waterStream var(--pour-ms, 440ms) cubic-bezier(0.22, 0.75, 0.3, 1) forwards;
-}
-
-/* Avoid a filter layer on an animated SVG stream; the path is already thin
-   enough and the blur cost was visible on desktop during every pour. */
-
-.water-pour-splash,
-.water-pour-ring,
-.water-pour-drop { opacity: 0; }
-
-.water-pour-splash {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: waterSplash var(--pour-ms, 460ms) ease-out forwards;
-}
-
-.water-pour-ring {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: waterRipple var(--pour-ms, 460ms) ease-out forwards;
-}
-
-.water-pour-drop {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: waterDrop 420ms cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
-}
-
-@keyframes waterRipple {
-  0% { opacity: 0.5; transform: scale(0.25); }
-  65% { opacity: 0.16; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.55); }
-}
-
-@keyframes waterDrop {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
-  18% { opacity: 0.9; }
-  52% { opacity: 0.8; transform: translate(var(--drop-x-mid), var(--drop-y-mid)) scale(1); }
-  100% { opacity: 0; transform: translate(var(--drop-x), 12px) scale(0.55); }
-}
-
-@keyframes waterRise {
-  from { clip-path: inset(calc(100% - var(--before-fill, 0) * 25%) 0 0 0); }
-  to { clip-path: inset(0 0 0 0); }
-}
-
-@keyframes sourceDrain {
-  from { transform: scaleY(1); }
-  to { transform: scaleY(0); }
-}
-
-@keyframes waterSplash {
-  0% { opacity: 0.55; transform: scale(0.35); }
-  45% { opacity: 0.5; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.9); }
-}
 
 @keyframes receivePulse {
   0% { transform: scale(0.98); }
@@ -1079,12 +1077,6 @@ html[data-theme="dark"] .water-glass {
   35% { transform: translateY(-1px) scaleX(1.08) skewX(2deg); opacity: 1; }
   65% { transform: translateY(0) scaleX(0.97) skewX(-1deg); opacity: 1; }
   100% { transform: none; opacity: 1; }
-}
-
-@keyframes waterTip {
-  0% { transform: translateY(0) rotate(0deg); }
-  18% { transform: translateY(-15px) rotate(var(--pour-tilt, -5deg)); }
-  100% { transform: translateY(-13px) rotate(var(--pour-tilt, -5deg)); }
 }
 
 @keyframes targetPulse {
@@ -1100,14 +1092,6 @@ html[data-theme="dark"] .water-glass {
   82% { transform: translateX(2px); }
 }
 
-@keyframes waterStream {
-  0% { stroke-dashoffset: 1; opacity: 0; }
-  8% { opacity: 1; }
-  58% { stroke-dashoffset: 0; opacity: 1; }
-  86% { stroke-dashoffset: 0; opacity: 1; }
-  100% { stroke-dashoffset: 0; opacity: 0; }
-}
-
 @media (max-width: 420px) {
   .water-board { padding: 13px 9px 12px; border-radius: 22px; }
   .water-glass { height: clamp(108px, 30vw, 138px); }
@@ -1117,22 +1101,19 @@ html[data-theme="dark"] .water-glass {
 
 html[data-motion="reduced"] .water-glass,
 html[data-motion="reduced"] .water-liquid,
-html[data-motion="reduced"] .water-drain,
 html[data-motion="reduced"] .water-seg,
 html[data-motion="reduced"] .water-seg.water-surface::before,
 html[data-motion="reduced"] .water-tube.is-target::after,
 html[data-motion="reduced"] .water-tube.is-receiving .water-seg.water-surface::before,
 html[data-motion="reduced"] .water-tube.is-invalid { transition: none; animation: none; }
 
-/* The pour rules are two classes deep, so the plain .water-glass/.water-liquid
-   entries above lose to them and the tip, drain and rise kept playing on a
-   reduced-motion device. Name the pouring and receiving states to outrank
-   them. */
-html[data-motion="reduced"] .water-tube.is-pouring .water-glass,
-html[data-motion="reduced"] .water-tube.is-receiving .water-glass,
-html[data-motion="reduced"] .water-tube.is-receiving .water-liquid { animation: none; }
+html[data-motion="reduced"] .water-tube.is-pouring .water-liquid,
+html[data-motion="reduced"] .water-tube.is-receiving .water-liquid,
+html[data-motion="reduced"] .water-tube.is-receiving .water-glass { animation: none; }
 
-html[data-motion="reduced"] .water-pour-layer { display: none; }
+html[data-motion="reduced"] .water-pour-stream,
+html[data-motion="reduced"] .water-bubbles,
+html[data-motion="reduced"] .water-cork-flash { display: none; }
 
 /* ---------- fruit merge ---------- */
 

@@ -649,26 +649,34 @@ test.describe('service worker locale cache', () => {
   });
 });
 
-test('Water Sort pour effects use a real light tint', async ({ page }) => {
+test('Water Sort pours a straight stream in the poured colour', async ({ page }) => {
   await page.goto('/#water');
   await page.waitForSelector('#water-tubes .water-tube');
 
-  const colours = await page.evaluate(() => {
+  await page.evaluate(() => {
     const tubes = document.querySelectorAll('#water-tubes .water-tube');
     tubes[0].click();
     tubes[3].click();
-    const ring = document.querySelector('.water-pour-ring');
-    const drop = document.querySelector('.water-pour-drop');
+  });
+
+  const stream = page.locator('.water-pour-stream');
+  await expect(stream).toBeVisible();
+  const result = await stream.evaluate((element) => {
+    const style = getComputedStyle(element);
     return {
-      ring: ring && ring.getAttribute('stroke'),
-      drop: drop && drop.getAttribute('fill')
+      tag: element.tagName,
+      colour: style.backgroundColor,
+      width: element.getBoundingClientRect().width,
+      splash: document.querySelectorAll('.water-pour-ring, .water-pour-drop, .water-pour-layer').length
     };
   });
 
-  // A missing light tone used to become the literal SVG attribute "undefined",
-  // so the splash ring and droplets painted with no colour at all.
-  expect(colours.ring).toMatch(/^#[0-9a-f]{6}$/i);
-  expect(colours.drop).toMatch(/^#[0-9a-f]{6}$/i);
+  // The old stream was an SVG quad with decorative splash nodes. The pour is
+  // now one straight compositor layer in the colour that is moving.
+  expect(result.tag).toBe('SPAN');
+  expect(result.colour).not.toBe('rgba(0, 0, 0, 0)');
+  expect(result.width).toBeLessThanOrEqual(3);
+  expect(result.splash).toBe(0);
 });
 
 test('an in-progress daily Sudoku resumes after a reload', async ({ page }) => {
