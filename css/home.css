@@ -97,11 +97,13 @@ html[data-theme="dark"] {
 /* The save button answers the tap itself, so the hub never waits on a toast to
    show that something happened: the pill holds a pressed shape while the card
    is drawn, then settles into an ink tab with a tick beside the icon. */
-/* The upload glyph is never faded out: swapping it for the tick left an empty
-   pill whenever the tab's ink fill did not paint, which read as the button
-   vanishing for the whole confirmation. The tick is a badge in the corner
-   instead, and it carries its own page-coloured disc so it stays legible on
-   the ink tab and on the plain one. */
+/* The upload glyph is never faded out and the pill keeps its own colours: the
+   confirmation is the tick badge alone. Recolouring the pill for the done state
+   depended on its background painting, and a WebView with a stalled transition
+   can hold that fill at the old value for the whole hold, leaving an empty
+   outline. The badge carries its own ink disc and page-coloured tick, so it
+   reads on the plain pill in every theme, and the glyph stays visible behind
+   it. */
 .hub-share .share-icon {
   transition: opacity 130ms var(--ease-out), transform 140ms var(--ease-out);
 }
@@ -114,9 +116,9 @@ html[data-theme="dark"] {
   height: 15px;
   padding: 2px;
   border-radius: 50%;
-  background: var(--page);
-  color: var(--ink);
-  box-shadow: 0 0 0 1px var(--ink);
+  background: var(--ink);
+  color: var(--page);
+  box-shadow: 0 0 0 1.5px var(--page);
   opacity: 0;
   transform: scale(0.55);
   pointer-events: none;
@@ -131,8 +133,6 @@ html[data-theme="dark"] {
 
 .hub-share[data-save="done"] {
   border-color: var(--ink);
-  background: var(--ink);
-  color: var(--page);
   animation: shareSaved 280ms var(--ease-out);
 }
 
