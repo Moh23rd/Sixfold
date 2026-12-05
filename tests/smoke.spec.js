@@ -368,9 +368,6 @@ test('every added language switches from settings and persists', async ({ page }
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
     const today = await page.evaluate(() => SixfoldI18n.t('Today'));
-    // t() hands back the English key when a catalogue is missing the entry, so
-    // the label comparison below would read that fallback as agreement.
-    expect(today, locale + ' today label').not.toBe('Today');
     await expect(page.locator('#daily-today')).toHaveText(today);
     expect(await page.evaluate(() => localStorage.getItem('sixfold.locale.v1'))).toBe(locale);
 
@@ -482,10 +479,7 @@ test.describe('service worker locale cache', () => {
       if (!response.ok) throw new Error('Probe asset is missing');
       await response.blob();
     }, probe);
-    // A URL outside the runtime allowlist never reaches a cache write — the
-    // fetch handler returns it untouched (`if (!cacheable) return fetch(request)`)
-    // — and reading the blob above is that handler finishing, so there is
-    // nothing left to wait out.
+    await page.waitForTimeout(400);
 
     const paths = await page.evaluate(async () => {
       const paths = [];
@@ -527,13 +521,7 @@ test.describe('service worker locale cache', () => {
     // turn into offline cache entries for a Japanese reader.
     await page.locator('#appearance').click();
     await page.locator('#language-picker summary').click();
-    // The picker paints every language name in its own script, so opening it
-    // starts the other faces' downloads. Wait for one of those requests instead
-    // of assuming half a second is long enough for them to begin.
-    await page.waitForFunction(() => performance.getEntriesByType('resource').some((entry) => {
-      const path = new URL(entry.name).pathname;
-      return path.indexOf('/fonts/sixfold-') === 0 && path !== '/fonts/sixfold-jp.woff2';
-    }));
+    await page.waitForTimeout(500);
     await expect.poll(scriptFonts).toEqual(['/fonts/sixfold-jp.woff2']);
 
     await page.evaluate(() => localStorage.setItem('sixfold.locale.v1', 'en'));

@@ -937,8 +937,6 @@
     const time = state.elapsed;
     if (dailyKey && window.SixfoldDaily) {
       window.SixfoldDaily.complete('sudoku', { time: time, hints: state.hints, mistakes: state.mistakes || 0 }, dailyKey);
-    } else if (window.SixfoldProfile && window.SixfoldProfile.recordPlay) {
-      window.SixfoldProfile.recordPlay('sudoku');
     }
     const previous = bestFor(difficulty);
     stats.played += 1;
@@ -1003,9 +1001,6 @@
         (best ? ' · best ' + formatTime(best) : '') +
         (state.mistakes ? ' · ' + state.mistakes + ' mistake' + (state.mistakes === 1 ? '' : 's') : '');
     }
-    // The picture the Save button writes is on the card, drawn from the same
-    // facts, so the reader sees it before tapping.
-    if (window.MergeShare && window.MergeShare.preview) window.MergeShare.preview(resultEl, shareCard(solveFacts()));
     if (resultNew && document.body.dataset.screen === 'sudoku') resultNew.focus({ preventScroll: true });
   }
 
@@ -1285,37 +1280,23 @@
 
   /* ---------- sharing ---------- */
 
-  // The facts the card and its picture share, read from the finished puzzle.
-  function solveFacts() {
+  function sharePuzzle() {
     const time = state.solved ? state.elapsed : Math.round(currentElapsed());
+    const label = LEVELS[difficulty].label;
     const hintWord = function (key) {
       return window.SixfoldI18n ? window.SixfoldI18n.t(key) : key;
     };
-    return {
-      time: time,
-      label: LEVELS[difficulty].label,
-      hintText: state.hints
-        ? formatNumber(state.hints) + ' ' + hintWord(state.hints === 1 ? 'Hint' : 'Hints')
-        : hintWord('No hints')
-    };
-  }
-
-  function shareCard(facts) {
-    const accent = window.MergeTheme && window.MergeTheme.colour ? window.MergeTheme.colour('#efb07a') : '#efb07a';
-    return {
-      game: 'Sudoku', number: '02', kind: 'LOGIC', title: dailyKey ? 'Daily Sudoku' : 'Sudoku',
-      score: formatTime(facts.time), label: 'TIME',
-      meta: dailyKey ? [prettyDaily(dailyKey), facts.label, facts.hintText] : [facts.label, facts.hintText],
-      accent: accent
-    };
-  }
-
-  function sharePuzzle() {
-    const facts = solveFacts();
+    const hintText = state.hints
+      ? formatNumber(state.hints) + ' ' + hintWord(state.hints === 1 ? 'Hint' : 'Hints')
+      : hintWord('No hints');
     const dailyText = dailyKey ? 'Daily Sixfold ' + prettyDaily(dailyKey) + ': ' : '';
-    const message = dailyText + 'I solved a ' + facts.label + ' Sudoku in ' + formatTime(facts.time) + ' with ' + facts.hintText + '. Can you?';
+    const message = dailyText + 'I solved a ' + label + ' Sudoku in ' + formatTime(time) + ' with ' + hintText + '. Can you?';
+    const accent = window.MergeTheme && window.MergeTheme.colour ? window.MergeTheme.colour('#efb07a') : '#efb07a';
     if (window.MergeShare && window.MergeShare.result) {
-      window.MergeShare.result('Sudoku', message, shareCard(facts));
+      window.MergeShare.result('Sudoku', message, {
+        game: 'Sudoku', number: '02', kind: 'LOGIC', title: dailyKey ? 'Daily Sudoku' : 'Sudoku',
+        score: formatTime(time), label: 'TIME', meta: dailyKey ? [prettyDaily(dailyKey), label, hintText] : [label, hintText], accent: accent
+      });
     }
   }
 

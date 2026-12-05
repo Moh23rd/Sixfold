@@ -1,6 +1,6 @@
 /* Offline cache for Sixfold. Bump VERSION whenever the assets change. */
 // 6.0 release.
-const VERSION = 'sixfold-6.1.0';
+const VERSION = 'sixfold-6.0.0';
 // A build reuses the cache name so an installed app keeps its offline shell.
 // The staging cache is only visible during install; it never serves a page.
 const STAGING = VERSION + '-install';
@@ -15,27 +15,27 @@ const ASSET = '5.0.1';
 // Haptics has its own suffix: its patterns change without touching the other
 // shared-baseline scripts, and an installed app must pick the new pulse up.
 const HAPTICS_JS = '6.0.20';
-const SHARE_CARD = '5.3.10';
-const STYLE_ASSET = '5.5.5';
+const SHARE_CARD = '5.3.5';
+const STYLE_ASSET = '5.4.7';
 const FONT_ASSET = '5.0.2';
-const THEME_JS = '6.1.2';
+const THEME_JS = '6.0.27';
 const OVERSCROLL_JS = '6.0.5';
-const GAME_CODE = '5.3.10';
-const WORDLE_CODE = '5.3.5-wordle';
-const SUDOKU_GAME_CODE = '5.3.7';
+const GAME_CODE = '5.3.5';
+const WORDLE_CODE = '5.3.4-wordle';
+const SUDOKU_GAME_CODE = '5.3.5';
 const LOCALE_FONT = '5.1.4';
-const GAMES_CSS = '5.3.40';
-const POLISH_CSS = '4.0.17';
-const GAMES_JS = '5.6.14';
-const SUDOKU_CSS = '4.0.9';
-const V5_CSS = '5.6.15';
-const EDGE_CSS = '1.0.0';
-const HOME_CSS = '4.2.20';
+const GAMES_CSS = '5.3.19';
+const POLISH_CSS = '4.0.11';
+const GAMES_JS = '5.5.11';
+const SUDOKU_CSS = '4.0.6';
+const V5_CSS = '5.6.10';
+const BLUR_CSS = '1.4.1';
+const HOME_CSS = '4.1.16';
 const DAILY_CODE = '5.4.7';
-const PROFILE_CODE = '1.0.1';
-const BADGES_CODE = '1.1.2';
+const PROFILE_CODE = '1.0.0';
+const BADGES_CODE = '1.1.1';
 const GAUNTLET_CODE = '1.0.3';
-const I18N_CODE = '6.1.5';
+const I18N_CODE = '6.0.12';
 
 // Runtime assets are deliberately small. The shell is protected separately,
 // so this budget caps everything the app can add after install.
@@ -98,7 +98,7 @@ const SHELL = [
   './css/polish.css?v=' + POLISH_CSS,
   './css/sudoku.css?v=' + SUDOKU_CSS,
   './css/v5.css?v=' + V5_CSS,
-  './css/edge-glass.css?v=' + EDGE_CSS,
+  './css/progressive-blur.css?v=' + BLUR_CSS,
   './js/settings.js?v=5.4.1',
   './js/sudoku.js?v=' + SUDOKU_GAME_CODE,
   './js/games.js?v=' + GAMES_JS,
@@ -111,7 +111,7 @@ const SHELL = [
   // active catalog; i18n.js warms that catalog after the worker controls it.
   './i18n/i18n-locale.js?v=' + I18N_CODE,
   './i18n/i18n.js?v=' + I18N_CODE,
-  './js/native.js?v=5.3.4',
+  './js/native.js?v=5.2.2',
   './js/wordle-loader.js?v=' + WORDLE_CODE,
   // The hidden word game is loaded on demand, but it still belongs in the
   // offline shell so unlocking it works with no connection. The active locale
@@ -119,14 +119,14 @@ const SHELL = [
   './js/wordle-words.js?v=' + WORDLE_CODE,
   './i18n/wordle-i18n.js?v=' + WORDLE_CODE,
   './js/wordle.js?v=' + WORDLE_CODE,
-  './icons/icon-180.png?v=6.1.3',
-  './icons/icon-192.png?v=6.1.3',
+  './icons/icon-180.png?v=6.0.3',
+  './icons/icon-192.png?v=6.0.3',
   // The boot splash draws the mark at up to 152 CSS px; its own 456px WebP
   // keeps that crisp at 3x for about 8 KiB.
-  './icons/mark-456.webp?v=6.1.3',
+  './icons/mark-456.webp?v=6.0.3',
   // The 512px and 1024px icons are install/manifest art, not shell UI. The
-  // manifest fetches them when needed; keeping the large icon art out of the
-  // offline shell leaves room for the sixfold scripts and fonts.
+  // manifest fetches them when needed; keeping the large gradient art out of
+  // the offline shell leaves room for the sixfold scripts and fonts.
   './fonts/google-sans-flex.woff2?v=' + FONT_ASSET
 ];
 

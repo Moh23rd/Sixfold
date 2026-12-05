@@ -124,9 +124,6 @@ async function setPreferences(page, theme, locale) {
      ends        also record when that class goes away, as `endedAt`
      animation   instead: the animation whose start is the moment
      scope       animation only: only starts inside this element count
-     attribute   instead: the attribute whose write is the moment, for a paint
-                 that is a style write rather than a class (the hub's stretch
-                 transform, which is set inside the touch handler)
      keep        fields sampled at that first occurrence, as
                  { name, pick, from, class }
                  pick: 'class', 'hasClass', 'animation', 'transform', 'running'
@@ -177,24 +174,6 @@ function transientRecorder() {
         if (event.animationName !== spec.animation) return;
         if (spec.scope && !event.target.closest(spec.scope)) return;
         hit(event.target);
-      });
-      return;
-    }
-
-    if (spec.attribute) {
-      // A style write is the paint: the stretch handlers set the transform
-      // synchronously inside the touch event, so the mutation is the frame the
-      // gesture produced, and it is gone by the time a later reading looks.
-      new MutationObserver((mutations) => {
-        const target = document.querySelector(spec.selector);
-        if (!target) return;
-        for (const mutation of mutations) {
-          if (mutation.target === target) hit(target);
-        }
-      }).observe(document, {
-        attributes: true,
-        attributeFilter: [spec.attribute],
-        subtree: true
       });
       return;
     }
@@ -260,70 +239,7 @@ async function holdCover(page) {
     await new Promise((resolve) => setTimeout(resolve, 720));
     piece.dispatchEvent(new PointerEvent('pointerup', at));
   });
-  // The hold either opens the reveal, or — on a profile that already found the
-  // hidden game — goes straight to Wordle. Both are states the callers wait on
-  // next; this used to be a 360 ms guess at which one arrives.
-  await page.waitForSelector('#hidden-reveal.is-open, body[data-screen="wordle"]', { timeout: 5000 });
-}
-
-// A screenshot's red channel, row by row. Playwright returns a PNG and the repo
-// has no image decoder as a dependency, so the ramp test reads the one format
-// it gets: 8-bit RGB/RGBA, the filters Chromium's encoder emits.
-function pngGrey(buffer) {
-  const zlib = require('node:zlib');
-  let pos = 8;
-  let width = 0;
-  let height = 0;
-  let bitDepth = 0;
-  let colorType = 0;
-  const idat = [];
-  while (pos < buffer.length) {
-    const length = buffer.readUInt32BE(pos);
-    const type = buffer.toString('ascii', pos + 4, pos + 8);
-    const data = buffer.subarray(pos + 8, pos + 8 + length);
-    if (type === 'IHDR') {
-      width = data.readUInt32BE(0);
-      height = data.readUInt32BE(4);
-      bitDepth = data[8];
-      colorType = data[9];
-    } else if (type === 'IDAT') {
-      idat.push(data);
-    }
-    pos += 12 + length;
-  }
-  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
-  if (bitDepth !== 8 || !channels) throw new Error(`unsupported PNG ${bitDepth}-bit type ${colorType}`);
-  const raw = zlib.inflateSync(Buffer.concat(idat));
-  const stride = width * channels;
-  const grey = Buffer.alloc(width * height);
-  let previous = Buffer.alloc(stride);
-  let read = 0;
-  for (let y = 0; y < height; y += 1) {
-    const filter = raw[read];
-    read += 1;
-    const line = Buffer.from(raw.subarray(read, read + stride));
-    read += stride;
-    for (let x = 0; x < stride; x += 1) {
-      const a = x >= channels ? line[x - channels] : 0;
-      const b = previous[x];
-      const c = x >= channels ? previous[x - channels] : 0;
-      let value = line[x];
-      if (filter === 1) value += a;
-      else if (filter === 2) value += b;
-      else if (filter === 3) value += (a + b) >> 1;
-      else if (filter === 4) {
-        const p = a + b - c;
-        const pa = Math.abs(p - a);
-        const pb = Math.abs(p - b);
-        const pc = Math.abs(p - c);
-        value += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-      }
-      line[x] = value & 0xff;
-    }
-    for (let x = 0; x < width; x += 1) grey[y * width + x] = line[x * channels];
-    previous = line;
-  }
-  return { width, height, grey };
+  await page.waitForTimeout(360);
 }
 
 module.exports = {
@@ -338,6 +254,5 @@ module.exports = {
   openLanguagePicker,
   chooseLocale,
   setPreferences,
-  holdCover,
-  pngGrey
+  holdCover
 };

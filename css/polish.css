@@ -236,8 +236,8 @@ html[data-theme="dark"] #wordle {
 }
 
 .wordle-tile.is-revealing {
-  animation: wordleFlip 380ms var(--ease-out) both;
-  animation-delay: calc(var(--i) * 50ms);
+  animation: wordleFlip 480ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 82ms);
 }
 
 @keyframes wordleType {
@@ -261,7 +261,7 @@ html[data-theme="dark"] #wordle {
   80% { transform: translateX(2px); }
 }
 
-.wordle-row.is-shaking { animation: wordleShake 300ms var(--ease-out); }
+.wordle-row.is-shaking { animation: wordleShake 340ms ease-out; }
 
 .wordle-status { min-height: 17px; }
 
@@ -367,7 +367,7 @@ html[data-theme="dark"] #wordle {
 }
 
 .wordle-key:hover { background: color-mix(in srgb, var(--wordle-key) 70%, var(--card)); }
-.wordle-key:active { transform: translateY(1px) scale(0.97); transition-duration: var(--motion-tap); }
+.wordle-key:active { transform: translateY(1px) scale(0.97); }
 .wordle-key:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 .wordle-key--wide {
@@ -426,10 +426,7 @@ html[data-theme="dark"] #wordle {
 
 .wordle-result {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   display: grid;
   place-items: center;
   padding: 10px;
@@ -691,10 +688,7 @@ html[data-theme="dark"] .sheet-card .wipe-open:hover {
      other result dialogs. */
   .fruit-over {
     position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    inset: 0;
     padding: 16px;
     z-index: 240;
   }
@@ -808,7 +802,6 @@ html[data-theme="dark"] .sheet-card .wipe-open:hover {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "stamp stamp"
-    "preview preview"
     "body body"
     "next share";
   align-items: center;
@@ -831,14 +824,6 @@ html[data-theme="dark"] .sheet-card .wipe-open:hover {
 
 .play-feedback .play-win > .win-stamp {
   grid-area: stamp;
-  justify-self: center;
-  margin: 0 0 2px;
-}
-
-/* The picture the Save button writes sits above the sentence, so the whole
-   card reads as the thing that will be saved. */
-.play-feedback .play-win > .result-preview {
-  grid-area: preview;
   justify-self: center;
   margin: 0 0 2px;
 }
@@ -907,10 +892,7 @@ html[data-theme="dark"] .sheet-card .wipe-open:hover {
 }
 
 .play-feedback .play-win.has-win::before {
-  top: 0;
-  right: 0;
-  bottom: auto;
-  left: 0;
+  inset: 0 0 auto 0;
   width: auto;
   height: 4px;
   background: linear-gradient(90deg,
@@ -1052,7 +1034,7 @@ html[data-motion="full"].home-ready .home-grid .home-game:nth-child(6) { animati
 }
 
 .wordle-result.is-revealed .wordle-result-card {
-  animation: wordleResultIn 320ms var(--ease-spring) both;
+  animation: wordleResultIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes wordleVeilIn {
@@ -1075,10 +1057,7 @@ html.hidden-reveal-open body {
 
 .hidden-reveal {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   z-index: 1100;
   display: grid;
   place-items: center;
@@ -1093,10 +1072,7 @@ html.hidden-reveal-open body {
 
 .hidden-reveal-scrim {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   background: color-mix(in srgb, var(--page) 70%, transparent);
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
@@ -1121,10 +1097,7 @@ html.hidden-reveal-open body {
 .hidden-reveal-card::before {
   content: "";
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: auto;
-  left: 0;
+  inset: 0 0 auto;
   height: 4px;
   border-radius: 22px 22px 0 0;
   background: linear-gradient(90deg, #f3ecdf, #ee9563, #e7c364, #efb07a, #ec7c55, #e85f3b);
@@ -1384,10 +1357,10 @@ html.home-build .home-six-caption { animation-delay: 340ms; }
    Low-end mode
    --------------------------------------------------------------------------
    `html.perf-lite` is set before the first paint by the inline script in
-   index.html when the reader asked to save data, or asked for the light path
-   with `?perf=lite`. Memory and thread counts no longer choose it: a phone that
-   can composite keeps its glass. It keeps every shape, colour and spacing; it
-   only drops the full-screen backdrop blurs and the blurred arrival.
+   index.html when the phone reports 2 GB of memory or fewer, four threads or
+   fewer, or a data saver. It keeps every shape, colour and spacing; it only
+   drops the full-screen backdrop blurs and the blurred arrival, which are the
+   effects a weak GPU cannot composite at 60fps.
    ========================================================================== */
 
 html.perf-lite .overlay,

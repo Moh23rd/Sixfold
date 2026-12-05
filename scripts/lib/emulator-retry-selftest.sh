@@ -14,9 +14,7 @@
 # assertion quotes this line in its failure. A memory kill is used because the
 # CI rows run the AOSP image, which has no GMS provider that could die under
 # the app; the classifier treats both records as the same platform removal.
-# The record names this fixture, so the warnings it produces on a green row are
-# not read as a real kill the platform made during the run.
-: "${SMOKE_FAKE_KILL:=11-27 06:37:00.702   523  1792 I ActivityManager: Killing 2721:io.github.moh23rd.sixfold/u0a192 (adj 0): low memory (retry self-test fixture)}"
+: "${SMOKE_FAKE_KILL:=11-27 06:37:00.702   523  1792 I ActivityManager: Killing 2721:io.github.moh23rd.sixfold/u0a192 (adj 0): low memory}"
 export SMOKE_FAKE_KILL
 
 # retry_selftest_prepare <work-dir> <real-adb>

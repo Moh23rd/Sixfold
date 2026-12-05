@@ -10,31 +10,6 @@
   --home-stage: color-mix(in srgb, var(--page) 82%, var(--t2));
   --home-accent-ink: #211d18;
   --home-hard: rgba(59, 56, 51, 0.15);
-
-  /* What the hub's cover thumbnails paint with. The pair mirrors the page and
-     the tile ramp until theme.js writes the fixed Warm ramp for the wallpaper
-     palette, which is chosen for the page rather than for the artwork. */
-  --cover-page: var(--page);
-  --cover-panel: var(--panel);
-  --cover-t2: var(--t2);
-  --cover-t4: var(--t4);
-  --cover-t8: var(--t8);
-  --cover-t16: var(--t16);
-  --cover-t32: var(--t32);
-  --cover-t64: var(--t64);
-  --cover-t128: var(--t128);
-  --cover-t256: var(--t256);
-  --cover-t512: var(--t512);
-  --cover-t1024: var(--t1024);
-  --cover-t2048: var(--t2048);
-  --cover-g1: var(--g1);
-  --cover-g2: var(--g2);
-  --cover-g3: var(--g3);
-  --cover-g4: var(--g4);
-  --cover-g5: var(--g5);
-  --cover-g6: var(--g6);
-  --cover-g7: var(--g7);
-  --cover-ink-tile-low: var(--ink-tile-low);
 }
 
 html[data-theme="dark"] {
@@ -49,7 +24,7 @@ html[data-theme="dark"] {
 
 .hub-shell {
   width: min(100%, 1000px);
-  padding-top: max(var(--edge-gutter-top), calc(var(--sa-top) + clamp(18px, 3.6vw, 30px)));
+  padding-top: max(var(--pb-gutter-top), calc(var(--sa-top) + clamp(18px, 3.6vw, 30px)));
   padding-right: calc(var(--sa-right) + clamp(16px, 3.8vw, 36px));
   padding-bottom: calc(var(--sa-bottom) + 22px);
   padding-left: calc(var(--sa-left) + clamp(16px, 3.8vw, 36px));
@@ -94,99 +69,6 @@ html[data-theme="dark"] {
 
 .hub-share:active { transform: scale(0.95); }
 
-/* The save button answers the tap itself, so the hub never waits on a toast to
-   show that something happened: the pill holds a pressed shape while the card
-   is drawn, then settles into an ink tab with a tick beside the icon. */
-/* The done state's ink tab is painted by a child, never by the button's own
-   background: a WebView can hold that background transition at its old value
-   for the whole hold, which left an empty outline with only the tick showing.
-   The fill is a sibling layer under the glyph, so it composites on its own and
-   the glyph keeps its full opacity throughout. */
-.hub-share .share-fill {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  border-radius: inherit;
-  background: var(--ink);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 150ms var(--ease-out);
-}
-
-.hub-share .share-icon {
-  position: relative;
-  z-index: 1;
-  transition: opacity 130ms var(--ease-out), transform 140ms var(--ease-out);
-}
-
-.hub-share .share-check {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  z-index: 2;
-  width: 15px;
-  height: 15px;
-  padding: 2px;
-  border-radius: 50%;
-  background: var(--page);
-  color: var(--ink);
-  box-shadow: 0 0 0 1.5px var(--ink);
-  opacity: 0;
-  transform: scale(0.55);
-  pointer-events: none;
-  transition: opacity 110ms var(--ease-out),
-    transform 190ms cubic-bezier(0.2, 0.9, 0.3, 1.35);
-}
-
-.hub-share[data-save="busy"] {
-  transform: scale(0.9);
-}
-
-/* The pressed tint rides the same child layer as the done tab: the button's own
-   background is the paint the WebView can stall, so neither state asks it to
-   change. Only opacity moves, and the fill's colour swaps underneath it. */
-.hub-share[data-save="busy"] .share-fill {
-  background: var(--home-faint);
-  opacity: 1;
-}
-
-.hub-share[data-save="done"] {
-  border-color: var(--ink);
-  color: var(--page);
-  animation: shareSaved 280ms var(--ease-out);
-}
-
-/* The tab's own ring covers the button border, which the same stalled paint path
-   can leave at its resting colour: a 1px ink shadow spreads over that hairline
-   so the tab reads as one solid shape instead of a fill inside a pale halo. */
-.hub-share[data-save="done"] .share-fill {
-  opacity: 1;
-  box-shadow: 0 0 0 1px var(--ink);
-}
-
-.hub-share[data-save="done"] .share-check { opacity: 1; transform: scale(1); }
-
-.hub-share[data-save="error"] {
-  border-color: var(--warn);
-  color: var(--warn);
-}
-
-@keyframes shareSaved {
-  0% { transform: scale(0.9); }
-  60% { transform: scale(1.06); }
-  100% { transform: scale(1); }
-}
-
-html[data-motion="reduced"] .hub-share,
-html[data-motion="reduced"] .hub-share .share-fill,
-html[data-motion="reduced"] .hub-share .share-icon,
-html[data-motion="reduced"] .hub-share .share-check {
-  animation: none;
-  transition: none;
-}
-
 .hub-focus {
   width: 38px;
   height: 38px;
@@ -201,7 +83,6 @@ html[data-motion="reduced"] .hub-share .share-check {
   color: var(--ink);
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out);
 }
 
 .hub-focus[hidden] { display: none; }
@@ -777,50 +658,8 @@ html.perf-lite .home-ticker-track { animation: none; transform: none; }
   margin-top: 16px;
 }
 
-/* One short line under the collection: the arrangement is invisible until
-   someone holds a card, so it has to say so once. */
-.home-arrange-hint {
-  margin: 10px 2px 0;
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.4;
-  text-align: right;
-}
-
-/* The way back, on the same line that announces the arrangement. It is only
-   in the page while the reader's own order is: a reset that does nothing is
-   worse than no reset. */
-.home-arrange-reset {
-  margin-left: 6px;
-  padding: 2px 7px;
-  border: 1px solid var(--home-rule);
-  border-radius: 999px;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
-}
-
-.home-arrange-reset[hidden] { display: none; }
-.home-arrange-reset:hover { background: var(--card); }
-.home-arrange-reset:active { transform: scale(0.96); }
-html[data-motion="reduced"] .home-arrange-reset { transition: none; }
-
 .home-game {
   --game-accent: var(--six-1);
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -854,83 +693,6 @@ html[data-motion="reduced"] .home-arrange-reset { transition: none; }
 .home-game:active {
   transform: translateY(0);
   box-shadow: 0 2px 0 var(--home-hard);
-}
-
-/* The hub's own controls answer in the tap token and release on their own
-   curve, the same way the game controls do; see the motion tokens. Nothing
-   here declares transition properties: polish.css already gives these controls
-   their full-motion duration over the default `all`, so naming two properties
-   here would drop the box-shadow and border colour eases they had. The
-   [data-motion="full"] prefix is what lets the press outrank that rule. */
-html[data-motion="full"] .home-cta:active,
-html[data-motion="full"] .home-surprise:active,
-html[data-motion="full"] .hub-share:active,
-html[data-motion="full"] .hub-look:active,
-html[data-motion="full"] .home-game:active,
-html[data-motion="full"] .home-arrange-reset:active,
-html[data-motion="full"] .home-game:active .home-game-stage {
-  transition-duration: var(--motion-tap);
-}
-
-/* Touch-and-hold arrangement: the lifted card leaves the paper and follows the
-   finger, and the five behind it step aside with transforms. The inline
-   transform on the lifted card wins over hover and press. */
-.home-game.is-lifted,
-.home-game.is-lifted:hover,
-.home-game.is-lifted:active {
-  /* Fixed, not relative: the card leaves the grid's flow entirely, so the
-     placeholder alone decides the layout and the card can follow the pointer
-     without the grid pushing against it. */
-  position: fixed;
-  z-index: 60;
-  margin: 0;
-  transform-origin: center;
-  cursor: grabbing;
-  border-color: var(--ink);
-  box-shadow:
-    0 20px 34px -14px rgba(0, 0, 0, 0.38),
-    0 3px 0 var(--home-hard);
-  animation: none;
-  transition: none;
-  /* The card follows the document, not the finger's hit testing: leaving it
-     hit-testable made it eat the hover and press styles of whatever it passed
-     over and, on Android, kept the long-press menu alive. */
-  pointer-events: none;
-  touch-action: none;
-}
-
-/* The slot a lifted card leaves behind. Invisible, but it holds the row, so
-   the grid never reflows around the finger. */
-.home-game-ghost {
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
-  pointer-events: none;
-}
-
-/* A card on its way back into its slot keeps its elevation until it lands. */
-.home-game.is-settling {
-  position: relative;
-  z-index: 5;
-  border-color: var(--ink);
-  box-shadow:
-    0 20px 34px -14px rgba(0, 0, 0, 0.38),
-    0 3px 0 var(--home-hard);
-}
-
-/* The covers are a touch translucent so the page shows through them; off the
-   grid that same transparency reads as a broken card over its neighbours, so
-   the lifted one gets the page painted behind it first. */
-.home-game.is-lifted::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--page);
 }
 
 .home-game:focus-visible {
@@ -983,34 +745,6 @@ html[data-motion="full"] .home-game:active .home-game-stage {
   flex: none;
   padding: 8px;
   background: var(--game-accent);
-  /* A cover is a thumbnail of a game, not a window onto the page. The wallpaper
-     palette keeps its page tint but leaves these covers on the fixed Warm ramp
-     (theme.js writes the pair), so six games do not collapse into one hue; the
-     stage and the panels behind it come from the untinted base for the same
-     reason. Every other palette paints the cover exactly as it paints the
-     board. */
-  --page: var(--cover-page);
-  --panel: var(--cover-panel);
-  --t2: var(--cover-t2);
-  --t4: var(--cover-t4);
-  --t8: var(--cover-t8);
-  --t16: var(--cover-t16);
-  --t32: var(--cover-t32);
-  --t64: var(--cover-t64);
-  --t128: var(--cover-t128);
-  --t256: var(--cover-t256);
-  --t512: var(--cover-t512);
-  --t1024: var(--cover-t1024);
-  --t2048: var(--cover-t2048);
-  --g1: var(--cover-g1);
-  --g2: var(--cover-g2);
-  --g3: var(--cover-g3);
-  --g4: var(--cover-g4);
-  --g5: var(--cover-g5);
-  --g6: var(--cover-g6);
-  --g7: var(--cover-g7);
-  --ink-tile-low: var(--cover-ink-tile-low);
-  --home-stage: color-mix(in srgb, var(--cover-page) 82%, var(--t2));
 }
 
 .home-game-stage {
@@ -1431,7 +1165,6 @@ html[dir="rtl"] .home-game:hover .home-game-play::after { transform: translateX(
 }
 
 html[data-motion="reduced"] .hub-share,
-html[data-motion="reduced"] .hub-focus,
 html[data-motion="reduced"] .hub-look,
 html[data-motion="reduced"] .home-cta,
 html[data-motion="reduced"] .home-surprise,

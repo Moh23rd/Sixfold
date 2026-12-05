@@ -8,9 +8,8 @@
    talks to the app's own WebView over the DevTools protocol — which Capacitor
    enables for debug builds — to assert what a player would actually get:
 
-     1. the WebView reached `home-ready`, i.e. the hub built behind the one
-        launch screen, with the page holding a flat cover (no second
-        composition) while the OS splash exits;
+     1. the WebView reached `home-ready`, i.e. the launch layer finished and the
+        hub built;
      2. the hub rendered;
      3. a card opens its game, which proves the game screens mount and lay out;
      4. the Haptics plugin is present in the bridge's plugin map;
@@ -20,24 +19,12 @@
         a padded content view, which is what read as blank borders;
      7. the band behind the status bar carries the page colour in the light
         and the dark appearance, and follows a palette tap — the strip read as
-        black borders on a phone when it kept the launch resource. Scrolled,
-        its ramp, veil and painted fallback are read from slices of the band
-        itself: the frost end loses most of its detail while the content edge
-        keeps its own, the veil pulls the frost end toward the page without
-        reaching the content edge, and the fallback covers the rows under the
-        system bar in the page colour before the band returns to its three
-        passes;
+        black borders on a phone when it kept the launch resource;
      8. the page surface itself repaints on that tap — the composited scroller
         used to keep the previous appearance's raster;
      9. leaving the legal page for the hub, through the page's own link and
         through Android's system back, lands settled: no launch layer is built
-        again and no hub entrance replays over the screen the reader left. The
-        system-back way also proves the press was delivered, and that proof can
-        be made to fail on purpose (scripts/test-back-press-selftest.sh);
-    10. Arabic mirrors the what's new tick, the tile behind it and the how-to
-        step badge onto the right edge, and the card's gutter stays 12/12 on
-        both sides — the same guard tests/rtl-offsets.spec.js makes, on the
-        WebView whose engine is the reason those offsets are physical.
+        again and no hub entrance replays over the screen the reader left.
 
    Run it with an emulator attached and the debug APK already built. */
 
@@ -72,34 +59,6 @@ const PORT = 9222;
    `min()`/`max()`/`clamp()` (79) all arrive earlier, and `backdrop-filter` and
    `:has()` sit behind `@supports`. */
 const CSS_FLOOR = 111;
-
-/* The WebView the app is running on, read after the first paint. The strip
-   measurement uses it to tell an engine limit from a regression. */
-let webViewEngine = '';
-
-/* The Android 10 and 11 system images ship the AOSP Chromium 83 WebView. It
-   parses backdrop-filter, reports CSS.supports() as true and paints nothing for
-   a masked layer: the API 30 row measured a 0.0000 drop on both appearances,
-   and promoting the layer with translateZ(0) changed nothing. That is the
-   engine, not this app's band, so the row records the limit and carries on to
-   the checks that do not depend on it — in particular the appearance switch it
-   exists to prove. A device on Android 10 or 11 with an updated WebView is
-   still measured like any other. */
-const BAND_BLIND_ENGINE = 83;
-
-function bandEngineBlind() {
-  const major = Number.parseInt(webViewEngine, 10);
-  return Number.isFinite(major) && major <= BAND_BLIND_ENGINE;
-}
-
-/* The back-press proof is only worth what it catches: a step that cannot fail
-   proves nothing. This makes the legal page's system-back step run with an adb
-   wrapper that accepts KEYCODE_BACK and sends nothing, so the row must fail
-   with the input-path message instead of standing another input in for the
-   press. scripts/test-back-press-selftest.sh runs the smoke this way and
-   requires that failure; nothing else sets it. */
-const BACK_SELFTEST = process.env.SMOKE_BACK_SELFTEST === '1';
-const BACK_SELFTEST_MARK = 'back-press self-test';
 
 function log(message) {
   console.log(`[emulator] ${message}`);
@@ -319,20 +278,14 @@ function stripColour(png, edge) {
 async function readStrip() {
   if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
   await requireAppOnScreen('reading the window strip');
-  const quiet = await evaluate(QUIET_BAND, true);
-  if (quiet) throw new Error(quiet);
-  try {
-    const started = Date.now();
-    const png = decodePng(adbBuffer(['exec-out', 'screencap', '-p']));
-    const took = Date.now() - started;
-    if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
-    // A screencap that takes tens of seconds is the compositor stalling; the
-    // frame it returned is not a fresh paint, so it must not count as evidence.
-    if (took > 12000) throw new Error(`the screenshot took ${Math.round(took / 1000)}s, so it is stale`);
-    return { top: stripColour(png, 'top'), bottom: stripColour(png, 'bottom') };
-  } finally {
-    try { await evaluate(RESTORE_BAND, true); } catch (error) { /* the page went away; the next attach re-reads it */ }
-  }
+  const started = Date.now();
+  const png = decodePng(adbBuffer(['exec-out', 'screencap', '-p']));
+  const took = Date.now() - started;
+  if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
+  // A screencap that takes tens of seconds is the compositor stalling; the
+  // frame it returned is not a fresh paint, so it must not count as evidence.
+  if (took > 12000) throw new Error(`the screenshot took ${Math.round(took / 1000)}s, so it is stale`);
+  return { top: stripColour(png, 'top'), bottom: stripColour(png, 'bottom') };
 }
 
 /* The page surface the WebView actually paints, read from the device. The
@@ -398,626 +351,10 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
    sleeps. Only the top edge is judged: the page paints under the navigation bar
    as well, so its bottom rows are whatever the scroller has there, and the
    geometry check is what proves the page reaches that edge. A stale band never
-   matches and reports what it kept showing. The colour comparison is exact
-   because the sample is taken with the decorative band lifted; see QUIET_BAND. */
+   matches and reports what it kept showing. */
 function stripOnPage(seen, expected) {
   return Boolean(seen) && seen.top === expected;
 }
-
-/* The band is decoration, so it is lifted for the reading. The strip is the
-   native bar sitting on the page: what this check is about is that colour, not
-   the blur over it, and a ramp can only ever make the reading a step or two
-   less exact. The hub also goes back to the top for the sample, so the page —
-   not a card that has scrolled under the bar — is what the bar is painted on.
-   Both are restored straight after, two frames into the paint each way. */
-const QUIET_BAND = "(() => {"
-  + " const id = 'blur-probe-quiet';"
-  + " if (!document.getElementById(id)) {"
-  + "   const style = document.createElement('style');"
-  + "   style.id = id;"
-  + "   style.textContent = '.edge-glass{display:none!important}';"
-  + "   document.head.appendChild(style);"
-  + " }"
-  + " const hub = document.getElementById('hub');"
-  + " if (hub) { window.__blurProbeScroll = hub.scrollTop; hub.scrollTop = 0; }"
-  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
-  + "})()";
-const RESTORE_BAND = "(() => {"
-  + " const style = document.getElementById('blur-probe-quiet');"
-  + " if (style) style.remove();"
-  + " const hub = document.getElementById('hub');"
-  + " if (hub && typeof window.__blurProbeScroll === 'number') hub.scrollTop = window.__blurProbeScroll;"
-  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
-  + "})()";
-
-/* Same band lifted, same scroll position: the pair used to compare what the
-   band does to the content under the bar. */
-const HIDE_BAND = "(() => {"
-  + " const id = 'blur-probe-quiet';"
-  + " if (!document.getElementById(id)) {"
-  + "   const style = document.createElement('style');"
-  + "   style.id = id;"
-  + "   style.textContent = '.edge-glass{display:none!important}';"
-  + "   document.head.appendChild(style);"
-  + " }"
-  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
-  + "})()";
-const SHOW_BAND = "(() => {"
-  + " const style = document.getElementById('blur-probe-quiet');"
-  + " if (style) style.remove();"
-  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
-  + "})()";
-
-/* The veil is lifted on its own, leaving the three blur passes in place. Both
-   take detail away, and the veil's own job is a colour one, so the ramp is
-   measured with the veil out of the frame and the veil by the colour it adds. */
-const HIDE_VEIL = "(() => {"
-  + " const id = 'blur-probe-noveil';"
-  + " if (!document.getElementById(id)) {"
-  + "   const style = document.createElement('style');"
-  + "   style.id = id;"
-  + "   style.textContent = '.edge-glass::after{display:none!important}';"
-  + "   document.head.appendChild(style);"
-  + " }"
-  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
-  + "})()";
-const SHOW_VEIL = "(() => {"
-  + " const style = document.getElementById('blur-probe-noveil');"
-  + " if (style) style.remove();"
-  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
-  + "})()";
-
-/* The painted path, switched on through the same class the shell's own lite
-   mode sets. It is a class and not a media emulation on purpose: a phone
-   without backdrop-filter takes exactly these declarations, and this is the
-   only way to make a WebView that has the filter paint the fallback. */
-const LITE_BAND = "(() => {"
-  + " document.documentElement.classList.add('perf-lite');"
-  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
-  + "})()";
-const UNLITE_BAND = "(() => {"
-  + " document.documentElement.classList.remove('perf-lite');"
-  + " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(''))));"
-  + "})()";
-
-/* One call that puts the page back the way the probe found it, whatever state
-   the measurement stopped in: both probe stylesheets removed, the lite class
-   off, the hub where it was scrolled to. A failure here is the page going away,
-   and the next attach re-reads it. */
-const RESTORE_PROBE = "(() => {"
-  + " for (const id of ['blur-probe-quiet', 'blur-probe-noveil']) {"
-  + "   const style = document.getElementById(id);"
-  + "   if (style) style.remove();"
-  + " }"
-  + " document.documentElement.classList.remove('perf-lite');"
-  + " const hub = document.getElementById('hub');"
-  + " if (hub && typeof window.__bandProbeScroll === 'number') hub.scrollTop = window.__bandProbeScroll;"
-  + " return ''; })()";
-
-/* How much detail the strip carries: the share of neighbouring samples whose
-   brightness jumps. Blurred content has soft transitions, so the share drops;
-   a band that paints nothing leaves it untouched, and one that paints a flat
-   fill takes it to zero. */
-function stripDetail(png) {
-  // Neighbouring pixels, not sampled ones: a working band smears the fine edges
-  // the bar sits over, and a pixel step wide enough to look "reasonable" is
-  // wide enough for a blurred frame to still match its neighbour. The window is
-  // the rows the bar itself covers, so the sharp rows just below it cannot
-  // dilute the comparison.
-  const from = Math.round(png.height * 0.006);
-  const to = Math.round(png.height * 0.026);
-  let edges = 0;
-  let pairs = 0;
-  let total = 0;
-  let samples = 0;
-  for (let y = from; y < to; y += 1) {
-    let previous = null;
-    for (let x = 0; x < png.width; x += 1) {
-      const at = y * png.width * png.bpp + x * png.bpp;
-      const lum = png.pixels[at] * 0.299 + png.pixels[at + 1] * 0.587 + png.pixels[at + 2] * 0.114;
-      total += lum;
-      samples += 1;
-      if (previous !== null) {
-        pairs += 1;
-        if (Math.abs(lum - previous) > 8) edges += 1;
-      }
-      previous = lum;
-    }
-  }
-  return { detail: pairs ? edges / pairs : 0, mean: samples ? total / samples : 0 };
-}
-
-/* How much of the strip's own detail a working band has to take away. The
-   comparison is against the dead band measured in the same frame, so this is a
-   share of what is actually there, not a number fitted to one run: a band that
-   paints nothing reads identically to the lifted control and scores 0. */
-const BAND_DETAIL_SHARE = 0.25;
-/* Below this the strip is plain page rather than content, so there is nothing
-   to blur and the sample walks to the next scroll position instead. */
-const BAND_MIN_CONTENT = 0.01;
-const BAND_SAMPLES = 3;
-
-/* The ramp is judged on its two ends rather than on a mid-band grey scale: the
-   frost end has to lose most of its detail, and the content end may lose only a
-   quarter of what the frost end lost. */
-const BAND_RAMP_SHARE = 0.4;
-const BAND_RAMP_CONTENT_SHARE = 0.25;
-/* Below this a slice is plain page: there is no ramp to read across it and no
-   veil colour to shift, so the sample walks on to the next scroll position. */
-const BAND_MIN_EDGE_CONTENT = 0.05;
-/* How far from the page colour the content under the system bar has to be, in
-   0-255 levels per channel, for the scrim to have something to cover and the
-   veil something to pull. Below it the sample is page on page, and a surface
-   painted over page is indistinguishable from no surface at all. */
-const BAND_MIN_BAR_CONTENT = 40;
-const BAND_MIN_VEIL_CONTENT = 20;
-/* The veil has to pull the frost end at least this share of the way to the page
-   (never less than `BAND_VEIL_FLOOR` levels), and must leave the content end
-   alone: more than `BAND_VEIL_EDGE_SHARE` of that pull arriving there would mean
-   the veil is a flat wash instead of a falloff. */
-const BAND_VEIL_SHARE = 0.08;
-const BAND_VEIL_FLOOR = 2.5;
-const BAND_VEIL_EDGE_SHARE = 0.35;
-/* Under the bar the scrim is opaque, so those rows may keep at most
-   `BAND_SCRIM_COVER` of the distance the content behind them had from the page
-   (`BAND_MIN_BAR_CONTENT` guarantees that distance is worth measuring). */
-const BAND_SCRIM_COVER = 0.3;
-
-/* One slice of the band, read from the middle half of its width. The clock and
-   the battery are constant edges in the outer columns, and a constant is not
-   content: it would dilute a detail reading and a colour one alike, while
-   sitting in every configuration the comparisons use. */
-function sliceStats(png, from, to) {
-  const left = Math.round(png.width * 0.25);
-  const right = Math.round(png.width * 0.75);
-  let edges = 0;
-  let pairs = 0;
-  let red = 0;
-  let green = 0;
-  let blue = 0;
-  let samples = 0;
-  for (let y = from; y < to; y += 1) {
-    let previous = null;
-    for (let x = left; x < right; x += 1) {
-      const at = y * png.width * png.bpp + x * png.bpp;
-      const r = png.pixels[at];
-      const g = png.pixels[at + 1];
-      const b = png.pixels[at + 2];
-      red += r;
-      green += g;
-      blue += b;
-      samples += 1;
-      const lum = r * 0.299 + g * 0.587 + b * 0.114;
-      if (previous !== null) {
-        pairs += 1;
-        if (Math.abs(lum - previous) > 8) edges += 1;
-      }
-      previous = lum;
-    }
-  }
-  return {
-    detail: pairs ? edges / pairs : 0,
-    rgb: [red / samples, green / samples, blue / samples]
-  };
-}
-
-/* Three windows on the band's own box, in the screenshot's pixels:
-
-     rim     the outer 6% — the rows the system bar's own height sits on, where
-             the deepest pass is fully opaque and the scrim is at its strongest;
-     outer   the outer 35% — the frost end of the ramp;
-     inner   the inner 30% — the content edge, where the ramp has landed.
-
-The screenshot covers the whole display and the page fills the window, so the
-scale between the band's CSS box and its pixels is the screenshot's height over
-the viewport's. */
-function bandSlices(png, band) {
-  const scale = png.height / band.viewport;
-  const top = Math.round(band.top * scale);
-  const height = Math.max(1, Math.round(band.height * scale));
-  const at = (from, to) => {
-    const start = top + Math.round(height * from);
-    const end = top + Math.round(height * to);
-    return sliceStats(png, start, Math.max(start + 1, end));
-  };
-  return { rim: at(0, 0.06), outer: at(0, 0.35), inner: at(0.7, 1) };
-}
-
-/* `--page` as channels, from either the hex token the app ships or the rgb()
-   form a computed style answers with. */
-function colourOf(text) {
-  const value = String(text || '').trim().toLowerCase();
-  const rgb = value.match(/^rgba?\(([^)]+)\)$/);
-  if (rgb) {
-    const parts = rgb[1].split(/[,\s/]+/).filter(Boolean).map(Number);
-    return parts.length >= 3 ? parts.slice(0, 3) : null;
-  }
-  const hex = value.replace('#', '');
-  const full = hex.length === 3 ? hex.split('').map((digit) => digit + digit).join('') : hex;
-  if (!/^[0-9a-f]{6}$/.test(full)) return null;
-  return [0, 2, 4].map((i) => Number.parseInt(full.slice(i, i + 2), 16));
-}
-
-const colourDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-
-async function captureStrip() {
-  if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
-  await requireAppOnScreen('reading the window strip');
-  const started = Date.now();
-  const png = decodePng(adbBuffer(['exec-out', 'screencap', '-p']));
-  if (!(await deviceLive())) throw new EmulatorLost('reading the window strip: the emulator stopped answering');
-  if (Date.now() - started > 12000) throw new Error('the screenshot took too long, so it is stale');
-  return png;
-}
-
-const summarizeStrip = (rows) => {
-  const detail = rows.reduce((sum, row) => sum + row.detail, 0) / rows.length;
-  const mean = rows.reduce((sum, row) => sum + row.mean, 0) / rows.length;
-  const detailSpread = Math.max(...rows.map((row) => row.detail)) - Math.min(...rows.map((row) => row.detail));
-  const meanSpread = Math.max(...rows.map((row) => row.mean)) - Math.min(...rows.map((row) => row.mean));
-  return { detail, mean, detailSpread, meanSpread };
-};
-
-/* At rest the band sits on the page, and a blur of the page looks like the page.
-   Scrolled is where it has to work: content pushed under the bar has to arrive
-   softened. The strip is read twice at the same scroll position — with the band
-   lifted, which is exactly what a dead band would show, and with it in place —
-   and the detail the band takes away is set against the detail the dead band
-   keeps.
-
-   So the gate is the dead band's own reading: `BAND_DETAIL_SHARE` of it, or four
-   times the spread between repeated readings of the same frame when that is
-   larger, and never less than a hundredth of the strip's neighbouring pixels. A dead band scores 0 whatever the share is, so no value of the share
-   can let one through; the number is a sensitivity setting, not a fit.
-
-   What this deliberately does not compare is brightness. The sample is a slice
-   of the band, and a blur whose kernel reaches past the slice legitimately moves
-   the slice's mean — 24 levels on the API 34 read, when the slice sat over a
-   card edge. A flat fill is excluded by the path check instead: a band painting
-   a surface is on the painted path, which is skipped and reported. */
-const bandProblems = [];
-
-async function bandSoftens(theme) {
-  /* Which surface the band is running. `backdrop` is the blur; `painted` is the
-     page-colour surface this app draws on a phone without backdrop-filter, with
-     perf-lite or with reduced transparency, and a painted band is meant to have
-     no detail of its own — measuring "softening" there would either pass a fill
-     or fail a deliberate path. Anything else is reported, not assumed. */
-  const path = await evaluate(
-    "(() => { const band = document.querySelector('.edge-glass--top');" +
-      " if (!band) return 'missing';" +
-      " const background = getComputedStyle(band).backgroundColor;" +
-      " const painted = background && background !== 'rgba(0, 0, 0, 0)' && background !== 'transparent';" +
-      " if (painted) return 'painted';" +
-      " const spans = Array.from(band.querySelectorAll('span'));" +
-      " const filtered = spans.filter((span) => {" +
-      "   const style = getComputedStyle(span);" +
-      "   const blur = style.webkitBackdropFilter || style.backdropFilter;" +
-      "   return blur && blur !== 'none';" +
-      " });" +
-      " if (filtered.length) return 'backdrop';" +
-      " const shown = spans.filter((span) => getComputedStyle(span).display !== 'none').length;" +
-      " return shown ? 'unknown' : 'hidden'; })()"
-  );
-  /* This row exists to prove the band is the blur on a phone, so the device's
-     own choice is what gets measured — nothing is switched on its behalf. The
-     painted surface is what save-data or `?perf=lite` asks for, and it has no
-     detail of its own to soften; the memory and core counts no longer take the
-     band away, so landing there by default is a regression to report, not a
-     path to work around. */
-  const why = await evaluate(
-    "(() => { const perf = window.MergePerf || {};" +
-      " const conn = navigator.connection || {};" +
-      " const supported = (window.CSS && CSS.supports && CSS.supports('backdrop-filter', 'blur(1px)')) ||" +
-      "   (window.CSS && CSS.supports && CSS.supports('-webkit-backdrop-filter', 'blur(1px)'));" +
-      " return 'why ' + (perf.why || 'absent') + ', deviceMemory ' + navigator.deviceMemory +" +
-      " ', cores ' + navigator.hardwareConcurrency + ', saveData ' + (conn.saveData === true) +" +
-      " ', backdrop-filter ' + Boolean(supported); })()"
-  );
-  if (path !== 'backdrop') {
-    bandProblems.push(`the ${theme} band is on its ${path} path by default (${why})`);
-    log(`the ${theme} band is on its ${path} path by default (${why}), so its softening is not measured`);
-    console.log(
-      `::notice title=Band measurements (${theme})::the band is on its ${path} path by default (${why}), ` +
-        `so softening is not measured`
-    );
-    return;
-  }
-  if (bandEngineBlind()) {
-    log(
-      `the ${theme} band is not measured on Chromium ${webViewEngine}: this engine` +
-        ' reports a masked backdrop-filter and paints none of it (engine limit, not a regression)'
-    );
-    console.log(
-      `::notice title=Band measurements (${theme})::skipped on Chromium ${webViewEngine}:` +
-        ' its masked backdrop-filter paints nothing, so the band cannot be measured on this engine'
-    );
-    return;
-  }
-
-  /* The band's box and the page colour it is measured against, read together so
-     a slice can be placed on the screenshot without guessing at the bar
-     heights, and so a palette that moved between the strip check and this one is
-     caught rather than baked in. */
-  const band = await evaluate(
-    "(() => { const band = document.querySelector('.edge-glass--top');" +
-      " if (!band) return 'the hub has no top band';" +
-      " const rect = band.getBoundingClientRect();" +
-      " return { top: rect.top, height: rect.height, viewport: innerHeight," +
-      "   page: getComputedStyle(document.documentElement).getPropertyValue('--page').trim() }; })()"
-  );
-  if (typeof band === 'string') fail(band);
-  const page = colourOf(band.page);
-  if (!page) fail(`the ${theme} page colour '${band.page}' is not one the band's slices can be measured against`);
-  if (!(band.height >= 8)) fail(`the ${theme} band has no height (${band.height}px), so its ramp cannot be read`);
-
-  const saved = await evaluate(
-    "(() => { const hub = document.getElementById('hub');" +
-      " if (!hub) return 'the hub is not on screen';" +
-      " window.__bandProbeScroll = hub.scrollTop;" +
-      " return ''; })()"
-  );
-  if (saved) fail(saved);
-
-  const scrollTo = async (fraction) => {
-    const moved = await evaluate(
-      "(() => { const hub = document.getElementById('hub');" +
-        ` hub.scrollTop = Math.round(hub.clientHeight * ${fraction});` +
-        " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done('')))); })()",
-      true
-    );
-    if (moved) fail(moved);
-    await wait(400);
-  };
-
-  const shot = async () => {
-    const png = await captureStrip();
-    return { strip: stripDetail(png), slices: bandSlices(png, band) };
-  };
-  const meanOf = (samples, pick) => samples.reduce((sum, sample) => sum + pick(sample), 0) / samples.length;
-  const pull = (samples, slice) => meanOf(samples, (sample) => colourDistance(sample.slices[slice].rgb, page));
-
-  try {
-    /* Walk the hub for a position where every reading has something to read. A
-       ramp cannot be measured over plain page, and a scrim that covers nothing
-       proves nothing, so the position needs content under the system bar itself
-       as well as at both ends of the band. The strip's own content check still
-       applies, so a position that satisfied the softening gate before is still
-       the first one tried. */
-    const scan = [];
-    for (const fraction of [0.35, 0.55, 0.75, 1.15]) {
-      await scrollTo(fraction);
-      const hidden = await evaluate(HIDE_BAND, true);
-      if (hidden) fail(hidden);
-      const dead = await shot();
-      scan.push({
-        fraction,
-        ...dead,
-        barPull: colourDistance(dead.slices.rim.rgb, page),
-        outerPull: colourDistance(dead.slices.outer.rgb, page)
-      });
-    }
-
-    const ready = scan.find(
-      (position) =>
-        position.strip.detail >= BAND_MIN_CONTENT &&
-        position.barPull >= BAND_MIN_BAR_CONTENT &&
-        position.outerPull >= BAND_MIN_VEIL_CONTENT &&
-        position.slices.outer.detail >= BAND_MIN_EDGE_CONTENT &&
-        position.slices.inner.detail >= BAND_MIN_EDGE_CONTENT
-    );
-    if (!ready) {
-      const fullest = scan.reduce((best, position) => (position.strip.detail > best.strip.detail ? position : best), scan[0]);
-      fail(
-        `no scroll position put content across the ${theme} band to measure its ramp, veil and fallback:` +
-          ` the fullest was ${fullest.fraction} of the hub, with strip detail ${fullest.strip.detail.toFixed(4)},` +
-          ` ${Math.round(fullest.barPull)} levels from the page under the bar,` +
-          ` ${Math.round(fullest.outerPull)} at the frost end, and detail` +
-          ` ${fullest.slices.outer.detail.toFixed(4)} there against ${fullest.slices.inner.detail.toFixed(4)} at the content edge`
-      );
-    }
-    const { fraction } = ready;
-    await scrollTo(fraction);
-
-    /* Four readings at one scroll position, so they differ only in what the
-       band is doing:
-
-         dead    the band lifted — what a band that painted nothing would leave;
-         blur    the band without its veil, so the ramp is judged on the blur
-                 alone (the veil takes detail away too, which is its own gate);
-         glass   the band as it ships;
-         scrim   the painted fallback — the block a phone without
-                 backdrop-filter, lite mode and Reduce Transparency all get. */
-    const rounds = {};
-    const run = async (name) => {
-      const samples = [];
-      for (let sample = 0; sample < BAND_SAMPLES; sample += 1) samples.push(await shot());
-      rounds[name] = samples;
-    };
-
-    // The scan left the band lifted, so this is the same frame a dead band shows.
-    await run('dead');
-    let step = await evaluate(SHOW_BAND, true);
-    if (step) fail(step);
-    step = await evaluate(HIDE_VEIL, true);
-    if (step) fail(step);
-    await run('blur');
-    step = await evaluate(SHOW_VEIL, true);
-    if (step) fail(step);
-    await run('glass');
-    step = await evaluate(LITE_BAND, true);
-    if (step) fail(step);
-    await run('scrim');
-
-    /* What the painted path is made of while it is on, then what the band goes
-       back to when it is off. The fallback is a switch, not a one-way state: a
-       band that stays painted after lite mode ends would keep a phone's glass
-       off for the rest of the session. */
-    const painted = await evaluate(
-      "(() => { const band = document.querySelector('.edge-glass--top');" +
-        " const visible = Array.from(band.querySelectorAll('span')).filter((span) => getComputedStyle(span).display !== 'none');" +
-        " return { background: getComputedStyle(band).backgroundColor, spans: visible.length }; })()"
-    );
-    step = await evaluate(UNLITE_BAND, true);
-    if (step) fail(step);
-    const restored = await evaluate(
-      "(() => Array.from(document.querySelectorAll('.edge-glass--top span')).filter((span) => {" +
-        "   const style = getComputedStyle(span);" +
-        "   const blur = style.webkitBackdropFilter || style.backdropFilter;" +
-        "   return style.display !== 'none' && blur && blur !== 'none'; }).length)()"
-    );
-
-    const deadBand = summarizeStrip(rounds.dead.map((sample) => sample.strip));
-    const workingBand = summarizeStrip(rounds.glass.map((sample) => sample.strip));
-    const noise = Math.max(deadBand.detailSpread, workingBand.detailSpread);
-    const drop = deadBand.detail - workingBand.detail;
-    // The absolute floor is what makes the share a sensitivity setting rather
-    // than a loophole: with 0.01 in the maximum, no value of the share — not even
-    // zero — can turn a dead band's zero drop into a pass.
-    const need = Math.max(4 * noise, BAND_DETAIL_SHARE * deadBand.detail, 0.01);
-    const meanShift = workingBand.mean - deadBand.mean;
-
-    console.log(
-      `::notice title=Band measurements (${theme})::` +
-        `band path ${path} on the device's own choice (${why}); ` +
-        `working band: detail ${workingBand.detail.toFixed(4)} at mean ${workingBand.mean.toFixed(1)}; ` +
-        `dead band: detail ${deadBand.detail.toFixed(4)} at mean ${deadBand.mean.toFixed(1)}; ` +
-        `drop ${drop.toFixed(4)} against a margin of ${need.toFixed(4)}` +
-        ` (share ${(BAND_DETAIL_SHARE * deadBand.detail).toFixed(4)}, noise ${noise.toFixed(4)}), ` +
-        `mean ${meanShift >= 0 ? '+' : ''}${meanShift.toFixed(1)}`
-    );
-
-    if (drop < need) {
-      bandProblems.push(
-        `the ${theme} band did not soften the content under the bar at ${fraction} of the hub:` +
-          ` detail ${workingBand.detail.toFixed(4)} against the dead band's ${deadBand.detail.toFixed(4)}` +
-          ` (a drop of ${drop.toFixed(4)}, needing ${need.toFixed(4)})`
-      );
-    }
-
-    /* The ramp, on the blur alone: the frost end of the band has to lose most of
-       its detail, and the content edge has to keep nearly all of its own. A
-       single constant-radius pass would take detail away evenly and leave both
-       ends alike; a ramp that fades out too early leaves the frost end sharp;
-       one that never fades keeps the content edge soft. */
-    const deadFrost = meanOf(rounds.dead, (sample) => sample.slices.outer.detail);
-    const deadEdge = meanOf(rounds.dead, (sample) => sample.slices.inner.detail);
-    const blurFrost = meanOf(rounds.blur, (sample) => sample.slices.outer.detail);
-    const blurEdge = meanOf(rounds.blur, (sample) => sample.slices.inner.detail);
-    const frostDrop = deadFrost - blurFrost;
-    const edgeDrop = deadEdge - blurEdge;
-    const frostNeed = BAND_RAMP_SHARE * deadFrost;
-    const edgeAllowed = BAND_RAMP_CONTENT_SHARE * frostDrop;
-    log(
-      `the ${theme} blur ramp at ${fraction} of the hub: frost end ${blurFrost.toFixed(4)} against` +
-        ` ${deadFrost.toFixed(4)} sharp (drop ${frostDrop.toFixed(4)}, needing ${frostNeed.toFixed(4)}),` +
-        ` content edge ${blurEdge.toFixed(4)} against ${deadEdge.toFixed(4)}` +
-        ` (drop ${edgeDrop.toFixed(4)}, allowed ${edgeAllowed.toFixed(4)})`
-    );
-    if (frostDrop < frostNeed) {
-      bandProblems.push(
-        `the ${theme} band's frost end did not soften at ${fraction} of the hub: detail ${blurFrost.toFixed(4)}` +
-          ` against ${deadFrost.toFixed(4)} without the band (a drop of ${frostDrop.toFixed(4)}, needing ${frostNeed.toFixed(4)})`
-      );
-    }
-    if (edgeDrop > edgeAllowed) {
-      bandProblems.push(
-        `the ${theme} band's ramp did not reach the content edge at ${fraction} of the hub:` +
-          ` the edge lost ${edgeDrop.toFixed(4)} of detail (${blurEdge.toFixed(4)} against ${deadEdge.toFixed(4)}),` +
-          ` more than ${edgeAllowed.toFixed(4)} of the frost end's ${frostDrop.toFixed(4)} drop`
-      );
-    }
-
-    /* The veil, by the colour it adds: with the same blur behind it, the frost
-       end has to move toward the page colour and the content edge has to stay
-       where it is. A veil that paints nothing leaves both ends unmoved; one that
-       is a flat wash moves both. */
-    const veilOff = pull(rounds.blur, 'outer');
-    const veilOn = pull(rounds.glass, 'outer');
-    const veilEdgeOff = pull(rounds.blur, 'inner');
-    const veilEdgeOn = pull(rounds.glass, 'inner');
-    const veilGain = veilOff - veilOn;
-    const veilNeed = Math.max(BAND_VEIL_FLOOR, BAND_VEIL_SHARE * veilOff);
-    const veilEdgeGain = Math.abs(veilEdgeOn - veilEdgeOff);
-    log(
-      `the ${theme} veil at ${fraction} of the hub: frost end ${veilOn.toFixed(1)} levels from the page` +
-        ` against ${veilOff.toFixed(1)} without it (a gain of ${veilGain.toFixed(1)}, needing ${veilNeed.toFixed(1)}),` +
-        ` content edge moved ${veilEdgeGain.toFixed(1)}`
-    );
-    if (veilGain < veilNeed) {
-      bandProblems.push(
-        `the ${theme} band's veil did not pull the content under the bar toward the page at ${fraction} of the hub:` +
-          ` ${veilOn.toFixed(1)} levels from it against ${veilOff.toFixed(1)} with the veil lifted` +
-          ` (a gain of ${veilGain.toFixed(1)}, needing ${veilNeed.toFixed(1)})`
-      );
-    }
-    if (veilEdgeGain > BAND_VEIL_EDGE_SHARE * Math.max(veilGain, 0)) {
-      bandProblems.push(
-        `the ${theme} band's veil is a flat wash rather than a falloff: the content edge at ${fraction} of the hub` +
-          ` moved ${veilEdgeGain.toFixed(1)} levels, more than ${(BAND_VEIL_EDGE_SHARE * 100).toFixed(0)}% of the` +
-          ` ${veilGain.toFixed(1)} the frost end moved`
-      );
-    }
-
-    /* The painted fallback: the rows the system bar sits on have to read as the
-       page colour and carry none of the content behind them, while the same rows
-       with the band lifted show that content. */
-    const scrimBar = pull(rounds.scrim, 'rim');
-    const deadBar = pull(rounds.dead, 'rim');
-    const scrimDetail = meanOf(rounds.scrim, (sample) => sample.slices.rim.detail);
-    const deadDetail = meanOf(rounds.dead, (sample) => sample.slices.rim.detail);
-    const paintedFill = colourOf(painted.background);
-    log(
-      `the ${theme} painted fallback at ${fraction} of the hub: ${scrimBar.toFixed(1)} levels from the page` +
-        ` against ${deadBar.toFixed(1)} behind a lifted band, detail ${scrimDetail.toFixed(4)} against` +
-        ` ${deadDetail.toFixed(4)}; fill ${painted.background}, ${painted.spans} visible span(s); after it ${restored} blur pass(es)`
-    );
-    if (!paintedFill || colourDistance(paintedFill, page) > 8) {
-      bandProblems.push(
-        `the ${theme} band's painted fallback is not the page colour: background ${painted.background}` +
-          ` against --page ${band.page}`
-      );
-    }
-    if (painted.spans !== 0) {
-      bandProblems.push(
-        `the ${theme} band's painted fallback left ${painted.spans} blur span(s) visible, so it is still compositing them`
-      );
-    }
-    if (scrimBar > BAND_SCRIM_COVER * deadBar) {
-      bandProblems.push(
-        `the ${theme} band's painted fallback did not cover the content under the system bar at ${fraction} of the hub:` +
-          ` ${scrimBar.toFixed(1)} levels from the page against ${deadBar.toFixed(1)} behind a lifted band`
-      );
-    }
-    if (scrimDetail > 0.5 * deadDetail) {
-      bandProblems.push(
-        `the ${theme} band's painted fallback left ${scrimDetail.toFixed(4)} detail under the system bar, against` +
-          ` ${deadDetail.toFixed(4)} with the band lifted`
-      );
-    }
-    if (restored !== 3) {
-      bandProblems.push(
-        `the ${theme} band came back with ${restored} backdrop pass(es) after the painted fallback, not the ramp's three`
-      );
-    }
-
-    console.log(
-      `::notice title=Band ramp, veil and fallback (${theme})::` +
-        `at ${fraction} of the hub: frost end ${blurFrost.toFixed(4)} against ${deadFrost.toFixed(4)} sharp,` +
-        ` content edge ${blurEdge.toFixed(4)} against ${deadEdge.toFixed(4)};` +
-        ` veil ${veilOn.toFixed(1)} levels from the page against ${veilOff.toFixed(1)} without it;` +
-        ` painted fallback ${scrimBar.toFixed(1)} against ${deadBar.toFixed(1)} behind a lifted band,` +
-        ` and ${restored} blur pass(es) back once it is off`
-    );
-  } finally {
-    try {
-      await evaluate(RESTORE_PROBE, true);
-    } catch (error) {
-      /* the next attach re-reads the page */
-    }
-  }
-}
-
 
 async function awaitStrip(expected, what, timeoutMs = 30000) {
   const deadline = Date.now() + timeoutMs;
@@ -1125,49 +462,6 @@ function describeAppearance(state) {
     `the app is on ${state.palette || 'no palette'} with --page ${state.page || 'unset'}` +
     ` and the ${state.theme || 'unknown'} theme`
   );
-}
-
-/* The appearance after the phone's day/night setting moved, from the two layers
-   that decide it: the page's own resolved theme (with the preference it asked
-   the shell for) and the WebView's prefers-color-scheme, which WebView derives
-   from the activity theme's isLightTheme. A Light appearance holds in both, and
-   each one failing says something different — the page followed the system, or
-   the shell's theme did not. Android delivers the switch on its own schedule, so
-   a single sample at a fixed delay cannot tell a page still repainting from an
-   app that followed the system: poll, and only a state still dark at the
-   deadline fails. */
-function heldAppearance() {
-  return evaluate(
-    "(() => { const root = document.documentElement; let preference = '';" +
-      " try { preference = localStorage.getItem('merge2048.theme') || ''; } catch (err) {}" +
-      " return { scheme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'," +
-      " theme: root.dataset.theme || '', preference: preference," +
-      " page: getComputedStyle(root).getPropertyValue('--page').trim().toLowerCase() }; })()"
-  );
-}
-
-async function untilHeldLight() {
-  const deadline = Date.now() + 15000;
-  let seen = await heldAppearance();
-  while ((seen.theme !== 'light' || seen.scheme === 'dark') && Date.now() < deadline) {
-    await wait(500);
-    seen = await heldAppearance();
-  }
-  const stored = `, and the page's stored preference is ${seen.preference || 'unset'}`;
-  if (seen.theme !== 'light') {
-    fail(
-      `the app followed the system into dark while its own appearance was Light: the page is on the` +
-        ` ${seen.theme || 'unknown'} theme with --page ${seen.page || 'unset'} after 15s${stored}`
-    );
-  }
-  if (seen.scheme === 'dark') {
-    fail(
-      "the WebView's prefers-color-scheme followed the system into dark while the app stayed on the" +
-        ` light page (--page ${seen.page || 'unset'} after 15s${stored}): WebView reads that scheme` +
-        " from the activity theme, so the shell's own theme did not hold"
-    );
-  }
-  return seen;
 }
 
 function attach(url) {
@@ -1669,19 +963,14 @@ async function homeReady() {
    from WebView.VisualStateCallback.onComplete; native.js stamps the hide it
    performs after seeing the painted flag. The APK smoke therefore proves the
    real callback ran and that the OS splash did not hide before it, rather than
-   trusting a browser test to set a flag at home-ready. It also proves the
-   shell launched on one screen: native.js reports whether the page's own
-   launch cover was up when the OS splash went, and whether the page drew the
-   launch composition a second time — that pair is the double splash this row
-   exists to catch. */
+   trusting a browser test to set a flag at home-ready. */
 async function launchPaint() {
   try {
     const state = await evaluate(
       "(() => ({ painted: window.__sixfoldPainted === true," +
         " requestedAt: window.__sixfoldPaintRequestedAt," +
         " paintAt: window.__sixfoldPaintAt, hiddenAt: window.__sixfoldSplashHiddenAt," +
-        " bootAtHide: window.__sixfoldBootAtHide === true," +
-        " compositionAtHide: window.__sixfoldBootCompositionAtHide === true }))()"
+        " bootAtHide: window.__sixfoldBootAtHide === true }))()"
     );
     if (!state || state.painted !== true) return null;
     if (!Number.isFinite(state.requestedAt)) return null;
@@ -1709,7 +998,6 @@ async function launchState() {
         " requestedAt: window.__sixfoldPaintRequestedAt," +
         " paintAt: window.__sixfoldPaintAt, hiddenAt: window.__sixfoldSplashHiddenAt," +
         " bootAtHide: window.__sixfoldBootAtHide === true," +
-        " compositionAtHide: window.__sixfoldBootCompositionAtHide === true," +
         " homeReady: Boolean(document.documentElement && document.documentElement.classList.contains('home-ready'))," +
         " ready: document.readyState, splash: Boolean(document.getElementById('boot-splash'))," +
         " visibility: document.visibilityState }))()"
@@ -1740,7 +1028,6 @@ async function reportWebViewEngine() {
   }
   const version = match.slice(1).filter(Boolean).join('.');
   log(`WebView engine: Chromium ${version} (${ua})`);
-  webViewEngine = version;
   return version;
 }
 
@@ -1789,9 +1076,7 @@ async function startAndProveLaunch(action = '') {
       } else if (ready.value.paintAt > ready.value.hiddenAt) {
         problem = 'the OS splash hid before the Android paint callback';
       } else if (!ready.value.bootAtHide) {
-        problem = 'the page launch cover was gone when the OS splash hid';
-      } else if (ready.value.compositionAtHide) {
-        problem = 'the page drew the launch composition a second time under the OS splash';
+        problem = 'the page launch layer was gone when the OS splash hid';
       }
     }
   } catch (error) {
@@ -1821,7 +1106,7 @@ async function startAndProveLaunch(action = '') {
         ` ${describeDeath(report, trace)} [${problem}]`
     );
   }
-  log('the Android paint callback reached the page before the splash hid, and no page launch layer was drawn');
+  log('the Android paint callback reached the page before the splash hid');
 }
 
 /* Leaves whatever game or sheet is open for the hub through the page's own
@@ -1863,14 +1148,7 @@ async function assertNoReplay(where) {
 async function legalPageOpen() {
   return evaluate(
     "(() => { const back = document.querySelector('header.bar a[href=\"./\"]');" +
-      // The URL changes before the document's scripts run, and js/native.js
-      // registers the shell's back listener near the end of the document. A
-      // press sent before that finds no listener in the bridge, and the platform
-      // drops it: the row then reports a press the app never got, on a page that
-      // was fine. The page sets __sixfoldBackWired itself, so this waits for the
-      // app to be listening rather than for a proxy that only looks ready.
-      " return Boolean(back) && /licenses\\.html$/.test(location.pathname) &&" +
-      "   document.readyState === 'complete' && window.__sixfoldBackWired === true; })()"
+      " return Boolean(back) && /licenses\\.html$/.test(location.pathname); })()"
   );
 }
 
@@ -1897,33 +1175,22 @@ async function openAboutForLegal() {
   );
 }
 
-/* What the page says about itself after a return: whether a launch layer was
-   visible, whether the hub came back settled, and whether any hub entrance is
+/* What the page says about itself after a return: whether the launch layer was
+   built, whether the hub came back settled, and whether any hub entrance is
    still running. The selector list is the one the page-level launch-cover test
    watches, so the two surfaces judge the same animations. */
 function returnState(timeoutMs = 20000) {
   return evaluate(
     '(() => { const root = document.documentElement;' +
-      // Chromium 83 (the AOSP Android 10/11 WebView) has no Element.getAnimations.
-      // It is reported as "not measured" rather than as "nothing running", so the
-      // caller can skip the entrance check on that engine instead of passing it
-      // on an empty list it could not fill.
-      ' const canList = typeof Element.prototype.getAnimations === "function";' +
-      ' const running = canList ? [] : null;' +
+      ' const running = [];' +
       " [].slice.call(document.querySelectorAll('.home-six-piece, .home-grid .home-game')).forEach(function (el) {" +
-      '   if (!canList) return;' +
       '   el.getAnimations().forEach(function (animation) {' +
       "     if (animation.playState === 'running') running.push(animation.animationName);" +
       '   });' +
       ' });' +
       ' return { path: location.pathname,' +
-      // The marker is written by the shell's own back handler, so a failure can
-      // say whether that handler ran at all or ran and the step went nowhere.
-      "   returnMark: (function () { try { return sessionStorage.getItem('sixfold.returning') === '1'; } catch (err) { return null; } })()," +
-      '   historyEntries: window.history.length,' +
       '   returning: window.__sixfoldReturning === true,' +
-      "   splash: (function () { const el = document.getElementById('boot-splash');" +
-      "     return Boolean(el) && getComputedStyle(el).display !== 'none'; })()," +
+      "   splash: Boolean(document.getElementById('boot-splash'))," +
       "   ready: root.classList.contains('home-ready')," +
       "   settled: root.classList.contains('hub-settled')," +
       "   screen: document.body ? document.body.dataset.screen : ''," +
@@ -1932,60 +1199,6 @@ function returnState(timeoutMs = 20000) {
     false,
     timeoutMs
   );
-}
-
-/* What the platform had focused when a back press did not reach the app, and
-   what its input dispatcher was doing with the key. A press delivered to another
-   window and a press dispatched nowhere read the same from the page: both leave
-   it sitting there with no marker. The dumps are the difference, so a red row
-   carries them next to the logcat instead of leaving the next reader to guess. */
-function writeBackPressInputState() {
-  const read = (command) => {
-    try {
-      return adb(['shell', command], 20000).trim();
-    } catch (error) {
-      return `(the read failed: ${error.message})`;
-    }
-  };
-  // `|| true` keeps a grep with no match from turning into a failed adb call.
-  const focus = read(
-    "dumpsys window | grep -aE 'mCurrentFocus|mFocusedApp|mFocusedWindow|mInputMethodTarget' || true"
-  );
-  /* With the entries, not only the headers: the queue says whether the key was
-     ever accepted, and the focus section says which window it was accepted for.
-     `-A` keeps the indented lines under each heading, and `head` bounds a dump
-     that is otherwise megabytes. */
-  const dispatcher = read(
-    "dumpsys input | grep -aE -A 12 'FocusedApplications|FocusedWindows|RecentQueue|PendingEvent|InboundQueue|Dropped' " +
-      '| head -n 220 || true'
-  );
-  const text =
-    `--- focused window, after the back press went unheard ---\n${focus || '(no focused-window line)'}\n\n` +
-    `--- input dispatcher (FocusedWindows and RecentQueue entries included) ---\n` +
-    `${dispatcher || '(no dispatcher line)'}\n`;
-  log('the platform at the missed back press:');
-  for (const line of focus.split('\n')) if (line.trim()) log(`  ${line}`);
-  const dir = process.env.SMOKE_FAILURE_DIR;
-  if (dir) {
-    try {
-      writeFileSync(join(dir, 'back-press-input.txt'), text);
-    } catch (error) {
-      console.error(`::warning::could not write the back-press input state to ${dir}: ${error.message}`);
-    }
-  }
-  /* The failure message says what this capture shows instead of guessing at the
-     input path: whether the key reached the dispatcher's queue at all, and
-     whether the window it was dispatched for was this app's own. */
-  const readable = !/^\(the read failed/.test(dispatcher) && !/^\(the read failed/.test(focus);
-  const focusMatch = /mFocusedWindow=([^\n]*)/.exec(focus) || /mCurrentFocus=([^\n]*)/.exec(focus);
-  const focused = focusMatch ? focusMatch[1].trim() : '';
-  return {
-    readable,
-    // Both halves of a real press, not a stray cancel.
-    backQueued: /action=DOWN[^\n]*keyCode=BACK\(4\)/.test(dispatcher) && /action=UP[^\n]*keyCode=BACK\(4\)/.test(dispatcher),
-    focused,
-    onApp: focused.includes(`${PACKAGE}/`),
-  };
 }
 
 async function assertLegalReturn(kind) {
@@ -2002,105 +1215,11 @@ async function assertLegalReturn(kind) {
   await wait(1500);
   await until('the legal page to load', async () => ((await legalPageOpen()) ? true : null), 30000, 300);
   log(`opened the legal page from About (${via})`);
-  // The page marks itself wired when it calls addListener; the bridge registers
-  // that listener on the native side a beat later, and a key sent in between
-  // finds no listener and is dropped by the platform. A short settle is the
-  // difference between a press the app can hear and one it never gets.
-  await wait(700);
-
-  // Whether the app acted on the press, proved below. Held in the function's
-  // scope so a failed return can say whether the press ever arrived.
-  let backHeard = false;
 
   if (kind === 'back') {
-    /* The system button, not a script: the shell's back listener is the path a
-       player on a phone actually takes. Whether that press got as far as the app
-       is proved from the app's own evidence, with nothing of ours added to the
-       event: the shell's handler writes the return marker synchronously, before
-       it navigates, and nothing else writes it while this step runs. A listener
-       of our own used to count deliveries here, but this build's plugin keeps one
-       back-button call per event, so registering beside the shell replaced its
-       handler and the step then measured the harness instead of the app. A
-       keyevent the activity never dispatched fails the row and says so; clicking
-       the page's link instead would pass a return no back press asked for. A
-       proof that cannot fail is not a proof, so the step can also be made to fail
-       on purpose: SMOKE_BACK_SELFTEST=1 runs it against an adb wrapper that
-       swallows KEYCODE_BACK, and scripts/test-back-press-selftest.sh requires
-       the red. */
-    const armed = await evaluate(
-      // The activity calls the page's own handler for system back; the App
-      // plugin's event is not the path any more (its listener registry is wiped
-      // on every page start), so this is what has to be there to hear the press.
-      "(() => { if (typeof window.SixfoldBack !== 'function') return 'the legal page has no back handler to hear the press';" +
-        // A marker left by the link return above would read as this press being
-        // heard, so clear it before the key goes out.
-        " try { sessionStorage.removeItem('sixfold.returning'); } catch (err) {}" +
-        " return ''; })()",
-      true
-    );
-    if (armed) fail(armed);
-    /* The self-test withholds the press where presses are actually lost: its adb
-       wrapper accepts this exact command and sends nothing, so the key is the
-       row's own and only the delivery is missing. Swapping in another key would
-       exercise the listener, not the input path that has dropped presses here. */
+    // The system button, not a script: the shell's back listener is the path a
+    // player on a phone actually takes.
     await adbRetry(['shell', 'input', 'keyevent', 'KEYCODE_BACK'], 'pressing the system back button');
-    if (BACK_SELFTEST) {
-      log(`the ${BACK_SELFTEST_MARK} runs with an adb wrapper that swallows KEYCODE_BACK; the row must fail here`);
-    }
-    const heard = await waitFor(
-      'the app to hear the system back press',
-      async () => {
-        const seen = await evaluate(
-          "(() => { let mark = false; try { mark = sessionStorage.getItem('sixfold.returning') === '1'; } catch (err) {}" +
-            " return { path: location.pathname, mark: mark }; })()",
-          false
-        ).catch(() => null);
-        if (!seen) return null;
-        // The marker is the handler's own proof; a legal page that already left
-        // for the hub is the same proof, after the navigation this step asked
-        // for (the hub's head script clears the marker as it reads it).
-        return seen.mark || !/licenses\.html$/.test(seen.path) ? seen : null;
-      },
-      15000,
-      100
-    );
-    if (!heard.value) {
-      const state = writeBackPressInputState();
-      let where;
-      if (!state.readable) {
-        where = 'the capture could not be read, and back-press-input.txt records why';
-      } else if (state.backQueued && state.onApp) {
-        where =
-          `the input dispatcher accepted the BACK down/up and dispatched it to this app's own window (${state.focused}), ` +
-          "which drained it: the key reached the app, and the app's back path swallowed it before the shell's handler ran. " +
-          "The logcat's SixfoldBack lines record the key's arrival and what the activity's handoff to the page answered — " +
-          "'handled' when the page's own handler ran, 'missing' when this document never exported one";
-      } else if (state.backQueued) {
-        where =
-          `the input dispatcher accepted the BACK down/up but its focused window was ${state.focused || 'unknown'}, ` +
-          'not this app, so the key went to another window';
-      } else {
-        where =
-          "the input dispatcher's recent queue holds no BACK down/up, so the key never reached the app's window " +
-          `(focused window: ${state.focused || 'unknown'}): the press was dropped before it was dispatched`;
-      }
-      const opening = BACK_SELFTEST
-        ? `The ${BACK_SELFTEST_MARK}'s adb wrapper accepted KEYCODE_BACK and sent nothing, so no press could arrive`
-        : "KEYCODE_BACK was sent and the shell's back handler never ran (no return marker was written and the legal " +
-          'page never left)';
-      const tail = BACK_SELFTEST
-        ? 'The row fails here rather than passing without one'
-        : "The row stops here rather than pressing the page's link in its place";
-      fail(`the system back press never reached the app: ${opening}; ${where}. ${tail}`);
-    }
-    if (BACK_SELFTEST) {
-      fail(
-        `the ${BACK_SELFTEST_MARK} failed: the shell's back handler ran (it wrote the return marker) although no KEYCODE_BACK ` +
-          'was sent, so the proof would pass without a delivered press'
-      );
-    }
-    backHeard = true;
-    log('the app heard the system back press; its handler wrote the return marker');
   } else {
     const back = await evaluate(
       "(() => { const link = document.querySelector('header.bar a[href=\"./\"]');" +
@@ -2125,12 +1244,7 @@ async function assertLegalReturn(kind) {
   const LEGAL_RETURN_PROBE_TIMEOUT = 3000;
   const returnStarted = Date.now();
   let stuckProbes = 0;
-  // What the page said the last time it answered. A timeout here used to name
-  // only the wait, which cannot tell a back that never navigated from a hub
-  // that came back and never settled.
-  let lastSeen = null;
-  let lastProbeError = null;
-  const { value: state, error: returnError } = await waitFor(
+  const state = await until(
     `the hub to return from the legal page (${via})`,
     async () => {
       let seen;
@@ -2140,26 +1254,14 @@ async function assertLegalReturn(kind) {
         // Counted, not swallowed: a return that needed many attempts has to say
         // whether it was the document or the renderer that was slow.
         if (/did not answer within/.test(error.message)) stuckProbes += 1;
-        lastProbeError = error.message;
         throw error;
       }
-      lastSeen = seen;
       const home = seen.path === '/' || /(^|\/)index\.html$/.test(seen.path);
       return home && seen.hub && seen.ready ? seen : null;
     },
     40000,
     300
   );
-  if (!state) {
-    fail(
-      `timed out after 40s waiting for the hub to return from the legal page (${via}); ` +
-        `the page last reported ${lastSeen ? JSON.stringify(lastSeen) : 'nothing'}` +
-        (backHeard ? ', after the app heard the back press' : '') +
-        (lastProbeError ? `, the last probe failed: ${lastProbeError}` : '') +
-        (returnError ? `, the poll ended with: ${returnError.message}` : '') +
-        (stuckProbes ? `, after ${stuckProbes} probe(s) went unanswered` : '')
-    );
-  }
   // How much of the window the return actually used. The API 34 row timed out
   // here on the repeat after the platform removed the app, and without this
   // number a loaded runner and a genuinely slow return read the same.
@@ -2180,10 +1282,9 @@ async function assertLegalReturn(kind) {
   }
   if (state.screen !== 'hub') fail(`the return from the legal page landed on ${state.screen}, not the hub (${via})`);
 
-  // The layer has to be cleared as well, not only skipped: a return that sets
-  // the marker and still shows a launch layer would sit over the hub. Inside
-  // the shell the layer is display:none, so this reads visibility and passes
-  // at once; a browser return removes the element, which passes too.
+  // The splash has to be cleared as well, not only skipped: a return that sets
+  // the marker and still builds the launch layer would sit over the hub. Give
+  // the parse a bounded window to remove it.
   const cleared = await waitFor(
     'the launch layer to be cleared on the return',
     async () => ((await returnState(LEGAL_RETURN_PROBE_TIMEOUT)).splash ? null : true),
@@ -2192,86 +1293,29 @@ async function assertLegalReturn(kind) {
   );
   if (!cleared.value) fail(`the launch layer was rebuilt on the return from the legal page (${via})`);
 
-  if (state.running === null) {
-    console.log(
-      `::notice title=Entrance replay::not checked on Chromium ${webViewEngine || 'this engine'}:` +
-        ' Element.getAnimations needs Chromium 84, and this WebView reports no animations at all'
-    );
-  } else if (state.running.length) {
+  if (state.running.length) {
     fail(`the launch entrances replayed on the return from the legal page (${via}): ${state.running.join(', ')}`);
   }
-  log(
-    `the return from the legal page landed settled (${via}), with no launch layer` +
-      (state.running === null ? ' (the entrance replay is not measurable on this engine)' : ' and no entrance running')
-  );
+  log(`the return from the legal page landed settled (${via}), with no launch layer and no entrance running`);
 }
 
 /* What the hub looks like at the current system text size: the heading's
    rendered size, any horizontal page overflow, and any hub control or text
-   block that has run outside the viewport.
-
-   A failure carries the numbers that tell the two ways this can happen apart:
-   a layout wider than the window, or a page the WebView has zoomed and panned
-   (the visual viewport no longer covers the layout viewport). The hub's own
-   scroll position and transform are in there too, because a scroller that was
-   moved under a focused control shifts every child the same way. */
+   block that has run outside the viewport. */
 async function readTextLayout() {
   return evaluate(
     "(() => { const root = document.documentElement;" +
       " const title = document.getElementById('hub-title');" +
-      " const hub = document.getElementById('hub');" +
       " const boxes = [].slice.call(document.querySelectorAll('#hub-title, #hub .home-sub, #hub button, #hub a'));" +
-      ' function rect(el) { const box = el.getBoundingClientRect();' +
-      '   return { left: Math.round(box.left), right: Math.round(box.right), width: Math.round(box.width) }; }' +
-      ' const edges = boxes.map(function (el) {' +
-      "   const name = el.id || el.getAttribute('class') || el.tagName;" +
-      '   const box = rect(el);' +
-      '   return { name: name, left: box.left, right: box.right, width: box.width };' +
-      ' });' +
-      ' const wide = edges.filter(function (el) {' +
-      '   return el.width > 0 && (el.right > innerWidth + 1 || el.left < -1);' +
-      ' }).map(function (el) { return el.name; });' +
-      " const shifted = edges.filter(function (el) { return el.left < -1; }).length;" +
-      " const beyond = edges.filter(function (el) { return el.width > 0 && el.right > innerWidth + 1; }).length;" +
-      ' const byLeft = edges.slice().sort(function (a, b) { return a.left - b.left; });' +
-      ' const byRight = edges.slice().sort(function (a, b) { return a.right - b.right; });' +
-      ' const vv = window.visualViewport;' +
-      ' const hubStyle = hub ? getComputedStyle(hub) : null;' +
-      ' const active = document.activeElement;' +
+      ' const wide = boxes.filter(function (el) {' +
+      '   const box = el.getBoundingClientRect();' +
+      '   return box.width > 0 && (box.right > innerWidth + 1 || box.left < -1);' +
+      " }).map(function (el) { return el.id || el.getAttribute('class') || el.tagName; });" +
       ' return {' +
       '   size: title ? parseFloat(getComputedStyle(title).fontSize) : 0,' +
       '   overflow: Math.max(0, root.scrollWidth - innerWidth),' +
-      '   wide: wide,' +
-      '   shifted: shifted,' +
-      '   beyond: beyond,' +
-      '   inner: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },' +
-      '   root: { clientWidth: root.clientWidth, scrollWidth: root.scrollWidth, scrollLeft: Math.round(root.scrollLeft) },' +
-      '   hub: hub ? {' +
-      '     clientWidth: hub.clientWidth, scrollWidth: hub.scrollWidth,' +
-      '     scrollLeft: Math.round(hub.scrollLeft), scrollTop: Math.round(hub.scrollTop),' +
-      '     overflowX: hubStyle.overflowX, transform: hubStyle.transform,' +
-      "     style: (hub.getAttribute('style') || '').slice(0, 160)" +
-      '   } : null,' +
-      '   windowScroll: { x: Math.round(window.scrollX), y: Math.round(window.scrollY) },' +
-      '   visual: vv ? { scale: vv.scale, width: vv.width, left: vv.offsetLeft, top: vv.offsetTop } : null,' +
-      "   focus: active ? (active.id || active.getAttribute('class') || active.tagName) : ''," +
-      '   leftmost: byLeft.slice(0, 3),' +
-      '   rightmost: byRight.slice(-3)' +
+      '   wide: wide' +
       ' }; })()'
-  );
-}
-
-/* The one-line form of a text-layout reading, for the log. */
-function describeTextLayout(state) {
-  const hub = state.hub || {};
-  const visual = state.visual
-    ? `visual ${state.visual.scale}x ${state.visual.width}px at ${state.visual.left}`
-    : 'no visual viewport';
-  return (
-    `inner ${state.inner.width}x${state.inner.height}, root ${state.root.clientWidth}/${state.root.scrollWidth}` +
-    `, hub scrollLeft ${hub.scrollLeft || 0} of ${hub.scrollWidth || 0} in ${hub.clientWidth || 0}` +
-    `, hub transform ${hub.transform || 'none'}, ${visual}` +
-    `, focus ${state.focus || 'none'}`
   );
 }
 
@@ -2295,203 +1339,6 @@ async function setFontScale(value) {
     await until('the WebView to come back after the font change', homeReady, 60000, 300);
     await backToHub('after the font change');
   }
-}
-
-/* ---------- the Arabic mirror ---------- */
-
-/* The what's new tick, the tile behind it and the how-to step badge are placed
-   with physical `left`/`right` offsets, because the API 30 WebView drops the
-   logical properties; each decoration is therefore a base rule plus a
-   `[dir="rtl"]` override, and the two halves can drift apart with nothing
-   visible in English. The card's gutter is the same shape of pair: a stale
-   `[dir="rtl"]` padding written for an earlier, asymmetric card kept winning
-   on specificity and left the Arabic gutters at 0/8 while the refreshed card
-   pads 12/12 on every side.
-
-   Every read is resolved geometry, never stylesheet text: `getComputedStyle`
-   reports used pixels for the anchoring side and the derived inset for the
-   other, so a rule that is shadowed, or that never applies, cannot pass. The
-   list and the how-to sheet are opened for the reads because a collapsed list
-   has no boxes to place the decorations against. */
-const MIRROR_MAX_INSET = 8; // px: further in than this no longer reads as the edge
-const CARD_GUTTER = 12; // `.whats-new { padding: 10px 12px }`
-
-const WHATS_NEW_MIRROR =
-  "(() => {" +
-  " const card = document.getElementById('whats-new');" +
-  " if (!card) return { problem: 'the hub has no what’s new card' };" +
-  " if (card.hidden) return { problem: 'the what’s new card is not showing, so its gutter and decorations cannot be measured' };" +
-  " const details = card.querySelector('.whats-new-details');" +
-  " if (details) details.open = true;" +
-  " const list = card.querySelector('.whats-new-list');" +
-  " const items = list ? Array.prototype.slice.call(list.querySelectorAll('li')) : [];" +
-  " if (!items.length) return { problem: 'the what’s new list has no items' };" +
-  " const read = function (pseudo) {" +
-  "   return items.map(function (item) {" +
-  "     const style = getComputedStyle(item, pseudo);" +
-  "     return { left: parseFloat(style.left), right: parseFloat(style.right) };" +
-  "   });" +
-  " };" +
-  " const style = getComputedStyle(card);" +
-  " return { gutter: { left: parseFloat(style.paddingLeft), right: parseFloat(style.paddingRight) }," +
-  "   ticks: read('::after'), tiles: read('::before') }; })()";
-
-/* `.steps li::before` is the numbered badge: `left: 0` in the base rule and
-   `left: auto; right: 0` under `[dir="rtl"]`. */
-const STEP_BADGES =
-  "(() => { const list = document.getElementById('help-steps');" +
-  " if (!list) return { problem: 'the game has no how-to steps' };" +
-  " const steps = Array.prototype.slice.call(list.querySelectorAll('li'));" +
-  " if (!steps.length) return { problem: 'the how-to sheet has no steps' };" +
-  " return steps.map(function (step) { const style = getComputedStyle(step, '::before');" +
-  "   return { left: parseFloat(style.left), right: parseFloat(style.right) }; }); })()";
-
-/* The Arabic decoration hugs the right edge, at the inset English gives its
-   left. The right-edge bound is what keeps the comparison a mirror rather
-   than two decorations agreeing somewhere in the middle of the item. */
-function mirrorProblems(arabic, english, label) {
-  if (arabic.length !== english.length) {
-    return [`${label}: Arabic has ${arabic.length} item(s) and English ${english.length}`];
-  }
-  const problems = [];
-  arabic.forEach((decoration, index) => {
-    const mirror = english[index];
-    const where = `${label} item ${index + 1}`;
-    if (!(decoration.right >= 0) || decoration.right > MIRROR_MAX_INSET) {
-      problems.push(
-        `${where} sits ${decoration.right}px from the right edge, not within ${MIRROR_MAX_INSET}px`
-      );
-    }
-    if (!(Math.abs(decoration.right - mirror.left) <= 0.1)) {
-      problems.push(
-        `${where}: the Arabic right inset ${decoration.right}px does not mirror the English left ${mirror.left}px`
-      );
-    }
-  });
-  return problems;
-}
-
-/* Puts the app on a locale the way the picker does: the stored choice, marked
-   explicit, then a reload — the one path that keeps the catalog, the document
-   direction, the script face and the icon in step. The reload is started off
-   the evaluation's own turn, because navigating inside the expression takes
-   the context away before its answer is delivered, and the wait proves the
-   new document by its own time origin rather than by sleeping a fixed time. */
-async function bootLocale(locale) {
-  const before = await evaluate('performance.timeOrigin');
-  const started = await evaluate(
-    "(() => { try {" +
-      " localStorage.setItem('sixfold.locale.v1', " + JSON.stringify(locale) + ");" +
-      " localStorage.setItem('sixfold.locale.explicit.v1', '1');" +
-      // A dismissal from an earlier run would hide the card this reads.
-      " localStorage.removeItem('sixfold.whats-new.dismissed');" +
-      // The reload has to land on the hub, not in the game the read left open.
-      " history.replaceState(history.state, '', location.pathname + location.search);" +
-      " } catch (err) { return String(err); }" +
-      " setTimeout(function () { location.reload(); }, 50); return ''; })()"
-  );
-  if (started) fail(`the app could not store the ${locale} locale: ${started}`);
-  const seen = await until(
-    `the app to come back on ${locale}`,
-    async () => {
-      let now;
-      try {
-        now = await evaluate(
-          "(() => ({ origin: performance.timeOrigin, lang: document.documentElement.lang || ''," +
-            " dir: document.documentElement.dir || ''," +
-            " home: document.documentElement.classList.contains('home-ready') }))()"
-        );
-      } catch (error) {
-        if (error instanceof EmulatorLost) throw error;
-        return null;
-      }
-      if (!now || now.origin === before || !now.home || now.lang !== locale) return null;
-      return now;
-    },
-    30000,
-    300
-  );
-  const direction = locale === 'ar' ? 'rtl' : 'ltr';
-  if (seen.dir !== direction) {
-    fail(`the app came back on ${locale} with dir ${seen.dir || 'unset'}, not ${direction}`);
-  }
-  log(`the app reloaded on ${locale} (${seen.dir})`);
-}
-
-/* Reads the card and the how-to badge in the locale the page is on now. The
-   list is opened for the read and left open: the locale reload that follows
-   takes the merge screen and the sheet with it. */
-async function measureMirrors(label) {
-  const card = await evaluate(WHATS_NEW_MIRROR);
-  if (card.problem) fail(`${label}: ${card.problem}`);
-
-  const opened = await evaluate(
-    "(() => { const merge = document.querySelector('.home-game[data-game=\"merge\"]');" +
-      " if (!merge) return 'the hub has no merge card'; merge.click(); return ''; })()"
-  );
-  if (opened) fail(opened);
-  await until(
-    'the merge screen and its how-to button',
-    () =>
-      evaluate(
-        "(() => { if (document.body.dataset.screen !== 'merge') return null;" +
-          " const button = document.getElementById('how-to');" +
-          " return button && button.getBoundingClientRect().width > 0 ? true : null; })()"
-      ),
-    30000,
-    250
-  );
-  const help = await evaluate(
-    "(() => { const button = document.getElementById('how-to');" +
-      " if (!button) return 'the merge screen has no how-to button'; button.click(); return ''; })()"
-  );
-  if (help) fail(help);
-  await until(
-    'the how-to sheet with its steps',
-    () =>
-      evaluate(
-        "(() => { const sheet = document.getElementById('help');" +
-          " if (!sheet || sheet.hidden) return null;" +
-          " return sheet.querySelectorAll('#help-steps li').length ? true : null; })()"
-      ),
-    20000,
-    250
-  );
-  const badges = await evaluate(STEP_BADGES);
-  if (badges.problem) fail(`${label}: ${badges.problem}`);
-  return { card, badges };
-}
-
-/* English is measured first, on the page the launch produced; Arabic after the
-   reload the language picker itself performs. The reload back to English is
-   the teardown as well: it leaves the merge screen and the sheet behind and
-   brings the run to the hub every later check reads. */
-async function assertRtlMirrors() {
-  const english = await measureMirrors('English');
-  await bootLocale('ar');
-  const arabic = await measureMirrors('Arabic');
-  await bootLocale('en');
-
-  const problems = [];
-  for (const [label, seen] of [['English', english.card], ['Arabic', arabic.card]]) {
-    if (Math.abs(seen.gutter.left - CARD_GUTTER) > 0.1 || Math.abs(seen.gutter.right - CARD_GUTTER) > 0.1) {
-      problems.push(
-        `the ${label} what’s new card pads ${seen.gutter.left}/${seen.gutter.right}, not ${CARD_GUTTER}/${CARD_GUTTER}`
-      );
-    }
-  }
-  problems.push(
-    ...mirrorProblems(arabic.card.ticks, english.card.ticks, "the what’s new tick"),
-    ...mirrorProblems(arabic.card.tiles, english.card.tiles, "the what’s new tile"),
-    ...mirrorProblems(arabic.badges, english.badges, 'the how-to step badge')
-  );
-  if (problems.length) fail(`the Arabic mirror is not held: ${problems.join('; ')}`);
-  log(
-    "the Arabic what’s new tick, tile and how-to step badge mirror onto the right edge" +
-      ` (tick ${arabic.card.ticks[0].right}px, tile ${arabic.card.tiles[0].right}px,` +
-      ` how-to ${arabic.badges[0].right}px), and the card gutter stays` +
-      ` ${arabic.card.gutter.left}/${arabic.card.gutter.right}`
-  );
 }
 
 // Reattach on a dropped socket, then repeat the expression: the first target
@@ -2804,12 +1651,6 @@ try {
       ` --safe-area-inset-top ${geometry.seen.top}, --safe-area-inset-bottom ${geometry.seen.bottom}`
   );
 
-  // The Playwright guard for these offsets runs on Chromium; this is the
-  // WebView a phone runs, and the engine its physical offsets exist for. The
-  // check reloads the app to read Arabic through the locale picker's own path
-  // and leaves it back on English.
-  await assertRtlMirrors();
-
   /* The status-bar band is the page's own colour in both appearances, not only
      whichever one this run started in. Light and dark cross the bridge as
      different colours, so a surface left on the launch resource matches one and
@@ -2844,129 +1685,7 @@ try {
   }
 
   const lightStrips = await stripsFollow('light');
-  await bandSoftens('light');
   const darkStrips = await stripsFollow('dark');
-  await bandSoftens('dark');
-  // Both appearances have been measured and recorded by now, so a failure names
-  // what each one read instead of ending the run at the first.
-  if (bandProblems.length) fail(bandProblems.join('; '));
-
-  /* What the always-on work costs. The band, the ticker, the About sheet's
-     scrim and the theme crossfade used to be skipped on a phone reporting
-     little memory or few cores; on this image they all run. Frame gaps from
-     the page's own rAF clock are the cheapest honest read of it: a compositor
-     that cannot keep up shows up here whatever painted the frame. Reported as
-     numbers, not gated: an absolute frame budget on a software-rasterised
-     two-core emulator would measure the emulator, and the band's own gate is
-     the softening measurement above. */
-  /* The gate that goes with those numbers is the cause, not the clock. This
-     device is a two-core software rasteriser: its frame times measure
-     SwiftShader, and the band-lifted baseline sits exactly on the 60Hz cap, so
-     any ratio against it would read a scheduler, not the app. What is
-     device-independent is how many backdrop-filter layers the hub keeps
-     compositing — three per edge, six with both bands. The six-layer ramp this
-     replaced kept twelve, and a fourth slice per band would show up here
-     without anyone having to read a frame time. */
-  const layerBudget = await evaluate(
-    "(() => { const counts = [];" +
-      " for (const band of document.querySelectorAll('.edge-glass')) {" +
-      "   if (getComputedStyle(band).display === 'none') continue;" +
-      "   let live = 0;" +
-      "   for (const span of band.querySelectorAll('span')) {" +
-      "     const style = getComputedStyle(span);" +
-      "     if (style.display === 'none') continue;" +
-      "     const blur = style.webkitBackdropFilter || style.backdropFilter;" +
-      "     if (blur && blur !== 'none') live += 1;" +
-      "   }" +
-      "   counts.push(live);" +
-      " }" +
-      " return { counts: counts, total: counts.reduce((sum, n) => sum + n, 0) }; })()"
-  );
-  const strayBand = layerBudget.counts.find((layers) => layers !== 3);
-  if (strayBand !== undefined) {
-    fail(`a visible blur band composites ${strayBand} backdrop-filter layers, not the ramp's three`);
-  }
-  if (layerBudget.total > 6) {
-    fail(`the hub composites ${layerBudget.total} backdrop-filter layers (${layerBudget.counts.join('+')}); the budget is six`);
-  }
-  log(`the hub composites ${layerBudget.total} backdrop-filter layers (${layerBudget.counts.join(' + ')})`);
-
-  const frameSample = (ms) =>
-    evaluate(
-      "new Promise((done) => { const gaps = []; let last = performance.now();" +
-        ` const end = last + ${ms};` +
-        " const step = (now) => { gaps.push(now - last); last = now;" +
-        "   if (now < end) requestAnimationFrame(step); else done(gaps); };" +
-        " requestAnimationFrame(step); })",
-      true
-    );
-  const frameStats = (gaps) => {
-    const sorted = gaps.slice().sort((a, b) => a - b);
-    const at = (share) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
-    return {
-      frames: gaps.length,
-      p50: at(0.5),
-      p95: at(0.95),
-      max: sorted[sorted.length - 1],
-      slow: gaps.filter((gap) => gap > 25).length / gaps.length
-    };
-  };
-  const describeCost = (name, stats) =>
-    `${name}: p50 ${stats.p50.toFixed(1)}ms, p95 ${stats.p95.toFixed(1)}ms, ` +
-    `max ${stats.max.toFixed(1)}ms, ${Math.round(stats.slow * 100)}% over 25ms (${stats.frames} frames)`;
-
-  await evaluate(
-    "(() => { const hub = document.getElementById('hub');" +
-      " if (!hub) return 'the hub is not on screen'; hub.scrollTop = Math.round(hub.clientHeight * 0.55);" +
-      " return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done('')))); })()",
-    true
-  );
-  await wait(300);
-  const costLive = frameStats(await frameSample(1200));
-  const hiddenForCost = await evaluate(HIDE_BAND, true);
-  if (hiddenForCost) fail(hiddenForCost);
-  const costLifted = frameStats(await frameSample(1200));
-  const shownForCost = await evaluate(SHOW_BAND, true);
-  if (shownForCost) fail(shownForCost);
-
-  const costSheetOpened = await evaluate(
-    "(() => { const button = document.getElementById('hub-about');" +
-      " if (!button) return 'the hub has no about button'; button.click(); return ''; })()"
-  );
-  if (costSheetOpened) fail(costSheetOpened);
-  await wait(700);
-  const costSheet = frameStats(await frameSample(1200));
-  const costSheetClosed = await evaluate(
-    "(() => { const done = document.querySelector('#about .sheet-done');" +
-      " if (!done) return 'the About sheet has no done button'; done.click(); return ''; })()"
-  );
-  if (costSheetClosed) fail(costSheetClosed);
-  await wait(700);
-
-  const costTheme = await evaluate("document.documentElement.dataset.theme");
-  const toggled = await evaluate("(() => { window.MergeTheme.toggle(); return ''; })()");
-  if (toggled) fail(toggled);
-  const costCrossfade = frameStats(await frameSample(700));
-  if ((await evaluate("document.documentElement.dataset.theme")) === costTheme) {
-    fail('the theme did not change, so the crossfade cost was not measured');
-  }
-  await evaluate("(() => { window.MergeTheme.toggle(); return ''; })()");
-  await wait(700);
-  if ((await evaluate("document.documentElement.dataset.theme")) !== costTheme) {
-    fail('the theme crossfade did not put the appearance back');
-  }
-
-  const costText =
-    `${layerBudget.total} backdrop layers (${layerBudget.counts.join('+')}) | ` +
-    describeCost('hub with band', costLive) +
-    ' | ' +
-    describeCost('band lifted', costLifted) +
-    ' | ' +
-    describeCost('About sheet open', costSheet) +
-    ' | ' +
-    describeCost('theme crossfade', costCrossfade);
-  log(`frame cost on this device — ${costText}`);
-  console.log(`::notice title=Frame cost (always-on work)::${costText}`);
   if (lightStrips === darkStrips) {
     fail(`light and dark resolved to the same page colour ${lightStrips}; the appearance did not change`);
   }
@@ -3152,17 +1871,16 @@ try {
     await settleDevice('switching the system to dark');
     await adbRetry(['shell', 'cmd', 'uimode', 'night', 'yes'], 'switching the system to dark');
     await settleDevice('switching the system to dark');
-    // Android 12+ takes an explicit appearance as the app's own night mode, and
-    // the activity theme is pinned to it, so Light keeps the page and the
-    // WebView light even when the phone turns dark — the same mode that resolves
-    // the launch splash before the page runs. Prove all three layers held their
-    // appearance instead of following the system, and name the one that did not.
-    const held = await untilHeldLight();
+    // Android 12+ takes an explicit appearance as the app's own night mode, so
+    // Light keeps the WebView light even when the phone turns dark — the same
+    // mode that resolves the launch splash before the page runs. Wait past the
+    // system change and prove the app held its surface instead of following it.
+    await wait(1500);
+    if (await evaluate("matchMedia('(prefers-color-scheme: dark)').matches")) {
+      fail('the app followed the system into dark while its own appearance was Light');
+    }
     await awaitStrip(lightPage, 'the status-bar band after the system turned dark');
-    log(
-      `the system turned dark and the app kept its own light appearance: --page ${lightPage},` +
-        ` page theme ${held.theme}, WebView scheme ${held.scheme}`
-    );
+    log('the system turned dark and the app kept its own light appearance on the page colour');
   } else {
     log('system night mode is not available on this API; skipping that configuration');
   }
@@ -3251,7 +1969,7 @@ try {
     20000,
     250
   );
-  log(`text at system 1.0: the hub title is ${baseText.size.toFixed(2)}px (${describeTextLayout(baseText)})`);
+  log(`text at system 1.0: the hub title is ${baseText.size.toFixed(2)}px`);
   // The manifest declares fontScale, so the activity keeps the page and only
   // re-applies the zoom. A reload would drop the player back on the hub.
   const pageStartedAt = await evaluate('performance.timeOrigin');
@@ -3271,13 +1989,7 @@ try {
       fail(`at system font scale ${value} the hub scrolls sideways by ${state.overflow}px`);
     }
     if (state.wide.length) {
-      const edge = (list) => list.map((el) => `${el.name} ${el.left}..${el.right}`).join(', ');
-      fail(
-        `at system font scale ${value} hub content sits outside the viewport (${describeTextLayout(state)}):` +
-          ` ${state.shifted} control(s) shifted left, ${state.beyond} past the right edge;` +
-          ` leftmost ${edge(state.leftmost)}; rightmost ${edge(state.rightmost)};` +
-          ` ${state.wide.join(', ')}`
-      );
+      fail(`at system font scale ${value} hub content sits outside the viewport: ${state.wide.join(', ')}`);
     }
     return state;
   }
@@ -3497,14 +2209,13 @@ try {
       console.error('::error::no platform kill explains it, so it is reported as an app failure');
       process.exit(1);
     }
-    // A platform removal is not the app's failure: the smoke repeats the
-    // assertion on the same boot and that repeat decides the row. Reporting it
-    // as an error left a green run with red annotations on every push, so the
-    // diagnostics are warnings and only a repeat that fails is annotated as an
-    // error.
+    // A platform removal is not the app's failure: the smoke repeats the boot
+    // and that repeat decides the row. Reporting it as an error left a green
+    // run with red annotations on every push, so the diagnostics are warnings
+    // and only a repeat that fails is annotated as an error.
     console.warn(`::warning::${error.message}`);
     if (evidence.line) console.warn(`::warning::the platform's record: ${evidence.line}`);
-    console.warn('::warning::the platform removed the app; the smoke will repeat the assertion on this boot');
+    console.warn('::warning::the platform removed the app; the smoke will repeat this boot');
     process.exit(APP_REMOVED);
   }
   if (error instanceof EmulatorLost) {

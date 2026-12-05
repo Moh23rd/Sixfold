@@ -1,22 +1,10 @@
 const { test, expect } = require('@playwright/test');
 
 // The lite switch is decided by the inline script before the stylesheets
-// arrive, so the first paint is already the version the phone keeps using. It
-// is an explicit request now — save-data, or ?perf=lite — not an inference from
-// memory and core counts, which used to take the blurred band away from phones
-// that composite it fine.
+// arrive, so the first paint is already the version the phone keeps using.
+// Device signals are overridden per context to stand in for real hardware.
 
-async function withSaveData(page) {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'connection', {
-      get: () => ({ saveData: true }),
-      configurable: true
-    });
-  });
-}
-
-async function withPhone(page, { memory, cores }) {
-  await page.setViewportSize({ width: 390, height: 844 });
+async function withDevice(page, { memory, cores }) {
   await page.addInitScript(({ memory, cores }) => {
     Object.defineProperty(navigator, 'deviceMemory', { get: () => memory, configurable: true });
     Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => cores, configurable: true });
@@ -34,74 +22,62 @@ async function tape(page) {
   }));
 }
 
-test('save-data gets the light paint path', async ({ page }) => {
-  await withSaveData(page);
+test('a phone with little memory gets the light paint path', async ({ page }) => {
+  await withDevice(page, { memory: 2, cores: 8 });
   await page.goto('/');
 
-  const state = await page.evaluate(() => {
-    const band = document.querySelector('.edge-glass--top');
-    const style = getComputedStyle(band);
-    return {
-      lite: document.documentElement.classList.contains('perf-lite'),
-      why: window.MergePerf && window.MergePerf.why,
-      children: band.children.length,
-      slices: Array.from(band.children).map((slice) => getComputedStyle(slice).display),
-      blur: style.webkitBackdropFilter || style.backdropFilter,
-      background: style.backgroundColor,
-      mask: style.maskImage || style.webkitMaskImage,
-      bandHeight: band.getBoundingClientRect().height,
-      ticker: getComputedStyle(document.querySelector('.home-ticker-track')).animationName
-    };
-  });
+  const state = await page.evaluate(() => ({
+    lite: document.documentElement.classList.contains('perf-lite'),
+    slices: Array.from(document.querySelectorAll('.progressive-blur--top > span'))
+      .map((span) => getComputedStyle(span).display),
+    bandHeight: document.querySelector('.progressive-blur--top').getBoundingClientRect().height,
+    ticker: getComputedStyle(document.querySelector('.home-ticker-track')).animationName
+  }));
 
   expect(state.lite).toBe(true);
-  expect(state.why).toBe('save-data');
-  // The band keeps its geometry but is one painted gradient: no backdrop
-  // filter to composite on a phone that cannot afford it.
-  expect(state.children).toBe(3);
-  expect(state.slices.every((display) => display === 'none')).toBe(true);
-  expect(state.blur === 'none' || state.blur === '').toBe(true);
-  // The light path paints one solid page-coloured surface, masked into the same
-  // ramp: no backdrop filter, no per-slice compositing.
-  expect(state.background).not.toBe('rgba(0, 0, 0, 0)');
-  expect(state.mask).toContain('linear-gradient');
+  // The band keeps its geometry but is painted as one surface instead of
+  // three masked backdrop filters.
+  expect(state.slices).toEqual(['none', 'none', 'none']);
   expect(state.bandHeight).toBeGreaterThan(0);
   expect(state.ticker).toBe('none');
 });
 
-test('a 4 GB four-core phone keeps the blurred band', async ({ page }) => {
-  // The exact signals that used to pick the painted surface on a phone: this
-  // band is three slices on a 72px strip, which this device composites.
-  await withPhone(page, { memory: 2, cores: 4 });
+test('a capable phone keeps the blurred band', async ({ page }) => {
+  await withDevice(page, { memory: 8, cores: 8 });
   await page.goto('/');
 
   const state = await page.evaluate(() => {
-    const band = document.querySelector('.edge-glass--top');
-    const style = getComputedStyle(band);
-    const soft = band.children[0];
+    const slice = document.querySelector('.progressive-blur--top > span');
     return {
       lite: document.documentElement.classList.contains('perf-lite'),
-      why: window.MergePerf && window.MergePerf.why,
-      display: style.display,
-      background: style.backgroundImage,
-      slices: Array.from(band.children).map((slice) =>
-        getComputedStyle(slice).webkitBackdropFilter || getComputedStyle(slice).backdropFilter
-      ),
-      softDisplay: soft ? getComputedStyle(soft).display : 'none'
+      display: getComputedStyle(slice).display,
+      blur: getComputedStyle(slice).webkitBackdropFilter || getComputedStyle(slice).backdropFilter
     };
   });
 
   expect(state.lite).toBe(false);
-  expect(state.why).toBe('default');
   expect(state.display).not.toBe('none');
-  // The device's own choice is the real blur: three masked backdrop-filter
-  // slices and no painted gradient behind them.
-  expect(state.slices).toEqual(['blur(0.8px)', 'blur(3.5px)', 'blur(13px) saturate(1.25)']);
-  expect(state.softDisplay).not.toBe('none');
-  expect(state.background === 'none' || state.background === '').toBe(true);
+  expect(state.blur).toContain('blur');
+});
+
+test('a four-core desktop keeps the full paint path', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await withDevice(page, { memory: 4, cores: 4 });
+  await page.goto('/');
+
+  const state = await page.evaluate(() => ({
+    lite: document.documentElement.classList.contains('perf-lite'),
+    ticker: getComputedStyle(document.querySelector('.home-ticker-track')).animationName
+  }));
+
+  // Four gigabytes and four cores read as a budget phone only when the
+  // pointer or viewport is actually phone-shaped.
+  expect(state.lite).toBe(false);
+  expect(state.ticker).not.toBe('none');
 });
 
 test('the query string can force either mode for testing', async ({ page }) => {
+  await withDevice(page, { memory: 8, cores: 8 });
   await page.goto('/?perf=lite');
   expect(await page.evaluate(() => document.documentElement.classList.contains('perf-lite'))).toBe(true);
 
@@ -110,7 +86,8 @@ test('the query string can force either mode for testing', async ({ page }) => {
 });
 
 test('the lite sheet uses a readable solid scrim instead of a blur', async ({ page }) => {
-  await page.goto('/?perf=lite');
+  await withDevice(page, { memory: 2, cores: 8 });
+  await page.goto('/');
   await page.locator('#hub-about').click();
 
   const backdrop = await page.locator('#about .sheet-backdrop').evaluate((element) => {
@@ -132,6 +109,7 @@ test('reduced motion stops the tape', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('sixfold.settings.v1', JSON.stringify({ motion: 'system' }));
   });
+  await withDevice(page, { memory: 8, cores: 8 });
   await page.goto('/');
 
   const state = await page.evaluate(() => ({
@@ -144,6 +122,7 @@ test('reduced motion stops the tape', async ({ page }) => {
 });
 
 test('blur stops the tape while the page is still visible', async ({ page }) => {
+  await withDevice(page, { memory: 8, cores: 8 });
   await page.goto('/');
   expect((await tape(page)).play).toBe('running');
 
@@ -160,6 +139,7 @@ test('blur stops the tape while the page is still visible', async ({ page }) => 
 });
 
 test("the shell's appStateChange stops the tape with no DOM signal", async ({ page }) => {
+  await withDevice(page, { memory: 8, cores: 8 });
   await page.addInitScript(() => {
     const handlers = {};
     window.__appState = (isActive) => {

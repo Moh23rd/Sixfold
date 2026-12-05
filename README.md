@@ -54,8 +54,6 @@ npm run assets:icons:check # static launcher art and its pixel snapshots
 npm run assets:manifest:check # shell content hashes
 npm run test:shell-pins   # a shell file may not change without its ?v= pin
 npm run test:shell-pins:fixture # the guard itself, against a throwaway repo
-npm run test:pre-push-hook # the hook finds its node, runs preflight's guards, or refuses
-npm run test:guard-parity # the hook, preflight and CI name the same guards
 npm run test:cache-budget # shell bytes by asset class
 npm run preflight         # every guard CI runs, in one pass
 npm run hooks:install     # run preflight automatically before every push

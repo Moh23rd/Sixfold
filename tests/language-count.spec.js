@@ -23,7 +23,7 @@ test('public language copy matches the twelve supported locales', () => {
   ];
   expect(catalogs, 'non-English catalog files').toHaveLength(11);
   for (const catalog of catalogs) {
-    expect(read(catalog), catalog + ' current release note').toContain('What’s new in 6.1');
+    expect(read(catalog), catalog + ' current release note').toContain('What’s new in 6.0');
   }
 
   // The picker is the public language list; every supported locale needs one
@@ -32,7 +32,7 @@ test('public language copy matches the twelve supported locales', () => {
   const picker = [...html.matchAll(/data-locale="([^"]+)"/g)].map((match) => match[1]);
   expect(new Set(picker).size, 'language picker options').toBe(12);
   expect(picker, 'language picker includes Kannada').toContain('kn');
-  expect(html, 'What’s New is the current release').toContain('What’s new in 6.1');
+  expect(html, 'What’s New is the current release').toContain('What’s new in 6.0');
 
   const changelog = read('CHANGELOG.md');
   expect(changelog, 'changelog language count').toMatch(/all twelve interface\s+languages/);
