@@ -142,7 +142,14 @@ html[data-theme="dark"] {
 
 .hub-share[data-save="busy"] {
   transform: scale(0.9);
+}
+
+/* The pressed tint rides the same child layer as the done tab: the button's own
+   background is the paint the WebView can stall, so neither state asks it to
+   change. Only opacity moves, and the fill's colour swaps underneath it. */
+.hub-share[data-save="busy"] .share-fill {
   background: var(--home-faint);
+  opacity: 1;
 }
 
 .hub-share[data-save="done"] {
@@ -151,7 +158,13 @@ html[data-theme="dark"] {
   animation: shareSaved 280ms var(--ease-out);
 }
 
-.hub-share[data-save="done"] .share-fill { opacity: 1; }
+/* The tab's own ring covers the button border, which the same stalled paint path
+   can leave at its resting colour: a 1px ink shadow spreads over that hairline
+   so the tab reads as one solid shape instead of a fill inside a pale halo. */
+.hub-share[data-save="done"] .share-fill {
+  opacity: 1;
+  box-shadow: 0 0 0 1px var(--ink);
+}
 
 .hub-share[data-save="done"] .share-check { opacity: 1; transform: scale(1); }
 
