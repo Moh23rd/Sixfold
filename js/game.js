@@ -980,13 +980,19 @@
     return window.SixfoldI18n.number ? window.SixfoldI18n.number(translated) : translated;
   }
 
-  function flashSave(label) {
+  // The link answers on the same child-layer ring as the result cards' save
+  // buttons: the label alone was the only confirmation here, and the ring gives
+  // the tap a shape before the flash reads.
+  function flashSave(label, saved) {
+    if (saved) overlaySave.dataset.save = 'done';
+    else delete overlaySave.dataset.save;
     overlaySave.textContent = label;
     overlaySave.disabled = true;
     window.clearTimeout(saveFlashTimer);
     saveFlashTimer = window.setTimeout(function () {
       overlaySave.textContent = 'Save image';
       overlaySave.disabled = false;
+      delete overlaySave.dataset.save;
     }, 1600);
   }
 
@@ -995,11 +1001,12 @@
   async function saveResultImage() {
     const file = resultFile || (resultFilePromise ? await resultFilePromise : null);
     if (!file || !window.MergeShareCard || !window.MergeShareCard.save) {
-      flashSave(localizeShare('Couldn’t save'));
+      flashSave(localizeShare('Couldn’t save'), false);
       return;
     }
+    overlaySave.dataset.save = 'busy';
     const saved = await window.MergeShareCard.save(file);
-    flashSave(saved ? localizeShare('Saved') : localizeShare('Couldn’t save'));
+    flashSave(saved ? localizeShare('Saved') : localizeShare('Couldn’t save'), saved);
   }
 
   overlaySave.addEventListener('click', saveResultImage);
