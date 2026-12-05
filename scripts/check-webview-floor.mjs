@@ -31,6 +31,26 @@ import { parse } from 'acorn';
 const ROOT = process.cwd();
 const FLOOR = 60;
 
+/* The emulator assertion evaluates its own probes inside the app's WebView, so
+   they run on the oldest image that reaches them: the API 30 AOSP one, on
+   Chromium 83. A probe is held to that engine rather than to the shell's 60, so
+   a probe cannot reach for `Element.getAnimations()` and leave the row timing
+   out on a WebView that has no such method. */
+const PROBE_FLOOR = 83;
+const PROBE_FILE = 'scripts/assert-android-shell.mjs';
+
+/* Deliberate, guarded uses in a probe. The guard text must appear in the same
+   probe, so an allowance cannot quietly cover a later probe that lacks it. */
+const PROBE_ALLOWED = new Map([
+  [
+    'scripts/assert-android-shell.mjs:getAnimations',
+    {
+      guard: 'typeof Element.prototype.getAnimations',
+      reason: 'the return probe reports the entrance replay as not measured when the engine cannot list animations'
+    }
+  ]
+]);
+
 /* Globals that are absent, not merely inert, on the old engine. A bare
    identifier is a real use; `typeof X` and `window.X` are the two ways the
    shell is allowed to probe for one. */
@@ -152,17 +172,28 @@ function report(source, node, message) {
   });
 }
 
-function flag(source, node, key, version) {
+function flag(source, node, key, version, options) {
+  if (version <= options.floor) return;
   const allowance = source.file + ':' + key;
-  if (ALLOWED.has(allowance)) {
+  const entry = options.allowances.get(allowance);
+  if (entry !== undefined) {
     allowanceUses.add(allowance);
+    const guard = typeof entry === 'string' ? '' : entry.guard;
+    if (guard && !(source.text || '').includes(guard)) {
+      report(
+        source,
+        node,
+        `${key} is allowed only in a probe that guards it with \`${guard}\`, and this one does not.`
+      );
+    }
     return;
   }
+  const list = options.allowances === ALLOWED ? 'ALLOWED' : 'PROBE_ALLOWED';
   report(
     source,
     node,
-    `${key} needs Chromium ${version}; the shell's floor is Chromium ${FLOOR}. ` +
-      'Guard it, or add a reasoned allowance to ALLOWED in scripts/check-webview-floor.mjs.'
+    `${key} needs Chromium ${version}; ${options.floorText}. ` +
+      `Guard it, or add a reasoned allowance to ${list} in scripts/check-webview-floor.mjs.`
   );
 }
 
@@ -194,19 +225,19 @@ const REGEX_FEATURES = [
   { test: (regex) => /\\k</.test(regex.pattern), label: 'a named regex backreference', version: 64 }
 ];
 
-function inspect(node, parent, source) {
+function inspect(node, parent, source, options) {
   if (node.type === 'MemberExpression') {
     const property = memberProperty(node);
     const object = node.object.type === 'Identifier' ? node.object.name : '';
     if (property) {
       const qualified = object && object + '.' + property;
       const key = MEMBERS.has(qualified) ? qualified : MEMBERS.has(property) ? property : '';
-      if (key) flag(source, node.property, key, MEMBERS.get(key));
+      if (key) flag(source, node.property, key, MEMBERS.get(key), options);
     }
   }
 
   if (node.type === 'Identifier' && GLOBALS.has(node.name) && !probesGlobal(node, parent)) {
-    flag(source, node, node.name, GLOBALS.get(node.name));
+    flag(source, node, node.name, GLOBALS.get(node.name), options);
   }
 
   if (
@@ -214,30 +245,28 @@ function inspect(node, parent, source) {
     node.async &&
     node.generator
   ) {
-    report(source, node, `async generators need Chromium 63; the shell's floor is Chromium ${FLOOR}.`);
+    flag(source, node, 'async generators', 63, options);
   }
 
   if (node.type === 'ForOfStatement' && node.await) {
-    report(source, node, `\`for await\` needs Chromium 63; the shell's floor is Chromium ${FLOOR}.`);
+    flag(source, node, '`for await`', 63, options);
   }
 
   // A tagged template with an invalid escape is the ES2018 template revision.
   if (node.type === 'TemplateElement' && node.value.cooked === null) {
-    report(source, node, `this tagged-template escape needs Chromium 62; the shell's floor is Chromium ${FLOOR}.`);
+    flag(source, node, 'this tagged-template escape', 62, options);
   }
 
   if (node.type === 'Literal' && node.regex) {
     const feature = REGEX_FEATURES.find((candidate) => candidate.test(node.regex));
-    if (feature) {
-      report(source, node, `${feature.label} needs Chromium ${feature.version}; the shell's floor is Chromium ${FLOOR}.`);
-    }
+    if (feature) flag(source, node, feature.label, feature.version, options);
   }
 }
 
-function scan(source) {
+function scan(source, options) {
   let ast;
   try {
-    ast = parse(source.text, { ecmaVersion: 2018, sourceType: 'script', locations: true });
+    ast = parse(source.text, { ecmaVersion: options.ecmaVersion, sourceType: 'script', locations: true });
   } catch (error) {
     const loc = error.loc || { line: 1, column: 0 };
     const message = String(error.message || error).replace(/\s*\(\d+:\d+\)$/, '');
@@ -245,13 +274,11 @@ function scan(source) {
       file: source.file,
       line: source.baseLine + loc.line - 1,
       col: loc.column + 1,
-      message:
-        `the shell must parse as ES2018 for Chromium ${FLOOR}: ${message}. ` +
-        'Optional chaining, nullish coalescing, optional catch binding and class fields are all newer.'
+      message: `${options.syntaxLabel}: ${message}. ${options.syntaxHint}`
     });
     return;
   }
-  walk(ast, null, (node, parent) => inspect(node, parent, source));
+  walk(ast, null, (node, parent) => inspect(node, parent, source, options));
 }
 
 function jsFiles(directory) {
@@ -294,6 +321,101 @@ function inlineScripts(htmlFile, html) {
   return scripts;
 }
 
+/* A probe is built by concatenating literals, template quasis and named string
+   constants. Anything else is a runtime value, so it folds to one identifier:
+   the surrounding code still parses, without pretending to know the value. */
+const PROBE_VALUE = '__probeValue';
+
+function constStrings(ast) {
+  const raw = new Map();
+  walk(ast, null, (node) => {
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) {
+      raw.set(node.id.name, node.init);
+    }
+  });
+  const resolved = new Map();
+  const busy = new Set();
+  function fold(node) {
+    if (!node) return PROBE_VALUE;
+    if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
+    if (node.type === 'TemplateLiteral') {
+      let text = '';
+      for (let i = 0; i < node.quasis.length; i += 1) {
+        text += node.quasis[i].value.cooked == null ? '' : node.quasis[i].value.cooked;
+        if (i < node.expressions.length) text += PROBE_VALUE;
+      }
+      return text;
+    }
+    if (node.type === 'BinaryExpression' && node.operator === '+') {
+      return fold(node.left) + fold(node.right);
+    }
+    if (node.type === 'Identifier') {
+      if (resolved.has(node.name)) return resolved.get(node.name);
+      if (!raw.has(node.name) || busy.has(node.name)) return PROBE_VALUE;
+      busy.add(node.name);
+      const value = fold(raw.get(node.name));
+      busy.delete(node.name);
+      resolved.set(node.name, value);
+      return value;
+    }
+    return PROBE_VALUE;
+  }
+  for (const name of raw.keys()) fold({ type: 'Identifier', name });
+  return fold;
+}
+
+/* Every `evaluate(...)` call in the assertion is a probe. An argument that is a
+   bare identifier the file does not define as a string is the evaluate wrapper
+   passing its own parameter through, not a probe. */
+function probeSources() {
+  const text = fs.readFileSync(path.join(ROOT, PROBE_FILE), 'utf8');
+  const ast = parse(text, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
+  const fold = constStrings(ast);
+  const defined = new Set();
+  walk(ast, null, (node) => {
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) {
+      defined.add(node.id.name);
+    }
+  });
+  const probes = [];
+  let skipped = 0;
+  walk(ast, null, (node) => {
+    if (node.type !== 'CallExpression') return;
+    if (node.callee.type !== 'Identifier' || node.callee.name !== 'evaluate') return;
+    if (!node.arguments.length) return;
+    const argument = node.arguments[0];
+    if (argument.type === 'Identifier' && !defined.has(argument.name)) {
+      skipped += 1;
+      return;
+    }
+    probes.push({
+      file: PROBE_FILE,
+      baseLine: node.loc.start.line,
+      text: fold(argument)
+    });
+  });
+  return { probes, skipped };
+}
+
+const SHELL_OPTIONS = {
+  floor: FLOOR,
+  allowances: ALLOWED,
+  ecmaVersion: 2018,
+  floorText: `the shell's floor is Chromium ${FLOOR}`,
+  syntaxLabel: `the shell must parse as ES2018 for Chromium ${FLOOR}`,
+  syntaxHint:
+    'Optional chaining, nullish coalescing, optional catch binding and class fields are all newer.'
+};
+
+const PROBE_OPTIONS = {
+  floor: PROBE_FLOOR,
+  allowances: PROBE_ALLOWED,
+  ecmaVersion: 2020,
+  floorText: `the API 30 WebView is Chromium ${PROBE_FLOOR}`,
+  syntaxLabel: `the probe must parse as ES2020 for Chromium ${PROBE_FLOOR}`,
+  syntaxHint: 'Class fields, logical assignment and newer syntax are not available there.'
+};
+
 const sources = ['sw.js', ...['js', 'i18n', 'wordle-locales'].flatMap(jsFiles)].map((file) => ({
   file,
   baseLine: 1,
@@ -304,7 +426,10 @@ for (const htmlFile of fs.readdirSync(ROOT).filter((name) => name.endsWith('.htm
   sources.push(...inlineScripts(htmlFile, fs.readFileSync(path.join(ROOT, htmlFile), 'utf8')));
 }
 
-for (const source of sources) scan(source);
+for (const source of sources) scan(source, SHELL_OPTIONS);
+
+const probeRun = probeSources();
+for (const probe of probeRun.probes) scan(probe, PROBE_OPTIONS);
 
 for (const allowance of ALLOWED.keys()) {
   if (allowanceUses.has(allowance)) continue;
@@ -314,6 +439,17 @@ for (const allowance of ALLOWED.keys()) {
     line: 1,
     col: 1,
     message: `the ${allowance.slice(cut + 1)} allowance is no longer used; remove it from ALLOWED in scripts/check-webview-floor.mjs.`
+  });
+}
+
+for (const allowance of PROBE_ALLOWED.keys()) {
+  if (allowanceUses.has(allowance)) continue;
+  const cut = allowance.indexOf(':');
+  problems.push({
+    file: allowance.slice(0, cut),
+    line: 1,
+    col: 1,
+    message: `the ${allowance.slice(cut + 1)} probe allowance is no longer used; remove it from PROBE_ALLOWED in scripts/check-webview-floor.mjs.`
   });
 }
 
@@ -328,8 +464,21 @@ if (problems.length > 0) {
   process.exitCode = 1;
 } else {
   console.log(`[webview floor] ${sources.length} JavaScript sources parse as ES2018 and avoid post-Chromium-${FLOOR} APIs.`);
+  console.log(
+    `[webview floor] ${probeRun.probes.length} page-evaluated probes parse as ES2020 and avoid` +
+      ` post-Chromium-${PROBE_FLOOR} APIs` +
+      (probeRun.skipped ? ` (${probeRun.skipped} call(s) pass a non-literal argument and are not probes)` : '') +
+      '.'
+  );
   for (const [allowance, reason] of ALLOWED) {
     const cut = allowance.indexOf(':');
     console.log(`[webview floor] guarded exception in ${allowance.slice(0, cut)}: ${allowance.slice(cut + 1)} (${reason})`);
+  }
+  for (const [allowance, entry] of PROBE_ALLOWED) {
+    const cut = allowance.indexOf(':');
+    console.log(
+      `[webview floor] guarded probe exception in ${allowance.slice(0, cut)}: ${allowance.slice(cut + 1)}` +
+        ` (${entry.reason}; the probe must contain \`${entry.guard}\`)`
+    );
   }
 }

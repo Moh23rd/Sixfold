@@ -316,13 +316,24 @@
     PAGE_VARS.forEach(function (name) {
       root.style.removeProperty(name);
     });
-    const palette = activePalette();
-    if (!palette.ramp && !palette.anchors && !palette.shift) return;
-
     const computed = getComputedStyle(root);
     const bases = PAGE_VARS.map(function (name) {
       return [name, computed.getPropertyValue(name).trim()];
     });
+    const palette = activePalette();
+    // The hub's cover thumbnails are the collection's artwork, not the page. A
+    // wallpaper palette is one hue, so those covers keep the page colour the
+    // card had before the tint (home.css reads this pair) while everything
+    // around them still follows the wallpaper.
+    if (palette.anchors) {
+      root.style.setProperty('--cover-page', computed.getPropertyValue('--page').trim());
+      root.style.setProperty('--cover-panel', computed.getPropertyValue('--panel').trim());
+    } else {
+      root.style.removeProperty('--cover-page');
+      root.style.removeProperty('--cover-panel');
+    }
+    if (!palette.ramp && !palette.anchors && !palette.shift) return;
+
     bases.forEach(function (pair) {
       if (!/^#[0-9a-f]{6,8}$/i.test(pair[1])) return;
       root.style.setProperty(pair[0], tintSurface(pair[1], palette));
@@ -354,6 +365,14 @@
     return pageHex(getComputedStyle(root).getPropertyValue('--page'))
       || tintSurface(root.dataset.theme === 'dark' ? PAGE_BASE.dark : PAGE_BASE.light, activePalette());
   }
+
+  // The colour the page actually painted, kept with the appearance it belongs
+  // to. The next launch reads it in the head, before any script has resolved a
+  // palette, so the first frame is the page colour instead of the flat
+  // light/dark base — otherwise a tinted palette opened on the base colour and
+  // flipped to its own once theme.js ran, which read as a flash in the middle
+  // of the launch.
+  const LAUNCH_PAGE_KEY = 'merge2048.page';
 
   // The window surface behind the WebView is only seen at the edges while a
   // system animation runs, so it has to follow the page and not the phone's
@@ -387,6 +406,18 @@
   // The phone's status bar / address bar follows the page, palette included.
   function paintBrowserChrome() {
     const bg = chromeColour();
+    // The document's own background is this colour too, and it is written here
+    // rather than left to the stylesheet alone: the inline value is what the
+    // head painted before this script ran, so keeping it in step means the
+    // page never shows the stylesheet's flat base between a launch and the
+    // palette resolving — and a switch cannot leave it on the old colour,
+    // because every appearance and palette change comes through here.
+    root.style.backgroundColor = bg;
+    try {
+      localStorage.setItem(LAUNCH_PAGE_KEY, root.dataset.theme + ':' + bg);
+    } catch (err) {
+      /* storage full or blocked — the next launch falls back to the base */
+    }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta && meta.getAttribute('content') !== bg) meta.setAttribute('content', bg);
     // Scrollbars, form controls and the phone's own surfaces follow this too.
@@ -614,6 +645,25 @@
       palette.inkLow || (palette.ramp ? hslToHex(0, 0.16, 0.38) :
         palette.shift ? hslToHex(34 + palette.shift, 0.11, 0.46) : '#857a6b')
     );
+
+    // The hub's cover thumbnails are the collection's own artwork. A wallpaper
+    // palette is a single hue by design, and painting all six covers from it
+    // flattened them into one shade, so they keep the fixed Warm ramp while the
+    // page and the boards follow the wallpaper. Any other palette leaves the
+    // pair unset, and home.css mirrors the ramp just applied.
+    const fixedCovers = Boolean(palette.anchors);
+    for (let i = 0; i < WARM.length; i++) {
+      const cover = '--cover-t' + (2 << i);
+      if (fixedCovers) root.style.setProperty(cover, WARM[i]);
+      else root.style.removeProperty(cover);
+    }
+    for (let i = 0; i < GAME_ACCENTS.length; i++) {
+      const cover = '--cover-g' + (i + 1);
+      if (fixedCovers) root.style.setProperty(cover, GAME_ACCENTS[i]);
+      else root.style.removeProperty(cover);
+    }
+    if (fixedCovers) root.style.setProperty('--cover-ink-tile-low', '#857a6b');
+    else root.style.removeProperty('--cover-ink-tile-low');
 
     if (persist) {
       try {
@@ -1356,11 +1406,10 @@
   // The cache is what the page last saw; ask the phone once the page is up, so
   // a wallpaper changed since then is picked up without a visible re-entry.
   if (state.palette === 'wallpaper' && wallpaperPlugin()) readWallpaper(false);
-  // The head paints the page colour inline so a hard reload (a return from the
-  // legal page) never flashes white before styles.css arrives. From here the
-  // stylesheet owns that colour: an inline value would survive a theme switch
-  // and leave the document on the old page colour underneath new content.
-  root.style.removeProperty('background-color');
+  // The head paints the page colour inline so a launch or a hard reload (a
+  // return from the legal page) never shows the stylesheet's base colour while
+  // the palette resolves. paintBrowserChrome keeps that inline value in step
+  // with --page, so it cannot survive a theme switch as the old colour.
 
   // Display controls on the other game screens use the same theme state and
   // persistence as Merge's footer toggle, without duplicating the theme logic.

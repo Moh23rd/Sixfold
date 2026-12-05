@@ -37,6 +37,34 @@ function runState(date, index, times, order) {
   });
 }
 
+// The run note and its header keep their placeholders in the catalogue and fill
+// them after lookup. Build the English form the same way, so a catalogue entry
+// that has gone missing, or drifted back to English, cannot pass by agreeing
+// with a copy written here.
+function englishCopy(key, values) {
+  return key.replace(/\{(\d+)\}/g, (match, index) => {
+    const slot = Number(index) - 1;
+    return slot >= 0 && slot < values.length ? String(values[slot]) : match;
+  });
+}
+
+async function translatedCopy(page, key, values) {
+  const copy = await page.evaluate(({ key, values }) => {
+    const i18n = window.SixfoldI18n;
+    const filled = i18n.t(key).replace(/\{(\d+)\}/g, (match, index) => {
+      const slot = Number(index) - 1;
+      return slot >= 0 && slot < values.length ? i18n.number(String(values[slot])) : match;
+    });
+    return i18n.number(filled);
+  }, { key, values });
+  expect(copy, key + ' is translated').not.toBe(englishCopy(key, values));
+  return copy;
+}
+
+function numbered(page, value) {
+  return page.evaluate((value) => window.SixfoldI18n.number(String(value)), value);
+}
+
 test('a 6/6 run advances only on its expected completion and records once', async ({ page }) => {
   await ready(page);
 
@@ -323,16 +351,16 @@ test('the gauntlet and profile render in Arabic with locale numerals', async ({ 
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.locator('#daily-gauntlet-title')).toHaveText('سباق الست اليومي');
-  await expect(page.locator('#daily-gauntlet-note')).toContainText('الجولة ٤ من ٦');
-  await expect(page.locator('#daily-gauntlet-action')).toHaveText('تابع');
+  await expect(page.locator('#daily-gauntlet-title')).toHaveText(await translatedCopy(page, 'Daily Gauntlet', []));
+  await expect(page.locator('#daily-gauntlet-note')).toContainText(await translatedCopy(page, 'Round {1} of {2}', [4, 6]));
+  await expect(page.locator('#daily-gauntlet-action')).toHaveText(await translatedCopy(page, 'Continue', []));
 
   await page.locator('#hub-badges').click();
   await expect(page.locator('#badges')).toBeVisible();
-  await expect(page.locator('#gauntlet-run .gauntlet-run-status')).toContainText('٤ / ٦');
-  await expect(page.locator('#gauntlet-run .gauntlet-round-index').first()).toHaveText('٠١');
-  await expect(page.locator('#profile-gauntlet')).toContainText('المحاولات');
-  await expect(page.locator('#profile-gauntlet')).toContainText('لا توجد محاولات بعد.');
+  await expect(page.locator('#gauntlet-run .gauntlet-run-status')).toContainText(await translatedCopy(page, 'Round {1} / {2}', [4, 6]));
+  await expect(page.locator('#gauntlet-run .gauntlet-round-index').first()).toHaveText(await numbered(page, '01'));
+  await expect(page.locator('#profile-gauntlet')).toContainText(await translatedCopy(page, 'Runs', []));
+  await expect(page.locator('#profile-gauntlet')).toContainText(await translatedCopy(page, 'No runs yet.', []));
 
   const text = await page.evaluate(() => [
     document.getElementById('gauntlet-run').innerText,
@@ -360,13 +388,13 @@ test('the gauntlet uses Devanagari numerals in Hindi', async ({ page }) => {
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-  await expect(page.locator('#daily-gauntlet-title')).toHaveText('दैनिक गॉन्टलेट');
-  await expect(page.locator('#daily-gauntlet-note')).toContainText('राउंड ४ / ६');
+  await expect(page.locator('#daily-gauntlet-title')).toHaveText(await translatedCopy(page, 'Daily Gauntlet', []));
+  await expect(page.locator('#daily-gauntlet-note')).toContainText(await translatedCopy(page, 'Round {1} of {2}', [4, 6]));
 
   await page.locator('#hub-badges').click();
   await expect(page.locator('#badges')).toBeVisible();
-  await expect(page.locator('#gauntlet-run .gauntlet-run-status')).toContainText('राउंड ४ / ६');
-  await expect(page.locator('#gauntlet-run .gauntlet-round-index').first()).toHaveText('०१');
+  await expect(page.locator('#gauntlet-run .gauntlet-run-status')).toContainText(await translatedCopy(page, 'Round {1} / {2}', [4, 6]));
+  await expect(page.locator('#gauntlet-run .gauntlet-round-index').first()).toHaveText(await numbered(page, '01'));
 
   const text = await page.locator('#gauntlet-run').innerText();
   expect(text, 'the gauntlet uses Devanagari digits').not.toMatch(/[0-9]/);
@@ -424,17 +452,17 @@ test('the gauntlet entry and run fit 320px', async ({ page }) => {
 // harmless, so the order is measured with bounding boxes rather than read off
 // the DOM.
 const LAYOUT_LOCALES = [
-  { locale: 'es', dir: 'ltr', daily: 'Ronda 4 de 6', round: 'Ronda 4 / 6', runs: '12' },
-  { locale: 'fr', dir: 'ltr', daily: 'Manche 4 sur 6', round: 'Manche 4 / 6', runs: '12' },
-  { locale: 'de', dir: 'ltr', daily: 'Runde 4 von 6', round: 'Runde 4 / 6', runs: '12' },
-  { locale: 'zh-Hans', dir: 'ltr', daily: '第 4 轮，共 6 轮', round: '第 4 / 6 轮', runs: '12' },
-  { locale: 'zh-Hant', dir: 'ltr', daily: '第 4 輪，共 6 輪', round: '第 4 / 6 輪', runs: '12' },
-  { locale: 'ja', dir: 'ltr', daily: '全 6 ラウンド中 4', round: 'ラウンド 4 / 6', runs: '12' },
-  { locale: 'ko', dir: 'ltr', daily: '6라운드 중 4라운드', round: '라운드 4 / 6', runs: '12' },
-  { locale: 'pt-BR', dir: 'ltr', daily: 'Rodada 4 de 6', round: 'Rodada 4 / 6', runs: '12' },
-  { locale: 'hi', dir: 'ltr', daily: 'राउंड ४ / ६', round: 'राउंड ४ / ६', runs: '१२' },
-  { locale: 'kn', dir: 'ltr', daily: 'ಸುತ್ತು ೪ / ೬', round: 'ಸುತ್ತು ೪ / ೬', runs: '೧೨' },
-  { locale: 'ar', dir: 'rtl', daily: 'الجولة ٤ من ٦', round: 'الجولة ٤ / ٦', runs: '١٢' }
+  { locale: 'es', dir: 'ltr' },
+  { locale: 'fr', dir: 'ltr' },
+  { locale: 'de', dir: 'ltr' },
+  { locale: 'zh-Hans', dir: 'ltr' },
+  { locale: 'zh-Hant', dir: 'ltr' },
+  { locale: 'ja', dir: 'ltr' },
+  { locale: 'ko', dir: 'ltr' },
+  { locale: 'pt-BR', dir: 'ltr' },
+  { locale: 'hi', dir: 'ltr' },
+  { locale: 'kn', dir: 'ltr' },
+  { locale: 'ar', dir: 'rtl' }
 ];
 
 for (const layout of LAYOUT_LOCALES) {
@@ -462,7 +490,14 @@ for (const layout of LAYOUT_LOCALES) {
 
     await expect(page.locator('html')).toHaveAttribute('lang', layout.locale);
     await expect(page.locator('html')).toHaveAttribute('dir', layout.dir);
-    await expect(page.locator('#daily-gauntlet-note')).toContainText(layout.daily);
+
+    // Both the note and the run header read the same two numbers; the profile
+    // total is the seeded twelve. Each expectation is the catalogue's string
+    // with the locale's own digits in it.
+    const daily = await translatedCopy(page, 'Round {1} of {2}', [4, 6]);
+    const round = await translatedCopy(page, 'Round {1} / {2}', [4, 6]);
+    const runs = await numbered(page, 12);
+    await expect(page.locator('#daily-gauntlet-note')).toContainText(daily);
     await expectNoClippedText(
       page,
       'daily card at 320px (' + layout.locale + ')',
@@ -471,10 +506,10 @@ for (const layout of LAYOUT_LOCALES) {
 
     await page.locator('#hub-badges').click();
     await expect(page.locator('#badges')).toBeVisible();
-    await expect(page.locator('#gauntlet-run .gauntlet-run-status')).toContainText(layout.round);
+    await expect(page.locator('#gauntlet-run .gauntlet-run-status')).toContainText(round);
     await expect(page.locator('#gauntlet-run .gauntlet-round')).toHaveCount(6);
     await expect(page.locator('#profile-gauntlet .profile-metric strong').first())
-      .toHaveText(layout.runs);
+      .toHaveText(runs);
     await expectNoClippedText(
       page,
       'gauntlet and profile at 320px (' + layout.locale + ')',

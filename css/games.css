@@ -11,9 +11,17 @@ body[data-screen="mines"] .app {
   pointer-events: none;
 }
 
+/* Offsets are written longhand, never with `inset`: Chromium 83 (the AOSP
+   Android 10/11 WebView) drops the shorthand, and a fixed or absolute box with
+   auto offsets is sized by its content at its static position — the hub landed
+   1215px wide in a 320px window, with every control off-screen. See
+   docs/ANDROID.md, "Old WebView compatibility". */
 .hub {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 30;
   overflow-x: hidden;
   overflow-y: auto;
@@ -191,13 +199,16 @@ body[data-screen="mines"] .app {
 }
 
 /* Number Merge reuses the fruit cluster's geometry so both thumbnails sit in
-   the same frame at every breakpoint. */
+   the same frame at every breakpoint. The face and ring are the board's own
+   paintNumber() colours for that tier — a pale light-step face, the chain
+   colour as a ring and dark ink — so the card cannot show a colour the game
+   never draws. */
 .mini-num {
   position: absolute;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--mini-accent) 24%, #f6f1e8);
+  background: radial-gradient(circle at 32% 28%, #fffaf1 0%, var(--mini-light) 70%, var(--mini-light) 100%);
   box-shadow: inset 0 0 0 3px var(--mini-accent);
   color: #2c2723;
   font-style: normal;
@@ -206,11 +217,11 @@ body[data-screen="mines"] .app {
   letter-spacing: -0.02em;
 }
 
-.n1 { width: 34px; height: 34px; left: 59px; top: 84px; font-size: 13px; --mini-accent: var(--g1, #d95151); }
-.n2 { width: 42px; height: 42px; left: 88px; top: 58px; font-size: 15px; --mini-accent: var(--g2, #e98a36); }
-.n3 { width: 52px; height: 52px; left: 38px; top: 38px; font-size: 17px; --mini-accent: var(--g3, #76a84c); }
-.n4 { width: 44px; height: 44px; left: 6px; top: 72px; font-size: 14px; --mini-accent: var(--g5, #5b8fd5); }
-.n5 { width: 30px; height: 30px; left: 116px; top: 22px; font-size: 10px; --mini-accent: var(--g6, #8b63b9); }
+.n1 { width: 34px; height: 34px; left: 59px; top: 84px; font-size: 13px; --mini-accent: #ca4b55; --mini-light: #f0918d; }
+.n2 { width: 42px; height: 42px; left: 88px; top: 58px; font-size: 15px; --mini-accent: #d9565c; --mini-light: #f4a09b; }
+.n3 { width: 52px; height: 52px; left: 38px; top: 38px; font-size: 17px; --mini-accent: #8e63b2; --mini-light: #cba7e1; }
+.n4 { width: 44px; height: 44px; left: 6px; top: 72px; font-size: 14px; --mini-accent: #e58a35; --mini-light: #f5be69; }
+.n5 { width: 30px; height: 30px; left: 116px; top: 22px; font-size: 10px; --mini-accent: #e07b2c; --mini-light: #f5ad5b; }
 
 html[data-fruit-numbers="on"] .mini-fruit-cluster { display: none; }
 html:not([data-fruit-numbers="on"]) .mini-number-cluster { display: none; }
@@ -291,8 +302,8 @@ html:not([data-fruit-numbers="on"]) .mini-number-cluster { display: none; }
 }
 
 .mini-mines .mines-open { color: var(--g5, #4e79c4); background: color-mix(in srgb, var(--page) 52%, var(--panel)); }
-.mini-mines .mines-flag { color: var(--t64); }
-.mini-mines .mines-mine { color: var(--g1); background: color-mix(in srgb, var(--g1) 18%, var(--panel)); }
+.mini-mines .mines-flag { color: var(--danger); }
+.mini-mines .mines-mine { color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, var(--panel)); }
 
 .game-tag {
   color: var(--muted);
@@ -412,7 +423,10 @@ html[data-motion="reduced"] .play-tool { transition: none; }
 
 .play-screen {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 31;
   overflow-x: hidden;
   overflow-y: auto;
@@ -553,6 +567,64 @@ html[data-theme="dark"] .play-screen { background: var(--page); }
 
 .result-share svg { width: 16px; height: 16px; display: block; }
 .result-share:hover { background: var(--card); }
+
+/* A save button confirms in place while the card is drawn, so a tap has an
+   answer before the toast arrives. The hub's pill has its own richer swap in
+   home.css; these are the labelled result buttons. */
+.result-share[data-save="busy"],
+.daily-share[data-save="busy"],
+.overlay-save[data-save="busy"] { opacity: 0.55; transform: scale(0.94); }
+
+/* The done confirmation is a ring on a child layer, never a border colour on
+   the button itself. The WebView can hold that border at its resting paint —
+   the same stall the hub pill's tab was moved off — and on the daily card the
+   resting border already resolves to ink, while the overlay's save is a text
+   link with no border at all. A pseudo-element is its own paint, so the ring
+   lands no matter how the button's own border behaves. */
+.result-share,
+.daily-share,
+.overlay-save { position: relative; }
+
+.result-share::after,
+.daily-share::after,
+.overlay-save::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms var(--ease-out);
+}
+
+.result-share[data-save="done"]::after,
+.overlay-save[data-save="done"]::after { opacity: 1; }
+
+/* The daily card's hairline already resolves to ink in this WebView, so a
+   heavier ring was the only change its done state could show and it read as a
+   slightly thicker border. It is a small icon tab like the hub pill, so it
+   takes that confirmation instead: the child layer fills with ink and the
+   glyph turns page-coloured. The resting button keeps its own colours. */
+.daily-share svg { position: relative; z-index: 1; }
+.daily-share { transition: color 150ms var(--ease-out); }
+.daily-share[data-save="done"] { color: var(--page); }
+
+.daily-share[data-save="done"]::after {
+  background: var(--ink);
+  box-shadow: none;
+  opacity: 1;
+}
+
+html[data-motion="reduced"] .result-share,
+html[data-motion="reduced"] .daily-share,
+html[data-motion="reduced"] .overlay-save,
+html[data-motion="reduced"] .result-share::after,
+html[data-motion="reduced"] .daily-share::after,
+html[data-motion="reduced"] .overlay-save::after { transition: none; }
 .result-share:active { transform: scale(0.94); }
 .result-share:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
@@ -669,7 +741,10 @@ html[data-theme="dark"] .play-screen { background: var(--page); }
 .water-board::after {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   pointer-events: none;
   background: radial-gradient(55% 55% at 50% 32%, rgba(255, 255, 255, 0.16), transparent 75%);
 }
@@ -903,12 +978,12 @@ html[data-theme="dark"] .water-glass {
 
 .water-tube.is-pouring .water-glass {
   transform: translateY(-13px) rotate(var(--pour-tilt, -5deg));
-  animation: waterTip var(--pour-ms, 500ms) cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  animation: waterTip var(--pour-ms, 420ms) var(--ease-out) both;
 }
-.water-tube.is-receiving .water-liquid { animation: waterRise var(--pour-ms, 400ms) var(--ease-out) both; }
-.water-tube.is-receiving .water-glass { animation: receivePulse 360ms ease-out; }
-.water-tube.is-receiving .water-seg.water-surface::before { animation: waterSurfaceSettle var(--pour-ms, 400ms) var(--ease-out) both; }
-.water-tube.is-invalid { animation: tubeShake 320ms ease-out; }
+.water-tube.is-receiving .water-liquid { animation: waterRise var(--pour-ms, 340ms) var(--ease-out) both; }
+.water-tube.is-receiving .water-glass { animation: receivePulse 300ms var(--ease-out); }
+.water-tube.is-receiving .water-seg.water-surface::before { animation: waterSurfaceSettle var(--pour-ms, 340ms) var(--ease-out) both; }
+.water-tube.is-invalid { animation: tubeShake 300ms var(--ease-out); }
 
 .water-tube:focus-visible .water-glass {
   outline: 2px solid var(--ink);
@@ -920,7 +995,10 @@ html[data-theme="dark"] .water-glass {
 
 .water-pour-layer {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100vw;
   height: 100vh;
   z-index: 45;
@@ -1043,7 +1121,16 @@ html[data-motion="reduced"] .water-drain,
 html[data-motion="reduced"] .water-seg,
 html[data-motion="reduced"] .water-seg.water-surface::before,
 html[data-motion="reduced"] .water-tube.is-target::after,
-html[data-motion="reduced"] .water-tube.is-receiving .water-seg.water-surface::before { transition: none; animation: none; }
+html[data-motion="reduced"] .water-tube.is-receiving .water-seg.water-surface::before,
+html[data-motion="reduced"] .water-tube.is-invalid { transition: none; animation: none; }
+
+/* The pour rules are two classes deep, so the plain .water-glass/.water-liquid
+   entries above lose to them and the tip, drain and rise kept playing on a
+   reduced-motion device. Name the pouring and receiving states to outrank
+   them. */
+html[data-motion="reduced"] .water-tube.is-pouring .water-glass,
+html[data-motion="reduced"] .water-tube.is-receiving .water-glass,
+html[data-motion="reduced"] .water-tube.is-receiving .water-liquid { animation: none; }
 
 html[data-motion="reduced"] .water-pour-layer { display: none; }
 
@@ -1126,7 +1213,10 @@ html[data-motion="reduced"] .water-pour-layer { display: none; }
 
 .fruit-over {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -1203,6 +1293,40 @@ html[data-motion="reduced"] .water-pour-layer { display: none; }
   box-shadow: var(--card-shadow);
 }
 
+/* The board rule is its own switch: a fifth tab would squeeze the localized
+   "2 players" label off a 320px screen. */
+/* The rule switch sits at the far end of the cart row, opposite the game's
+   number and kind. It is a row of its own on nothing: a second row under the
+   difficulty tabs cost the fixed play shell the height it has not got on a
+   320x568 phone, and pulled back with a negative margin it landed on the
+   board's own rounded edge. */
+.ttt-rule {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.ttt-rule button {
+  min-height: 25px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.ttt-rule button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+
 .ttt-difficulty button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -1234,7 +1358,7 @@ html[data-motion="reduced"] .water-pour-layer { display: none; }
   font-weight: 800;
   line-height: 1;
   cursor: pointer;
-  transition: background 140ms var(--ease-out), transform 120ms var(--ease-out);
+  transition: background 140ms var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 html[data-theme="dark"] .ttt-cell { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
@@ -1248,6 +1372,9 @@ html[data-theme="dark"] .ttt-cell { box-shadow: inset 0 1px 0 rgba(255, 255, 255
 }
 
 .ttt-cell:disabled { cursor: default; }
+/* Infinite mode: the mark that leaves on this player's next placement. Opacity
+   only, so the board keeps its single composited layer. */
+.ttt-cell.is-leaving { opacity: 0.4; }
 
 .ttt-cell:not(:disabled):hover { background: color-mix(in srgb, var(--t64) 9%, var(--cell)); }
 .ttt-cell:not(:disabled):active { transform: scale(0.96); }
@@ -1323,14 +1450,14 @@ html[data-theme="dark"] .ttt-cell { box-shadow: inset 0 1px 0 rgba(255, 255, 255
   touch-action: manipulation;
 }
 
-.mines-flag-toggle span { color: var(--t64); font-size: 14px; line-height: 1; }
+.mines-flag-toggle span { color: var(--danger); font-size: 14px; line-height: 1; }
 .mines-flag-toggle.is-on {
   background: var(--ink);
   color: var(--page);
   box-shadow: var(--btn-shadow);
 }
 
-.mines-flag-toggle.is-on span { color: var(--t8); }
+.mines-flag-toggle.is-on span { color: var(--page); }
 
 .mines-board-wrap {
   width: min(100%, 360px);
@@ -1381,7 +1508,7 @@ html[data-theme="dark"] .ttt-cell { box-shadow: inset 0 1px 0 rgba(255, 255, 255
   background: color-mix(in srgb, var(--t64) 10%, var(--cell));
 }
 
-.mines-cell:active { transform: scale(0.94); }
+.mines-cell:active { transform: scale(0.94); transition-duration: var(--motion-tap); }
 
 .mines-cell.is-open {
   background: color-mix(in srgb, var(--page) 54%, var(--panel));
@@ -1390,7 +1517,7 @@ html[data-theme="dark"] .ttt-cell { box-shadow: inset 0 1px 0 rgba(255, 255, 255
 
 .mines-cell.is-open:not(.is-empty):hover { background: color-mix(in srgb, var(--page) 54%, var(--panel)); }
 .mines-cell.is-empty { background: color-mix(in srgb, var(--page) 35%, var(--panel)); }
-.mines-cell.is-flagged { color: var(--t64); font-size: clamp(14px, 4.4vw, 19px); }
+.mines-cell.is-flagged { color: var(--danger); font-size: clamp(14px, 4.4vw, 19px); }
 .mines-cell.is-flagged::after { content: ""; position: absolute; }
 
 .mines-cell.has-1 { color: #4e79c4; }
@@ -1412,15 +1539,15 @@ html[data-theme="dark"] .mines-cell.has-7 { color: #f2e9dc; }
 html[data-theme="dark"] .mines-cell.has-8 { color: #bdb2a3; }
 
 .mines-cell.is-mine {
-  background: color-mix(in srgb, var(--g1) 22%, var(--panel));
-  color: var(--g1);
+  background: color-mix(in srgb, var(--danger) 20%, var(--panel));
+  color: var(--danger);
   font-size: clamp(14px, 4.4vw, 19px);
 }
 
 .mines-cell.is-detonated {
-  background: var(--g1);
-  color: #fff7f3;
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, #fff7f3 55%, transparent);
+  background: var(--danger);
+  color: var(--danger-ink);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--danger-ink) 55%, transparent);
 }
 
 .mines-cell.is-wrong {
@@ -1868,16 +1995,24 @@ html[data-theme="dark"] .ttt-cell { box-shadow: none; }
   background: var(--ink);
   opacity: 0.8;
   pointer-events: none;
+  /* The angle comes from the line's own geometry, the growth from a scale:
+     clip-path repainted the line every frame, and this draws once. */
+  transform: rotate(var(--strike-angle, 0deg));
   transform-origin: 0 50%;
-  animation: tttStrike 260ms ease-out both;
+  animation: tttStrike 220ms var(--ease-out) both;
 }
 
 @keyframes tttStrike {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
+  from { transform: rotate(var(--strike-angle, 0deg)) scaleX(0); }
+  to { transform: rotate(var(--strike-angle, 0deg)) scaleX(1); }
 }
 
-html[data-motion="reduced"] .ttt-strike { animation: none; }
+/* Cells answer in the tap token, like every other control; the colour
+   transition they already had keeps its own, slower curve. */
+.ttt-cell:not(:disabled):active { transition-duration: var(--motion-tap); }
+
+html[data-motion="reduced"] .ttt-strike,
+html[data-motion="reduced"] .ttt-cell { animation: none; transition: none; }
 
 .ttt-cell:focus-visible {
   z-index: 2;
@@ -1967,6 +2102,11 @@ html[data-motion="reduced"] .ttt-strike { animation: none; }
   font-size: 8px;
   letter-spacing: 0.09em;
 }
+
+/* The header score answers a merge with the same quiet pulse Merge's score
+   has; games.js applies and clears the class around the merge. */
+#fruit-score.is-scoring { animation: scoreTick 200ms var(--ease-spring); }
+html[data-motion="reduced"] #fruit-score.is-scoring { animation: none; }
 
 /* Footer hints are useful on desktop, but they are not worth a second
    footer row on a phone where the sub-line already teaches the controls. */
@@ -2282,8 +2422,8 @@ html[data-theme="dark"] .mines-cell.has-8 { color: var(--muted); }
 @media (max-height: 700px) {
   .play-shell {
     gap: 6px;
-    padding-top: var(--pb-gutter-top);
-    padding-bottom: var(--pb-gutter-bottom);
+    padding-top: var(--edge-gutter-top);
+    padding-bottom: var(--edge-gutter-bottom);
   }
 
   .play-head { gap: 5px; }
@@ -2320,8 +2460,8 @@ html[data-theme="dark"] .mines-cell.has-8 { color: var(--muted); }
       "foot board";
     align-items: center;
     gap: 4px 20px;
-    padding-top: var(--pb-gutter-top);
-    padding-bottom: var(--pb-gutter-bottom);
+    padding-top: var(--edge-gutter-top);
+    padding-bottom: var(--edge-gutter-bottom);
   }
 
   .play-head {
@@ -2541,9 +2681,9 @@ html[data-theme="dark"] .mines-cell.has-8 { color: var(--muted); }
     width: 100%;
     height: 100%;
     min-height: 0;
-    padding: var(--pb-gutter-top)
+    padding: var(--edge-gutter-top)
       calc(var(--sa-right) + 12px)
-      var(--pb-gutter-bottom)
+      var(--edge-gutter-bottom)
       calc(var(--sa-left) + 12px);
     display: grid;
     grid-template-columns: minmax(230px, 31vw) minmax(0, 1fr);
@@ -3104,7 +3244,10 @@ html[data-motion="reduced"] .hub-look { transition: none; }
 .games-home::after {
   content: "";
   position: absolute;
-  inset: -3px;
+  top: -3px;
+  right: -3px;
+  bottom: -3px;
+  left: -3px;
   border-radius: 14px;
 }
 
@@ -3215,8 +3358,11 @@ html[data-motion="reduced"] .games-home { transition: none; }
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--sa-bottom) + 22px);
-  z-index: 70;
+  /* Clear of the navigation bar even when the shell reports no bottom inset:
+     a three-button bar is taller than the old 22px, and a pill drawn behind it
+     read as no pill at all. */
+  bottom: max(calc(var(--sa-bottom) + 26px), 34px);
+  z-index: 90;
   max-width: min(86vw, 360px);
   padding: 11px 17px;
   border-radius: 999px;
@@ -3445,6 +3591,7 @@ html[data-motion="reduced"] .coach.coach-in { animation: none; }
 /* At 380px and below the footer and tools share one compact row. This keeps
    the cluster short enough for 360x640 and 320x568 screens. */
 @media (orientation: portrait) and (max-width: 380px) {
+
   .play-body > .play-foot {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 4px;
@@ -3655,7 +3802,10 @@ html[data-motion="reduced"] .coach.coach-in { animation: none; }
 .install-fix-close::after {
   content: "";
   position: absolute;
-  inset: -7px;
+  top: -7px;
+  right: -7px;
+  bottom: -7px;
+  left: -7px;
   border-radius: 12px;
 }
 
@@ -3828,8 +3978,6 @@ html[data-motion="reduced"] .coach.coach-in { animation: none; }
 
 .whats-new[hidden] { display: none; }
 
-[dir="rtl"] .whats-new { padding-right: 0; padding-left: 8px; }
-
 .whats-new-details { flex: 1; min-width: 0; }
 
 .whats-new-label {
@@ -3888,7 +4036,6 @@ html[data-motion="reduced"] .whats-new-label::after { transition: none; }
 
 .whats-new-list li {
   position: relative;
-  padding-left: 9px;
 }
 
 .whats-new-list li::before {
@@ -3932,7 +4079,10 @@ html[data-motion="reduced"] .whats-new-label::after { transition: none; }
 .whats-new-close::after {
   content: "";
   position: absolute;
-  inset: -8px;
+  top: -8px;
+  right: -8px;
+  bottom: -8px;
+  left: -8px;
   border-radius: 50%;
 }
 
@@ -4059,7 +4209,10 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
 .play-win::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
+  top: 0;
+  right: auto;
+  bottom: 0;
+  left: 0;
   width: 4px;
   background: var(--cart, var(--game-accent, var(--t64)));
 }
@@ -4090,10 +4243,13 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   box-shadow: 0 4px 0 color-mix(in srgb, var(--ink) 9%, transparent), 0 26px 44px -30px rgba(0, 0, 0, 0.45);
 }
 
-/* The home thumbnail follows the refined fruit set: cherry, orange, grapes,
-   pear and strawberry, each with its own silhouette and stem. */
+/* The home thumbnail is the board's first five fruits, in chain order and in
+   the exact colours paintFruit() draws: cherry, strawberry, grapes, dekopon
+   and persimmon. The old set borrowed the six game accents (orange, teal,
+   blue, pink), so the card advertised fruit the game never shows. */
 .mini-fruit {
   border-radius: 50%;
+  background: radial-gradient(circle at 31% 28%, var(--fruit-light) 0%, var(--fruit-color) 56%, var(--fruit-deep) 100%);
   box-shadow: inset -4px -5px 0 rgba(0, 0, 0, 0.14), inset 3px 4px 0 rgba(255, 255, 255, 0.2);
 }
 
@@ -4109,13 +4265,16 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   transform: rotate(-35deg);
 }
 
+/* Cherry (#ca4b55 / #f0918d / #872a35) — a pair, as the board draws them. */
 .f1 {
   width: 30px;
   height: 30px;
   left: 60px;
   top: 86px;
-  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--g7) 64%, #fff), var(--g1) 60%, color-mix(in srgb, var(--g1) 68%, #000));
-  box-shadow: 13px 5px 0 -3px var(--g2), inset -4px -5px 0 rgba(0, 0, 0, 0.16);
+  --fruit-color: #ca4b55;
+  --fruit-light: #f0918d;
+  --fruit-deep: #872a35;
+  box-shadow: 13px 5px 0 -3px #872a35, inset -4px -5px 0 rgba(0, 0, 0, 0.16);
 }
 
 .f1::before {
@@ -4131,12 +4290,15 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   transform: rotate(-8deg);
 }
 
+/* Strawberry (#d9565c / #f4a09b / #962a38). */
 .f2 {
   width: 38px;
   height: 38px;
   left: 92px;
   top: 56px;
-  background: radial-gradient(circle at 33% 28%, color-mix(in srgb, var(--g7) 60%, #fff), var(--g2) 58%, color-mix(in srgb, var(--g2) 64%, #000));
+  --fruit-color: #d9565c;
+  --fruit-light: #f4a09b;
+  --fruit-deep: #962a38;
 }
 
 .f2::before {
@@ -4151,21 +4313,22 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   transform: rotate(-24deg);
 }
 
+/* Grapes (#8e63b2 / #cba7e1 / #5c397a), a bunch in the chain's own purples. */
 .f3 {
   width: 48px;
   height: 48px;
   left: 36px;
   top: 32px;
   border-radius: 46% 54% 48% 52%;
-  background-color: var(--g4);
+  background-color: #5c397a;
   background-image:
-    radial-gradient(circle at 29% 22%, var(--g7) 0 19%, transparent 20%),
-    radial-gradient(circle at 56% 18%, var(--g5) 0 19%, transparent 20%),
-    radial-gradient(circle at 22% 46%, var(--g5) 0 19%, transparent 20%),
-    radial-gradient(circle at 48% 44%, var(--g7) 0 20%, transparent 21%),
-    radial-gradient(circle at 72% 43%, var(--g2) 0 18%, transparent 19%),
-    radial-gradient(circle at 37% 68%, var(--g5) 0 19%, transparent 20%),
-    radial-gradient(circle at 63% 69%, var(--g7) 0 18%, transparent 19%);
+    radial-gradient(circle at 29% 22%, #cba7e1 0 19%, transparent 20%),
+    radial-gradient(circle at 56% 18%, #8e63b2 0 19%, transparent 20%),
+    radial-gradient(circle at 22% 46%, #8e63b2 0 19%, transparent 20%),
+    radial-gradient(circle at 48% 44%, #cba7e1 0 20%, transparent 21%),
+    radial-gradient(circle at 72% 43%, #8e63b2 0 18%, transparent 19%),
+    radial-gradient(circle at 37% 68%, #5c397a 0 19%, transparent 20%),
+    radial-gradient(circle at 63% 69%, #cba7e1 0 18%, transparent 19%);
   box-shadow: inset -5px -6px 0 rgba(0, 0, 0, 0.18);
 }
 
@@ -4181,13 +4344,16 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   transform: rotate(-30deg);
 }
 
+/* Dekopon (#e58a35 / #f5be69 / #a55418). */
 .f4 {
   width: 40px;
   height: 46px;
   left: 6px;
   top: 68px;
   border-radius: 48% 48% 46% 46% / 42% 42% 58% 58%;
-  background: radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--g7) 68%, #fff), var(--g3) 55%, color-mix(in srgb, var(--g3) 64%, #000));
+  --fruit-color: #e58a35;
+  --fruit-light: #f5be69;
+  --fruit-deep: #a55418;
 }
 
 .f4::before {
@@ -4202,15 +4368,20 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
   transform: rotate(7deg);
 }
 
+/* Persimmon (#e07b2c / #f5ad5b / #a54b13). */
 .f5 {
   width: 30px;
   height: 32px;
   left: 114px;
   top: 24px;
   border-radius: 50% 50% 46% 46% / 44% 44% 58% 58%;
-  background-color: var(--g6);
-  background-image: radial-gradient(var(--g7) 0 1px, transparent 1.4px);
+  background-color: #e07b2c;
+  background-image: radial-gradient(#f5ad5b 0 1px, transparent 1.4px);
   background-size: 7px 8px;
+  --fruit-color: #e07b2c;
+  --fruit-light: #f5ad5b;
+  --fruit-deep: #a54b13;
+  box-shadow: inset -4px -5px 0 rgba(0, 0, 0, 0.14), inset 3px 4px 0 rgba(255, 255, 255, 0.2);
 }
 
 .f5::before {
@@ -4248,7 +4419,10 @@ html[data-theme="dark"] #mines { --cart-ink: #1b1815; }
    card pop. No overlay, no sound, no long takeover. */
 .victory-layer {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 260;
   overflow: hidden;
   pointer-events: none;
@@ -4404,7 +4578,7 @@ html[data-motion="reduced"] .whats-new { transition: none; }
 
 .whats-new-list li::before {
   content: "";
-  inset-inline-start: 0;
+  left: 0;
   top: 0.22em;
   width: 12px;
   height: 12px;
@@ -4415,7 +4589,7 @@ html[data-motion="reduced"] .whats-new { transition: none; }
 .whats-new-list li::after {
   content: "";
   position: absolute;
-  inset-inline-start: 4px;
+  left: 4px;
   top: 0.42em;
   width: 3px;
   height: 5.5px;
@@ -4423,6 +4597,11 @@ html[data-motion="reduced"] .whats-new { transition: none; }
   border-bottom: 1.4px solid var(--t8);
   transform: rotate(42deg);
 }
+
+/* The offsets are physical so the API 30 WebView, which drops the logical
+   properties, still places the tick; the RTL page gets the mirrored pair. */
+[dir="rtl"] .whats-new-list li::before { left: auto; right: 0; }
+[dir="rtl"] .whats-new-list li::after { left: auto; right: 4px; }
 
 html[data-motion="full"] .whats-new-details.is-opening .whats-new-list li {
   animation: whats-new-item 240ms var(--ease-out) both;

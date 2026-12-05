@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { holdCover, recordTransient, recordTransientOnBoot, readTransient, waitForTransient } = require('./helpers');
+const { holdCover, recordTransient, recordTransientOnBoot, readTransient, waitForTransient, waitForEntrance } = require('./helpers');
 
 const SAVED_GAME_OVER = {
   size: 4,
@@ -30,6 +30,15 @@ async function openLook(page) {
   await page.waitForFunction(() => document.documentElement.classList.contains('home-ready'));
   await page.locator('#appearance').click();
   await expect(page.locator('#sheet')).toBeVisible();
+}
+
+// Ask the catalogue for a string instead of repeating its French here. t()
+// returns the English key when the entry is missing, so the guard is what
+// proves the panel is really translated rather than falling back.
+async function translated(page, key) {
+  const copy = await page.evaluate((key) => window.SixfoldI18n.t(key), key);
+  expect(copy, key + ' is translated').not.toBe(key);
+  return copy;
 }
 
 function readAppearance() {
@@ -790,6 +799,9 @@ test('back dismisses the Sudoku result and stays in Sudoku', async ({ page }) =>
   }, solved);
   await page.reload();
   await page.waitForFunction(() => !document.getElementById('sudoku-result').hidden);
+  const sudokuPreview = page.locator('#sudoku-result .result-preview img');
+  await expect(sudokuPreview, 'the solved card shows the card it will save').toBeVisible();
+  expect(await sudokuPreview.evaluate((img) => img.naturalWidth)).toBe(1080);
 
   expect(await pressBack(page), 'the solved card answers back').toBe(true);
   await expect(page.locator('#sudoku-result')).toBeHidden();
@@ -822,6 +834,9 @@ test('back dismisses the Wordle result and stays in Wordle', async ({ page }) =>
   }
   await page.locator('#wordle-keyboard [data-key="Enter"]').click();
   await expect(page.locator('#wordle-result')).toBeVisible();
+  const wordlePreview = page.locator('#wordle-result .result-preview img');
+  await expect(wordlePreview, 'the result card shows the card it will save').toBeVisible();
+  expect(await wordlePreview.evaluate((img) => img.naturalWidth)).toBe(1080);
 
   expect(await pressBack(page), 'the result card answers back').toBe(true);
   await expect(page.locator('#wordle-result')).toBeHidden();
@@ -932,10 +947,11 @@ async function finishTicTacToe(page) {
   await page.waitForSelector('#ttt-board .ttt-cell');
   await page.locator('[data-ttt-mode="two"]').click();
   const cells = page.locator('#ttt-board .ttt-cell');
-  // X takes the top row while O answers in the middle column.
-  for (const index of [0, 1, 4, 2, 8]) {
+  // X takes the diagonal while O answers beside it. Two-player mode places one
+  // mark per tap, so the mark is the signal between taps, not a guessed gap.
+  for (const [index, mark] of [[0, 'X'], [1, 'O'], [4, 'X'], [2, 'O'], [8, 'X']]) {
     await cells.nth(index).click();
-    await page.waitForTimeout(60);
+    await expect(cells.nth(index), 'mark ' + mark + ' lands on square ' + index).toHaveText(mark);
   }
   await expect(page.locator('#ttt-result')).toBeVisible();
   await page.evaluate(() => window.MergeAutoNext.cancel());
@@ -1037,6 +1053,11 @@ for (const game of COMPACT_RESULTS) {
     await game.open(page);
     const card = page.locator(game.card);
     await expect(card).toHaveAttribute('role', 'dialog');
+    // The card shows the picture its Save button will write, drawn before the
+    // tap rather than only when the file is built.
+    const preview = card.locator('.result-preview img');
+    await expect(preview, game.name + ' shows the card it will save').toBeVisible();
+    expect(await preview.evaluate((img) => img.naturalWidth), game.name + ' preview is a full card').toBe(1080);
     // A panel over the board, not a wall around the frame: the header and
     // footer stay available, so the card is not a modal dialog.
     await expect(card).not.toHaveAttribute('aria-modal', 'true');
@@ -1139,8 +1160,14 @@ test('returning from a game does not replay the hub entrance', async ({ page }) 
   await page.goto('/');
   await page.waitForFunction(() => document.documentElement.classList.contains('home-ready'));
   await page.waitForFunction(() => !document.getElementById('boot-splash'));
-  // Let the launch entrance finish, so anything running later is a replay.
-  await page.waitForTimeout(1200);
+  // The app marks the cover settled once the build animation and the launch
+  // hand-over are both done; that is the finished entrance, and anything
+  // running after it is a replay.
+  await page.waitForFunction(
+    () => document.documentElement.classList.contains('six-settled'),
+    null,
+    { timeout: 8000 }
+  );
 
   // The masthead is the Sixfold word alone; the icon and tagline are gone.
   await expect(page.locator('#hub .hub-mark')).toHaveCount(0);
@@ -1317,6 +1344,40 @@ test('the wallpaper palette takes the phone colour and caches it', async ({ page
   expect(painted, 'the board follows the wallpaper').not.toBe(warmTile);
 });
 
+// The wallpaper colour belongs to the page. A cover is a thumbnail of a game,
+// and a single-hue wallpaper palette would paint all six covers the same shade,
+// so the hub artwork keeps the collection's Warm ramp while the page and the
+// board still follow the wallpaper.
+test('the wallpaper palette tints the page but leaves the hub thumbnails alone', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Capacitor = window.Capacitor || {};
+    window.Capacitor.Plugins = window.Capacitor.Plugins || {};
+    window.Capacitor.Plugins.WallpaperColors = {
+      colors: () => Promise.resolve({ primary: '#0a7d57' })
+    };
+  });
+  await openLook(page);
+
+  const painted = () => page.evaluate(() => {
+    const art = document.querySelector('.home-game--merge .home-game-art');
+    return {
+      page: getComputedStyle(document.documentElement).getPropertyValue('--page').trim(),
+      boardTile: getComputedStyle(document.documentElement).getPropertyValue('--t8').trim(),
+      artTile: getComputedStyle(art).getPropertyValue('--t8').trim()
+    };
+  });
+  const before = await painted();
+
+  await page.locator('[data-palette-opt="wallpaper"]').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('merge2048.palette'))).toBe('wallpaper');
+  await page.waitForFunction(() => !document.documentElement.classList.contains('is-theme-fading'));
+
+  const after = await painted();
+  expect(after.page, 'the page takes the wallpaper colour').not.toBe(before.page);
+  expect(after.boardTile, 'the board takes the wallpaper ramp').not.toBe(before.boardTile);
+  expect(after.artTile, 'the hub thumbnail keeps the collection ramp').toBe(before.artTile);
+});
+
 test('a browser without the wallpaper plugin does not offer the swatch', async ({ page }) => {
   await openLook(page);
   await expect(page.locator('[data-palette-opt="wallpaper"]')).toHaveCount(0);
@@ -1372,6 +1433,65 @@ test('the wallpaper ramp uses only the primary colour Android extracts', async (
   }
 });
 
+// A mine and a flag are signals, not decoration. The wallpaper palette tints
+// the board and every accent, and the mine field used to take its red from the
+// first accent — so a green wallpaper painted the mines green. Meaningful red
+// now comes from its own token, which no palette moves.
+test('a wallpaper palette leaves the mine field’s red alone', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Capacitor = window.Capacitor || {};
+    window.Capacitor.Plugins = window.Capacitor.Plugins || {};
+    window.Capacitor.Plugins.WallpaperColors = {
+      colors: () => Promise.resolve({ primary: '#0a7d57' })
+    };
+  });
+  await openLook(page);
+  const before = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    return {
+      danger: style.getPropertyValue('--danger').trim(),
+      tile: style.getPropertyValue('--t64').trim()
+    };
+  });
+
+  await page.locator('[data-palette-opt="wallpaper"]').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('merge2048.palette'))).toBe('wallpaper');
+  await page.waitForFunction(() => !document.documentElement.classList.contains('is-theme-fading'));
+
+  await page.goto('/#mines');
+  await page.waitForSelector('#mines-board .mines-cell');
+  await page.locator('#mines-flag-toggle').click();
+  const cell = page.locator('#mines-board .mines-cell').first();
+  await cell.click();
+  await expect(cell).toHaveClass(/is-flagged/);
+
+  const signal = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    const hex = style.getPropertyValue('--danger').trim();
+    const n = parseInt(hex.slice(1), 16);
+    return {
+      danger: hex,
+      tile: style.getPropertyValue('--t64').trim(),
+      rgb: 'rgb(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ')'
+    };
+  });
+
+  expect(signal.danger, 'the signal red is not a palette token').toBe(before.danger);
+  // The cell cross-fades its colour, so read the settled value rather than the
+  // frame the click landed in.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const flagged = document.querySelector('.mines-cell.is-flagged');
+          return flagged ? getComputedStyle(flagged).color : '';
+        }),
+      { message: 'the flag keeps that red' }
+    )
+    .toBe(signal.rgb);
+  expect(signal.tile, 'the wallpaper still tints the tiles').not.toBe(before.tile);
+});
+
 test('Red replaces the retired Mono palette', async ({ page }) => {
   await openLook(page);
   await expect(page.locator('[data-palette-opt="mono"]')).toHaveCount(0);
@@ -1400,7 +1520,11 @@ test('the look sheet keeps its rounded top after a colour change', async ({ page
   await openLook(page);
   await page.locator('[data-palette-opt="red"]').click();
   await page.waitForFunction(() => !document.documentElement.classList.contains('is-theme-fading'));
-  await page.waitForTimeout(300);
+  // The switch releases the promoted layer when its fade ends. Wait for that
+  // release instead of assuming 300 ms outlasts it.
+  await expect.poll(() => page.evaluate(() =>
+    getComputedStyle(document.querySelector('#sheet .sheet-card')).willChange
+  )).not.toBe('transform');
   const corners = await page.evaluate(() => {
     const card = document.querySelector('#sheet .sheet-card');
     const head = card.querySelector('.sheet-head');
@@ -1438,18 +1562,25 @@ test('a resume with the same wallpaper repaints nothing and does not fade', asyn
     getComputedStyle(document.documentElement).getPropertyValue('--t8').trim()
   );
 
+  // Watch the fade class from before the resume: the claim is that it never
+  // appears, and a sleep can only look after the fact.
+  await page.evaluate(() => {
+    window.__fades = 0;
+    new MutationObserver(() => {
+      if (document.documentElement.classList.contains('is-theme-fading')) window.__fades += 1;
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  });
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect.poll(() => page.evaluate(() => window.__wallpaperCalls)).toBe(2);
-  await page.waitForTimeout(80);
 
   const after = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--t8').trim()
   );
   expect(after, 'the same colour keeps the same ramp').toBe(before);
   expect(
-    await page.evaluate(() => document.documentElement.classList.contains('is-theme-fading')),
+    await page.evaluate(() => window.__fades),
     'a resume is not a palette switch'
-  ).toBe(false);
+  ).toBe(0);
 });
 
 test('a changed wallpaper applies on resume without the switch fade', async ({ page }) => {
@@ -1497,18 +1628,16 @@ test('the colour panel is localised at runtime', async ({ page }) => {
   await page.locator('#appearance').click();
   await expect(page.locator('#sheet')).toBeVisible();
 
-  await expect(page.locator('#colour-custom summary strong')).toHaveText('Couleur personnalisée');
-  await expect(page.locator('#colour-apply')).toHaveText('Appliquer');
-  await expect(page.locator('#colour-picker')).toHaveAttribute('aria-label', 'Choisir une couleur');
-  await expect(page.locator('[data-palette-opt="custom"]')).toContainText('Personnalisé');
-  const warmName = await page.evaluate(() => window.SixfoldI18n.t('Warm'));
-  expect(warmName, 'the palette names use the catalog').not.toBe('Warm');
-  await expect(page.locator('[data-palette-opt="warm"]')).toContainText(warmName);
+  await expect(page.locator('#colour-custom summary strong')).toHaveText(await translated(page, 'Custom colour'));
+  await expect(page.locator('#colour-apply')).toHaveText(await translated(page, 'Apply'));
+  await expect(page.locator('#colour-picker')).toHaveAttribute('aria-label', await translated(page, 'Pick a colour'));
+  await expect(page.locator('[data-palette-opt="custom"]')).toContainText(await translated(page, 'Custom'));
+  await expect(page.locator('[data-palette-opt="warm"]')).toContainText(await translated(page, 'Warm'));
 
   await page.locator('#colour-custom summary').click();
   await page.locator('#colour-hex').fill('#zzz');
   await page.locator('#colour-apply').click();
-  await expect(page.locator('#colour-hint')).toHaveText('Saisissez une couleur hexadécimale comme #RRGGBB.');
+  await expect(page.locator('#colour-hint')).toHaveText(await translated(page, 'Enter a hex colour such as #RRGGBB.'));
 });
 
 // The cover's build animation used fill-mode both, so its final transform kept
@@ -1583,7 +1712,12 @@ test('a settled home tile keeps its hover and press motion', async ({ page }) =>
   await card.scrollIntoViewIfNeeded();
   const box = await card.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForTimeout(420);
+  // The hover is a transition on the card. Poll the transform itself, so the
+  // wait is for the pointer's effect to arrive; a single read after the motion
+  // stops would pass a hover that never moved the tile at all.
+  const transform = () => card.evaluate((element) => getComputedStyle(element).transform);
+  await expect.poll(transform, { message: 'the hover lifts the settled tile' }).not.toBe('none');
+  await waitForEntrance(page);
   const hovered = await card.evaluate((element) => ({
     transform: getComputedStyle(element).transform,
     fill: getComputedStyle(element).animationFillMode
@@ -1595,8 +1729,106 @@ test('a settled home tile keeps its hover and press motion', async ({ page }) =>
   expect(hovered.transform).not.toBe('none');
 
   await page.mouse.down();
-  await page.waitForTimeout(80);
-  const pressed = await card.evaluate((element) => getComputedStyle(element).transform);
-  expect(pressed, 'pressing a settled tile moves it').not.toBe(hovered.transform);
+  await expect.poll(transform, { message: 'pressing a settled tile moves it' }).not.toBe(hovered.transform);
+  await waitForEntrance(page);
+  expect(await transform(), 'the press holds its own transform once the motion settles')
+    .not.toBe(hovered.transform);
   await page.mouse.up();
+});
+
+test('a launch paints the palette page colour on its first frame', async ({ page }) => {
+  // A tinted palette used to open on the flat light base and flip to its own
+  // colour once theme.js ran, which read as a flash inside the launch. The
+  // colour the page last painted is remembered with its appearance, and the
+  // head applies it before the body parses.
+  await openLook(page);
+  await page.locator('[data-palette-opt="ocean"]').click();
+  await page.waitForFunction(() => !document.documentElement.classList.contains('is-theme-fading'));
+  const painted = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--page').trim().toLowerCase()
+  );
+
+  const saved = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    value: localStorage.getItem('merge2048.page')
+  }));
+  expect(saved.value, 'the painted colour is remembered with its appearance').toBe(saved.theme + ':' + painted);
+
+  // theme.js drops the inline colour once it has painted the page, so read the
+  // first frame with that script kept out of the load: what remains is exactly
+  // what the head put there before any of the app ran.
+  await page.route('**/js/theme.js*', (route) => route.abort());
+  await page.reload();
+  const first = await page.evaluate(() =>
+    String(document.documentElement.style.backgroundColor || '').replace(/\s+/g, '').toLowerCase()
+  );
+  // The inline write serialises as rgb(), the computed --page is hex.
+  const rgb = 'rgb(' + [1, 3, 5].map((i) => parseInt(painted.slice(i, i + 2), 16)).join(',') + ')';
+  expect(first, 'the first frame is the palette page colour, not the flat base').toBe(rgb);
+});
+
+// The preview is the card's own picture, so it has to follow a colour change:
+// while it is on screen, and again when a card that was closed through the
+// change is brought back from its Result chip.
+test('a result preview repaints with the page, open or reopened', async ({ page }) => {
+  await finishWaterSort(page);
+  const preview = page.locator('#water-win .result-preview img');
+  await expect(preview).toBeVisible();
+  const light = await preview.getAttribute('src');
+  expect(light).toMatch(/^blob:/);
+
+  const waitForNewPicture = (before) => page.waitForFunction((src) => {
+    const img = document.querySelector('#water-win .result-preview img');
+    return Boolean(img && img.getAttribute('src') && img.getAttribute('src') !== src);
+  }, before);
+
+  await page.evaluate(() => document.querySelector('[data-palette-opt="ocean"]').click());
+  await waitForNewPicture(light);
+  const ocean = await preview.getAttribute('src');
+  await expect(preview, 'the repainted picture is still on the card').toBeVisible();
+
+  // Close through a second switch, then open from the chip: the card must not
+  // show the picture it had before the page changed.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#water-win')).toBeHidden();
+  await page.evaluate(() => document.querySelector('[data-palette-opt="dusk"]').click());
+  await page.locator('#water .play-result-chip').click();
+  await expect(page.locator('#water-win')).toBeVisible();
+  await waitForNewPicture(ocean);
+});
+
+// Merge draws its result through the same shared preview renderer as the other
+// six cards: the picture follows the page's colours while it is on screen and
+// again when the card is reopened from its Result chip after the switch.
+test('Merge\u2019s result preview repaints with the page, open or reopened', async ({ page }) => {
+  await page.addInitScript((saved) => {
+    localStorage.setItem('sixfold.welcome.v1', '1');
+    localStorage.setItem('merge2048.save', JSON.stringify(saved));
+  }, SAVED_GAME_OVER);
+  await page.goto('/?perf=full');
+  await page.waitForFunction(() => document.documentElement.classList.contains('home-ready'));
+  await page.locator('.home-game[data-game="merge"]').click();
+  await expect(page.locator('#overlay')).toBeVisible();
+  const preview = page.locator('#result-preview-img');
+  await expect(preview).toBeVisible();
+  const light = await preview.getAttribute('src');
+  expect(light).toMatch(/^blob:/);
+
+  const waitForNewPicture = (before) => page.waitForFunction((src) => {
+    const img = document.getElementById('result-preview-img');
+    return Boolean(img && img.getAttribute('src') && img.getAttribute('src') !== src);
+  }, before);
+
+  await page.evaluate(() => document.querySelector('[data-palette-opt="ocean"]').click());
+  await waitForNewPicture(light);
+  const ocean = await preview.getAttribute('src');
+  await expect(preview).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#overlay')).toBeHidden();
+  await page.evaluate(() => document.querySelector('[data-palette-opt="dusk"]').click());
+  await page.locator('#view-result').click();
+  await expect(page.locator('#overlay')).toBeVisible();
+  await waitForNewPicture(ocean);
+  await expect(preview).toBeVisible();
 });

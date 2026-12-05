@@ -1,6 +1,76 @@
 # Changelog
 
-> Public release label: **v6.0**.
+> Public release label: **v6.1**.
+
+## v6.1 — 29 November 2026
+
+Internal build: **6.1.0**
+
+6.1 is the collection learning to answer back. Tic Tac Toe gets opponents that
+actually play and an Infinite mode, the hub can be arranged by hand while that
+idea is still a beta, the edges are blurred again the way they were meant to be,
+and the launcher art is clean on both the web app and the APK. No accounts, ads,
+tracking or server.
+
+### Tic Tac Toe
+
+- **Levels with a policy**: Easy slips but still blocks when it sees a threat,
+  Sharp takes every win and blocks every threat before it builds a fork, and
+  Perfect never loses. Each level answers the same position differently between
+  rounds, so one board is not one script.
+- **Infinite mode**: three marks a side. The fourth pushes the oldest mark off
+  the board with a short leave animation, and the win check runs on the marks
+  that are actually there.
+- **The rule switch rides in the cart row**, opposite the game number. A row of
+  its own cost the play shell the height it has not got on a 320x568 phone, and
+  a negative margin to buy that height put the switch on the board's own edge.
+
+### Arranging the collection (beta)
+
+- **Hold a cover to lift it**: the card leaves the grid, a placeholder keeps its
+  slot, and the numbers follow the arrangement while it is being made.
+- **The others step aside once per slot**: a card changes slot only when the
+  finger is inside another one, and every step is a transform, so the grid never
+  reflows under the finger and nothing trades places on alternate frames.
+- **Edge scroll**: holding a card near the top or bottom keeps the collection
+  scrolling, so a card can be carried further than one screen.
+- **The order is yours**: it is kept in `sixfold.hub.order.v1` and survives a
+  reload. A saved order that no longer matches the six games is ignored, so a
+  renamed game cannot blank the grid.
+- **The numbered mark follows the arrangement**: the six pieces at the top are
+  shortcuts, so each one opens the game now in its slot and wears that card's
+  colour. It used to keep both the build's order and the slot's colour.
+
+### Edges
+
+- **The blur is back, ramped instead of uniform**: a soft pass over the outer
+  half of the band and a deep pass beneath it, solid across the system-bar
+  inset. Engines without `backdrop-filter`, perf-lite and reduced transparency
+  get the painted page colour instead of a hard edge. The band's softening
+  measurement is skipped with a notice on the Chromium 83 WebView in the
+  Android 10/11 images, which reports a masked backdrop-filter and paints
+  none of it, so a pre-31 row still proves the appearance switch.
+
+### Launcher art
+
+- **The adaptive foreground is full-bleed**, so the launcher's own mask makes
+  the plate instead of a plate drawn inside another one.
+- **The maskable and iOS icon is the plate edge-to-edge with the mark alone**, so
+  an installed app no longer shows a disc inside its own mask.
+- **The last tile stays inside the launcher mask**: the sixth tile reached 0.380
+  of an adaptive layer where a launcher keeps 0.333 visible, so a circular mask
+  cut its corner. The mask layers are now placed by the mark itself — its box
+  centred on the layer, its far corner on the 66dp safe circle — and the
+  generator measures the written layers and fails before it exits if a tile
+  reaches past the safe circle.
+
+### Also here
+
+- A standalone round now counts as a play on the badges profile record.
+- The app opens on one launch screen instead of two, with the platform splash
+  held until the hub has painted.
+- The release note and every new string are translated across all twelve
+  interface languages, including Hindi, Kannada and Arabic.
 
 ## v6.0 — 28 November 2026
 
@@ -95,7 +165,9 @@ release guards. Existing saves, daily history and backups upgrade in place.
 - **Colour from the phone**: Look & feel offers a wallpaper palette on Android
   (the shell reports the wallpaper's anchors, and the palette uses the primary
   only: every ramp tile and accent is a lightness or saturation step of that
-  one hue, with the fruit and mine artwork recoloured to match) and a custom
+  one hue, with the fruit and mine artwork recoloured to match; the hub's cover
+  thumbnails keep the fixed Warm ramp instead, so one wallpaper hue cannot
+  flatten six covers into the same shade) and a custom
   colour card with a picker, a hex field and a live preview. Both persist per
   device, follow the interface language, and the fixed palette names are
   translated in all twelve catalogues.
@@ -203,6 +275,14 @@ release guards. Existing saves, daily history and backups upgrade in place.
   (2.7 dvh) rather than the page height alone; the API 36 smoke opens Sudoku at
   the largest system size and fails if any cell's scroll box is larger than the
   cell.
+- **The shell covers the window on a Chromium 83 WebView**: the fixed hub, the
+  game screens, the sheets and the game overlays relied on `inset` (Chromium
+  87), which the AOSP Android 10/11 images do not parse. A fixed box whose
+  `inset` is dropped keeps auto offsets, so it is sized by its content and stays
+  at its static position: the hub measured 1215 px wide in a 320 px window, and
+  a 1.5× system text size pushed every control in it off-screen. Every offset in
+  the shell is now written longhand instead of with `inset`, so each layer is
+  where it belongs on that engine; a current WebView renders the same.
 - **The page no longer flashes under an IME**: the SystemBars native handler
   padded the DecorView, and Android 16 cleared that padding between inset
   passes, so the page height flipped by 48 px every few frames; typing in Hindi
@@ -695,8 +775,11 @@ release guards. Existing saves, daily history and backups upgrade in place.
   proves the guard fails on a bridge call.
 - **Preflight runs before a push**: `npm run preflight` checks i18n, the asset
   manifest, shell pins and native pins, and `npm run hooks:install` wires it in
-  as the pre-push hook. The hook runs preflight with Node so a bare git shell
-  still checks.
+  as the pre-push hook. The hook looks for Node on PATH, then in a version
+  manager's shims or installs, or at `SIXFOLD_NODE`, and refuses the push rather
+  than skipping the checks when it finds none. A fixture runs the hook itself
+  with stub guards and stub nodes, on a PATH and home it owns, so a push that
+  skips every check fails it identically on every machine.
 - **Current GitHub Actions**: checkout, setup-node and upload-artifact use v7,
   download-artifact v8, setup-java v6, setup-android v4 and cache v6. The
   emulator cache and the retry self-test run on every build.

@@ -35,7 +35,10 @@
 .daily::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
   height: 4px;
   background: linear-gradient(
     90deg,
@@ -882,7 +885,10 @@ html[data-colorblind="on"] .sudoku-cell.is-conflict {
 html[data-colorblind="on"] #water .water-seg::after {
   content: attr(data-symbol);
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 2;
   display: grid;
   place-items: center;
@@ -1031,7 +1037,10 @@ html[data-fruit-numbers="on"] .is-fruit-mode { display: none; }
 
 .sudoku-paused {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 3;
   display: grid;
   place-items: center;
@@ -1227,7 +1236,10 @@ html[data-motion="reduced"] .daily-calendar-btn { animation: none; transition: n
 .badge-card::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
   height: 3px;
   background: var(--badge-color);
   opacity: 0.55;
@@ -1268,7 +1280,10 @@ html[data-motion="reduced"] .daily-calendar-btn { animation: none; transition: n
 .badge-medal::before {
   content: "";
   position: absolute;
-  inset: 6px;
+  top: 6px;
+  right: 6px;
+  bottom: 6px;
+  left: 6px;
   border: 1px solid color-mix(in srgb, #fff 56%, transparent);
   border-radius: 50%;
 }
