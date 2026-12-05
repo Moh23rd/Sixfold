@@ -160,6 +160,51 @@ test('the daily share saves the daily card', async ({ page }) => {
   expect(await page.evaluate(() => window.__shareCalls.length)).toBe(0);
 });
 
+// A daily save's done tab is a timed confirmation, and a timed state is exactly
+// what hand-measuring got wrong: a sampled flash read as 300 ms while the hold
+// was 1500 ms. Record the dataset writes where they land, then assert the clear
+// is the app's own timer, not a second write racing the hold.
+test('the daily save keeps its done tab for the full 1.5 s hold', async ({ page }) => {
+  await openPage(page);
+  await page.evaluate(() => {
+    const button = document.getElementById('daily-share');
+    window.__saveStates = [];
+    const record = () => {
+      const state = button.dataset.save || null;
+      const last = window.__saveStates[window.__saveStates.length - 1];
+      // One entry per settled value: a busy -> done -> clear run is three
+      // writes, and a repeat of the same value is not a new state.
+      if (last && last.state === state) return;
+      window.__saveStates.push({ state: state, at: performance.now() });
+    };
+    record();
+    new MutationObserver(record).observe(button, { attributes: true, attributeFilter: ['data-save'] });
+  });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#daily-share').click();
+  await downloadPromise;
+
+  // Wait for the clear itself. Sleeping through the hold would race the timer
+  // on a loaded runner; the recorded timestamps below carry the duration.
+  await expect(page.locator('#daily-share')).not.toHaveAttribute('data-save', /./);
+
+  const states = await page.evaluate(() => window.__saveStates);
+  const values = states.map((entry) => entry.state);
+  const done = states.find((entry) => entry.state === 'done');
+  const cleared = done ? states[states.indexOf(done) + 1] : null;
+
+  expect(values, 'the save starts busy, then confirms').toContain('busy');
+  expect(values.indexOf('done'), 'the done tab follows the busy one').toBeGreaterThan(values.indexOf('busy'));
+  expect(cleared && cleared.state, 'the done state is cleared, not replaced').toBe(null);
+  // The observer stamps a record a microtask after the write that caused it, so
+  // 100 ms of slack keeps the measurement honest without hiding a short hold:
+  // the 300 ms flash this pins measured a third of the intended window.
+  const held = cleared.at - done.at;
+  expect(held, 'the tab is still done a beat before the hold ends').toBeGreaterThanOrEqual(1400);
+  expect(held, 'the tab clears with the 1500 ms timer rather than idling on').toBeLessThan(4000);
+});
+
 test('Merge saves its PNG from the result card and offers no share button', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
