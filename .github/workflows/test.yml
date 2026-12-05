@@ -44,6 +44,56 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The static guards are one job of their own, not a step in each of the five
+  # Playwright shards. They need no browser and no build, so they answer in about
+  # a minute and a red guard names itself once, early, instead of at the end of
+  # five rows; the shards start their specs that much sooner. The list of guards
+  # is `scripts.preflight` — the same list a push runs — so a guard added there
+  # is checked here without editing this file, and `test:guard-parity` fails if
+  # this job, that list and the hook ever stop agreeing.
+  guards:
+    name: guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The shell-pin check compares each file's last commit with the commit
+          # that set its ?v= pin, so it needs more than the tip.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run preflight's guards
+        run: npm run preflight
+      # The fixtures prove a guard still fails when it should; preflight runs the
+      # guards themselves, not their self-tests.
+      - name: Prove the unload guard still fails on a bridge call
+        run: npm run test:unload-bridge:fixture
+      - name: Prove the pin guard still fails on drift
+        run: npm run test:shell-pins:fixture
+      - name: Prove the push hook runs the guards or refuses the push
+        run: npm run test:pre-push-hook
+      - name: Prove the hook, preflight and this workflow name the same guards
+        run: npm run test:guard-parity
+      - name: Prove the sleep guard still fails on a new sleep
+        run: npm run test:test-sleeps:fixture
+      # These test the scripts behind the app's own reports rather than a shell
+      # guard, so preflight does not name them, but they belong with the rest of
+      # the static checks rather than in a browser shard.
+      - name: Test the launch death report
+        run: npm run test:death-report
+      - name: Test the Android attach retry
+        run: npm run test:reattach
+      - name: Test the app-removal report
+        run: npm run test:app-removal
+      - name: Test what the flake issue reads out of a report
+        run: npm run test:playwright-failures
+      - name: Audit Wordle dictionaries
+        run: npm run audit:wordle
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -66,10 +116,6 @@ jobs:
     name: Playwright ${{ matrix.group }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          # The shell-pin check compares each file's last commit with the commit
-          # that set its ?v= pin, so it needs more than the tip.
-          fetch-depth: 0
       - name: Verify every Playwright spec is assigned
         run: |
           assigned=$(grep -E '^[[:space:]]+files:' .github/workflows/test.yml | sed 's/.*files:[[:space:]]*//' | tr '\n' ' ')
@@ -88,40 +134,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Audit localization catalogs
-        run: npm run test:i18n
-      - name: Guard the markup against unkeyed copy
-        run: npm run test:markup-i18n
-      - name: Audit Wordle dictionaries
-        run: npm run audit:wordle
-      - name: Audit the WebView JavaScript floor
-        run: npm run test:webview-floor
-      - name: Guard the stylesheet offsets
-        run: npm run test:css-inset
-      - name: Guard the unload-time bridge rule
-        run: npm run test:unload-bridge
-      - name: Prove the unload guard still fails on a bridge call
-        run: npm run test:unload-bridge:fixture
-      - name: Check shell pin drift
-        run: npm run test:shell-pins
-      - name: Prove the pin guard still fails on drift
-        run: npm run test:shell-pins:fixture
-      - name: Prove the push hook runs the guards or refuses the push
-        run: npm run test:pre-push-hook
-      - name: Prove the hook, preflight and this workflow name the same guards
-        run: npm run test:guard-parity
-      - name: Test the launch death report
-        run: npm run test:death-report
-      - name: Test the Android attach retry
-        run: npm run test:reattach
-      - name: Test the app-removal report
-        run: npm run test:app-removal
-      - name: Guard the specs against new fixed sleeps
-        run: npm run test:test-sleeps
-      - name: Prove the sleep guard still fails on a new sleep
-        run: npm run test:test-sleeps:fixture
-      - name: Test what the flake issue reads out of a report
-        run: npm run test:playwright-failures
+      # The static guards run once, in the guards job above.
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test ${{ matrix.files }}
       - name: Name the failing specs in the job summary
@@ -521,21 +534,24 @@ jobs:
 
   check:
     name: check
-    needs: [test, android, native, emulator]
+    needs: [guards, test, android, native, emulator]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Verify Playwright, Android builds and the emulator smoke passed
+      - name: Verify the guards, Playwright, Android builds and the emulator smoke passed
         env:
+          GUARDS_RESULT: ${{ needs.guards.result }}
           TEST_RESULT: ${{ needs.test.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
           NATIVE_RESULT: ${{ needs.native.result }}
           EMULATOR_RESULT: ${{ needs.emulator.result }}
         run: |
+          echo "Static guards: $GUARDS_RESULT"
           echo "Playwright matrix: $TEST_RESULT"
           echo "Android APK: $ANDROID_RESULT"
           echo "Native pins: $NATIVE_RESULT"
           echo "Android emulator: $EMULATOR_RESULT"
+          test "$GUARDS_RESULT" = "success"
           test "$TEST_RESULT" = "success"
           test "$ANDROID_RESULT" = "success"
           test "$NATIVE_RESULT" = "success"

@@ -6,9 +6,10 @@
    is how markup-i18n, the unload bridge and then the cache budgets each went
    missing from a push while CI still caught them — the same guard was added to
    one list and forgotten in the others, and nothing failed until a full matrix
-   run. The hook now reads `scripts.preflight` instead of copying it, so hook
-   and preflight cannot drift by construction; these tests cover the two
-   directions the hooks cannot prove on their own:
+   run. The hook now reads `scripts.preflight` instead of copying it, and CI now
+   runs that same list once in its own `guards` job instead of repeating each
+   guard in all five Playwright shards, so hook, preflight and CI are one list;
+   these tests cover what the hook cannot prove on its own:
 
    - a guard preflight runs that CI does not is only checked on a workstation,
      so its first red run is a person's push instead of a job;
@@ -62,15 +63,36 @@ function npmSteps(name) {
     .filter(Boolean);
 }
 
+// One job of the workflow, from its `  name:` line to the next job. A test
+// asks what a job runs without reading the whole file.
+function jobBlock(name) {
+  const header = new RegExp(`^  ${name}:\\n`, 'm').exec(WORKFLOW);
+  assert.ok(header, `the workflow has no ${name} job`);
+  const rest = WORKFLOW.slice(header.index + header[0].length);
+  const nextJob = /^  [a-z][\w-]*:\n/m.exec(rest);
+  return nextJob ? rest.slice(0, nextJob.index) : rest;
+}
+
+const GUARDS_JOB = jobBlock('guards');
+
+// `npm run preflight` is the guards job's one guard step, so it covers the whole
+// list — but only while that job actually runs it and the check gate waits on
+// that job, which the test below asserts.
+const GUARDS_RUN_PREFLIGHT = /^\s+run: npm run preflight$/m.test(GUARDS_JOB);
+
 // Every guard script this workflow can run: named by a step, by the script a
 // step resolves to, or by a spec the matrix runs.
 function ciScripts() {
   const scripts = new Set();
 
   for (const [, name] of WORKFLOW.matchAll(/npm run ([a-z0-9:_.-]+)/g)) {
-    // Preflight itself is not expanded: a job that ran it would be proving the
-    // steps the check is asking about.
-    if (name === 'preflight') continue;
+    if (name === 'preflight') {
+      // The guards job's step is the list itself, so its guards count as run.
+      // Expanded for every occurrence on purpose: the workflow names preflight
+      // once, in that job.
+      if (GUARDS_RUN_PREFLIGHT) for (const script of PREFLIGHT.map(nodeScriptOf)) scripts.add(script);
+      continue;
+    }
     for (const step of npmSteps(name)) {
       const script = nodeScriptOf(step);
       if (script) scripts.add(script);
@@ -110,6 +132,33 @@ test('every preflight step is a plain node command the hook can run', () => {
       /^node \S+\.mjs(?:\s+--\S+)*$/,
       `${command} is not a node command; the hook refuses a push it cannot run`
     );
+  }
+});
+
+test('one guards job runs preflight once and the check gate waits on it', () => {
+  assert.ok(
+    GUARDS_RUN_PREFLIGHT,
+    'the guards job does not run `npm run preflight`, so a guard added to preflight is only checked on a workstation'
+  );
+  assert.match(
+    jobBlock('check'),
+    /^\s+needs: \[[^\]]*\bguards\b/m,
+    'the check gate does not wait on the guards job, so a red guard would not fail the run'
+  );
+});
+
+test('the Playwright shards do not repeat a guard the guards job already runs', () => {
+  const shards = jobBlock('test');
+  const guards = new Set(PREFLIGHT.map(nodeScriptOf));
+
+  for (const [, name] of shards.matchAll(/npm run ([a-z0-9:_.-]+)/g)) {
+    for (const step of npmSteps(name)) {
+      const script = nodeScriptOf(step);
+      assert.ok(
+        !guards.has(script),
+        `the shards run \"npm run ${name}\" (${script}); the guards job runs it once for the whole run`
+      );
+    }
   }
 });
 
