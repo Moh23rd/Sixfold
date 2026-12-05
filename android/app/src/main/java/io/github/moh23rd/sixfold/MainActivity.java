@@ -22,10 +22,17 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.capacitorjs.plugins.splashscreen.SplashScreenPlugin;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
+import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginLoadException;
+import com.getcapacitor.PluginManager;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends BridgeActivity {
     private static final String EXTRA_ACTION = "sixfold.action";
@@ -51,13 +58,6 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(GallerySavePlugin.class);
-        registerPlugin(WindowSurfacePlugin.class);
-        registerPlugin(HapticsPlugin.class);
-        registerPlugin(LaunchActionPlugin.class);
-        registerPlugin(LaunchPaintPlugin.class);
-        registerPlugin(WallpaperColorsPlugin.class);
-
         // A shortcut can start the activity before the page exists. Keep the
         // action until the page asks for it; a normal launcher start leaves it
         // null. A recreated activity is handed the original intent again — the
@@ -161,6 +161,38 @@ public class MainActivity extends BridgeActivity {
         }
 
         installStableInsets();
+    }
+
+    /* The app's plugins are registered here, in the hook the activity runs once
+       capacitor.plugins.json has been read and before the bridge builds
+       anything, so the list below is the whole set and the splash swap can
+       replace one entry of it.
+
+       The reason for the swap: that file registers the stock splash plugin,
+       whose hide() removes the launch pre-draw listener on Capacitor's plugin
+       thread, and API 34 then dies in ViewTreeObserver.dispatchOnPreDraw on a
+       cold start (see SplashHiderPlugin). Ours carries the same plugin id, so
+       js/native.js keeps calling "SplashScreen", and only one splash is ever
+       created. */
+    @Override
+    protected void load() {
+        try {
+            final List<Class<? extends Plugin>> plugins =
+                new ArrayList<>(new PluginManager(getAssets()).loadPluginClasses());
+            if (plugins.remove(SplashScreenPlugin.class)) plugins.add(SplashHiderPlugin.class);
+            bridgeBuilder.setPlugins(plugins);
+        } catch (PluginLoadException ignored) {
+            // The shipped list stays in place, which is how the app launched
+            // before this swap existed; the app's own plugins are still added
+            // below.
+        }
+        registerPlugin(GallerySavePlugin.class);
+        registerPlugin(WindowSurfacePlugin.class);
+        registerPlugin(HapticsPlugin.class);
+        registerPlugin(LaunchActionPlugin.class);
+        registerPlugin(LaunchPaintPlugin.class);
+        registerPlugin(WallpaperColorsPlugin.class);
+        super.load();
     }
 
     /**

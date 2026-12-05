@@ -473,6 +473,18 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
     # The assertion still proves the app came up and painted; it does not need
     # the platform's debug dialog on top.
     adb_run shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
+    # The AOSP system images ship a WebView built with PartitionAlloc's
+    # unretained-dangling-pointer check set to abort. That check is a build-time
+    # diagnostic: the Play Store engine never aborts on it, and the app cannot
+    # reach the pointer it names. It killed the browser process on the Arabic
+    # reload of the API 36 row (Chromium 133), which then looked exactly like
+    # "the app never came back on en". Turn it off for this guest only, through
+    # the WebView command line the engine reads at process start because this
+    # APK is debuggable; the Google APIs rows keep the production engine and are
+    # left alone.
+    if [ "$IMAGE_TAG" = "default" ]; then
+      adb_run shell "printf '%s\\n' --disable-features=PartitionAllocUnretainedDanglingPtr > /data/local/tmp/webview-command-line; chmod 644 /data/local/tmp/webview-command-line" >/dev/null 2>&1 || true
+    fi
     # A screen that dims or sleeps between the install and the first sample
     # makes every pixel check read a black window.
     adb_run shell svc power stayon true >/dev/null 2>&1

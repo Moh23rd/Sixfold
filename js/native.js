@@ -65,8 +65,11 @@
       window.__sixfoldBootCompositionAtHide = compositionShown;
       try {
         // The single exit: the picture dissolves onto a hub that has already
-        // painted, without a second screen waiting behind it.
-        ignoreRejection(splash.hide({ fadeOutDuration: 240 }));
+        // painted, without a second screen waiting behind it. The launch
+        // splash's fade is launchFadeOutDuration in capacitor.config.json; a
+        // fadeOutDuration here is ignored for it and only earns the plugin's
+        // "doesn't work on initial splash screen" warning.
+        ignoreRejection(splash.hide());
       } catch (err) {}
       // The plugin resolves the moment it starts the platform's exit, and there
       // is no callback for the exit finishing, so the hand-off starts here.

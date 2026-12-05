@@ -114,6 +114,16 @@ engine meets the stylesheets' Chromium 111 floor (`color-mix()` is the newest
 feature the shell uses directly), the run emits a CI warning to turn the full
 assertions back on.
 
+The AOSP rows also switch off one diagnostic in the engine they get. Those
+images ship a WebView where PartitionAlloc's unretained-dangling-pointer check
+aborts the browser process; it fired on the API 36 row's Arabic reload
+(Chromium 133) on a pointer the page cannot reach, and the row then failed as
+"the app never came back on en". `scripts/android-emulator-smoke.sh` writes
+`/data/local/tmp/webview-command-line` with
+`--disable-features=PartitionAllocUnretainedDanglingPtr` before the app starts,
+which the debuggable APK's engine reads; the Google APIs rows keep the
+production engine and are left alone.
+
 The smoke warns when the host has less than 3 GiB available. A starved guest
 still boots, but it can lose the first frame to Android's 5 s input-dispatch
 timeout, which otherwise reads exactly like an app ANR. Stop the Gradle daemon
@@ -327,10 +337,14 @@ Without it the WebView paints white until the page has a background, which read
 as a second, blank splash between the launch screen and the hub. The launch
 splash itself is the system one: `MainActivity` installs it from the
 appearance-matched theme, dismissed on the page's first painted frame.
-`launchShowDuration` in `capacitor.config.json` is `0`, which keeps Capacitor's
-SplashScreen plugin out of the launch entirely — its full-screen drawable has a
-`-night` copy selected by the phone's setting, and that is what used to cover
-the correctly coloured system splash with the wrong one. The theme's
+Capacitor's SplashScreen plugin supplies the full-screen picture and holds the
+platform splash's keep-on-screen condition (`launchAutoHide: false` in
+`capacitor.config.json`) until the page signals its paint; the exit's fade is
+`launchFadeOutDuration`. `SplashHiderPlugin` replaces the shipped plugin so
+`hide()` runs on the UI thread: Capacitor dispatches plugin calls on its own
+thread, and that call removes the launch pre-draw listener, which on API 34
+made `ViewTreeObserver.dispatchOnPreDraw` call a null listener on a cold start
+(ionic-team/capacitor-plugins#2627). The theme's
 `windowSplashScreenAnimatedIcon` is `@drawable/splash_icon`, a 288dp drawable
 generated per density (see `docs/ASSETS.md`); the 108dp adaptive icon would be
 upscaled 2.67× on every screen.
