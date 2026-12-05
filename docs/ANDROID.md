@@ -550,13 +550,16 @@ entry point and native plugin bundle, and uploads `sixfold-debug-apk` as an
 artifact for 14 days. Download it from the Actions run summary; no local SDK is
 required to verify a build.
 
-The static guards are one fast `guards` job: it runs `npm run preflight` once,
-plus the fixtures that prove each guard still fails when it should. They used to
-be a step in every Playwright shard, which repeated the same list five times and
-reported a red guard at the end of each row instead of in the first minute. The
-required `check` job waits for the guards job, the Playwright matrix and the
-Android APK job, plus the native and emulator jobs, so neither a red guard nor
-an APK failure can be hidden by a green test shard.
+The static guards are one fast `guards` job: it builds the generated shell,
+runs `npm run preflight` once, then runs the fixtures that prove each guard
+still fails when it should. They used to be a step in every Playwright shard,
+which repeated the same list five times and reported a red guard at the end of
+each row instead of in the first minute. The shell build was a `native pins` job
+of its own, but it only ran the pin, manifest and asset checks preflight already
+ends with, so it is folded into the guards job rather than paying for a second
+runner and checkout. The required `check` job waits for the guards job, the
+Playwright matrix, the Android APK job and the emulator job, so neither a red
+guard nor an APK failure can be hidden by a green test shard.
 
 A pull request's superseded runs are cancelled. Every commit starts the same
 matrix again, and until the new one finished the old run kept its shards — and

@@ -45,12 +45,12 @@ concurrency:
 
 jobs:
   # The static guards are one job of their own, not a step in each of the five
-  # Playwright shards. They need no browser and no build, so they answer in about
-  # a minute and a red guard names itself once, early, instead of at the end of
-  # five rows; the shards start their specs that much sooner. The list of guards
-  # is `scripts.preflight` — the same list a push runs — so a guard added there
-  # is checked here without editing this file, and `test:guard-parity` fails if
-  # this job, that list and the hook ever stop agreeing.
+  # Playwright shards. They need no browser, so they answer in about a minute and
+  # a red guard names itself once, early, instead of at the end of five rows; the
+  # shards start their specs that much sooner. The list of guards is
+  # `scripts.preflight` — the same list a push runs — so a guard added there is
+  # checked here without editing this file, and `test:guard-parity` fails if this
+  # job, that list and the hook ever stop agreeing.
   guards:
     name: guards
     runs-on: ubuntu-latest
@@ -68,9 +68,12 @@ jobs:
       - run: npm ci
       # preflight ends with the native pins, which compare the generated shell
       # with the sources it is built from. `native/www` is not committed, so a
-      # fresh checkout has none and the guard's own advice is to build it first;
-      # the native job does the same before its `native:check`.
-      - name: Build the native shell for the pin guard
+      # fresh checkout has none and the guard's own advice is to build it first.
+      # This is the whole of what the separate `native pins` job did: build the
+      # shell, then check its pins, the asset manifest and every precached byte.
+      # preflight already runs the last three, so that job was a second runner
+      # and a second checkout for checks this one had already made.
+      - name: Build the native shell and check every pin against it
         run: npm run native:build
       - name: Run preflight's guards
         run: npm run preflight
@@ -517,30 +520,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  native:
-    name: native pins
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # The shells are generated, so this job builds them first and then proves
-      # every pin and every precached byte against the source tree. It fails in
-      # about a minute, instead of at the end of an APK build.
-      - name: Verify the generated asset manifest
-        run: npm run assets:manifest:check
-      - name: Build the shell and verify every pin and asset
-        run: |
-          npm run native:build
-          npm run native:check
-
   check:
     name: check
-    needs: [guards, test, android, native, emulator]
+    needs: [guards, test, android, emulator]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -549,16 +531,14 @@ jobs:
           GUARDS_RESULT: ${{ needs.guards.result }}
           TEST_RESULT: ${{ needs.test.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
-          NATIVE_RESULT: ${{ needs.native.result }}
           EMULATOR_RESULT: ${{ needs.emulator.result }}
         run: |
           echo "Static guards: $GUARDS_RESULT"
           echo "Playwright matrix: $TEST_RESULT"
           echo "Android APK: $ANDROID_RESULT"
-          echo "Native pins: $NATIVE_RESULT"
           echo "Android emulator: $EMULATOR_RESULT"
           test "$GUARDS_RESULT" = "success"
           test "$TEST_RESULT" = "success"
           test "$ANDROID_RESULT" = "success"
-          test "$NATIVE_RESULT" = "success"
           test "$EMULATOR_RESULT" = "success"
+
