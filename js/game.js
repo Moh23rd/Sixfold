@@ -46,6 +46,7 @@
   const HINT_TIGHT = 'Nearly full — look for a match.';
   const TIP_KEY = 'merge2048.tip';
   const TIP_EVERY = 14;
+  const SHARE_FONT = '"Google Sans Flex", ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
   // Short enough to stay on one line on the narrowest phone, and each one is
   // something you can act on in the next few moves.
   const TIPS = [
@@ -97,6 +98,11 @@
   // The result behind the card: kept after it is put away so it can be opened
   // again, even once a new game is under way.
   let resultSnapshot = null;
+  // The picture of the card, and the draw that is still on its way.
+  let resultFile = null;
+  let resultFilePromise = null;
+  let resultImageToken = 0;
+  let resultPreviewUrl = '';
   let saveFlashTimer = 0;
   let busy = false;
   let nextId = 1;
@@ -447,6 +453,12 @@
       detail: { moves: moves, merges: merges.length }
     }));
 
+    if (merges.length) {
+      let biggest = 0;
+      for (const m of merges) biggest = Math.max(biggest, m.keep.value * 2);
+      haptics.merge(biggest);
+    }
+
     busy = true;
     syncResultButton();
     const moveGen = generation;
@@ -463,7 +475,6 @@
       if (moveGen !== generation) return;
 
       let reached2048 = false;
-      let merged = 0;
 
       for (const m of merges) {
         m.gone.el.remove();
@@ -474,14 +485,8 @@
         m.keep.face.classList.remove('bump');
         void m.keep.face.offsetWidth;
         m.keep.face.classList.add('bump');
-        merged = Math.max(merged, m.keep.value);
         if (m.keep.value === 2048) reached2048 = true;
       }
-
-      // The pulse lands with the bump it belongs to, not with the swipe: the
-      // tiles have finished sliding when this frame runs, so the motor and the
-      // pop are the same beat.
-      if (merged) haptics.merge(merged);
 
       tiles = tiles.filter(function (t) { return !t.gone; });
 
@@ -679,14 +684,17 @@
     if (result) {
       overlayScore.textContent = String(result.score);
       overlayMeta.textContent = result.size + ' × ' + result.size + ' • ' + result.moves + (result.moves === 1 ? ' move' : ' moves');
-      // The shared renderer reveals the picture only once the new one is
-      // decoded, so a failed draw never leaves an empty frame behind.
+      // A new result starts with a clean placeholder rather than the previous
+      // round's picture. A theme change keeps the current thumbnail until the
+      // replacement is ready below.
+      if (resultPreview) resultPreview.hidden = false;
+      if (resultPreviewImg) resultPreviewImg.hidden = true;
       prepareResultImage(result);
     } else {
-      // The result's picture goes up with its card; the shared renderer keeps
-      // the last one until the next result replaces it.
-      if (resultPreview) resultPreview.hidden = true;
-      if (resultPreviewImg) resultPreviewImg.hidden = true;
+      resultFile = null;
+      resultFilePromise = null;
+      resultImageToken += 1;
+      hideResultPreview();
     }
 
     // The card is modal: keep the controls underneath out of the tab order
@@ -797,10 +805,6 @@
   function showResultCard(snapshot, reopen, finished) {
     if (!reopen && dailyActive && window.SixfoldDaily) {
       window.SixfoldDaily.complete('merge', { score: snapshot.score }, dailyDate);
-    } else if (!reopen && window.SixfoldProfile && window.SixfoldProfile.recordPlay) {
-      // A standalone round is still a round of Merge; the daily credit is the
-      // only thing it must not claim.
-      window.SixfoldProfile.recordPlay('merge');
     }
     if (!snapshot.win && window.MergeCelebrate) {
       window.MergeCelebrate.clear(document.querySelector('.overlay-card'));
@@ -851,11 +855,49 @@
 
   /* ---------- sharing a finished round ---------- */
 
-  // The card the result's Save button writes, also drawn as its preview by the
-  // shared share-card renderer (js/sharecard.js). The numbers are read once here,
-  // so the picture and the file cannot tell different stories.
-  function shareData(data) {
+  function shareFont(weight, px) {
+    return weight + ' ' + px + 'px ' + SHARE_FONT;
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function shareColors() {
+    const styles = getComputedStyle(document.documentElement);
+    const pick = function (name, fallback) {
+      const value = styles.getPropertyValue(name).trim();
+      return value || fallback;
+    };
     return {
+      page: pick('--page', '#f6f1e8'),
+      panel: pick('--panel', '#e4d9c7'),
+      ink: pick('--ink', '#3b3833'),
+      muted: pick('--muted', '#6f665a'),
+      tile: pick('--t2048', '#b9801a'),
+      tileInk: pick('--ink-tile-high', '#fdfbf7')
+    };
+  }
+
+  // A square picture of the result, drawn with the colours in use on the page.
+  async function buildResultFile(data) {
+    try {
+      // The wordmark is already in use; wait for it so the picture uses it too.
+      if (document.fonts && document.fonts.load) {
+        await document.fonts.load(shareFont(700, 56));
+      }
+    } catch (err) {
+      /* draw with the fallback face */
+    }
+
+    if (!window.MergeShareCard) throw new Error('share card unavailable');
+    return window.MergeShareCard.file({
       game: 'Merge',
       number: '01',
       kind: 'NUMBERS',
@@ -868,15 +910,63 @@
         'Best ' + data.best
       ],
       accent: shareAccent('#e85f3b')
-    };
+    });
   }
 
-  // Draw it once when the card opens, so the reader sees the picture a tap will
-  // save. The shared renderer decodes the new picture before swapping it in and
-  // repaints it on a palette change, so there is no second copy of that here.
+  function hideResultPreview() {
+    if (resultPreviewImg) {
+      resultPreviewImg.removeAttribute('src');
+      resultPreviewImg.hidden = true;
+      resultPreviewImg.classList.remove('is-fresh');
+    }
+    if (resultPreview) resultPreview.hidden = true;
+    if (resultPreviewUrl) {
+      URL.revokeObjectURL(resultPreviewUrl);
+      resultPreviewUrl = '';
+    }
+  }
+
+  // Decode the replacement before swapping it in, so a theme change never
+  // leaves a blank square where the thumbnail was.
+  function showResultPreview(file, token) {
+    if (!resultPreview || !resultPreviewImg || !file) return;
+    const nextUrl = URL.createObjectURL(file);
+    const incoming = new Image();
+    incoming.onload = function () {
+      if (token !== resultImageToken) {
+        URL.revokeObjectURL(nextUrl);
+        return;
+      }
+      if (resultPreviewUrl) URL.revokeObjectURL(resultPreviewUrl);
+      resultPreviewUrl = nextUrl;
+      resultPreviewImg.src = nextUrl;
+      resultPreviewImg.hidden = false;
+      resultPreview.hidden = false;
+      resultPreviewImg.classList.remove('is-fresh');
+      void resultPreviewImg.offsetWidth;
+      resultPreviewImg.classList.add('is-fresh');
+    };
+    incoming.onerror = function () {
+      URL.revokeObjectURL(nextUrl);
+    };
+    incoming.src = nextUrl;
+  }
+
+  // Draw it once when the card opens, so a tap can share it straight away.
   function prepareResultImage(data) {
-    if (!resultPreviewImg || !window.MergeShareCard) return;
-    window.MergeShareCard.preview(resultPreviewImg, shareData(data));
+    const token = ++resultImageToken;
+    resultFile = null;
+    resultFilePromise = buildResultFile(data).then(function (file) {
+      // A later card may have opened while this one was drawing.
+      if (token === resultImageToken) {
+        resultFile = file;
+        showResultPreview(file, token);
+      }
+      return file;
+    }).catch(function () {
+      if (token === resultImageToken) hideResultPreview();
+      return null;
+    });
   }
 
   function localizeShare(value) {
@@ -885,42 +975,36 @@
     return window.SixfoldI18n.number ? window.SixfoldI18n.number(translated) : translated;
   }
 
-  // The link answers on the same child-layer ring as the result cards' save
-  // buttons: the label alone was the only confirmation here, and the ring gives
-  // the tap a shape before the flash reads.
-  function flashSave(label, saved) {
-    if (saved) overlaySave.dataset.save = 'done';
-    else delete overlaySave.dataset.save;
+  function flashSave(label) {
     overlaySave.textContent = label;
     overlaySave.disabled = true;
     window.clearTimeout(saveFlashTimer);
     saveFlashTimer = window.setTimeout(function () {
       overlaySave.textContent = 'Save image';
       overlaySave.disabled = false;
-      delete overlaySave.dataset.save;
     }, 1600);
   }
 
   // The result is written into the phone's photo gallery. A browser downloads
-  // the same PNG; neither path opens a share sheet. The file comes from the same
-  // data as the preview, so the two can never differ.
+  // the same PNG; neither path opens a share sheet.
   async function saveResultImage() {
-    if (!resultSnapshot || !window.MergeShareCard) {
-      flashSave(localizeShare('Couldn’t save'), false);
+    const file = resultFile || (resultFilePromise ? await resultFilePromise : null);
+    if (!file || !window.MergeShareCard || !window.MergeShareCard.save) {
+      flashSave(localizeShare('Couldn’t save'));
       return;
     }
-    overlaySave.dataset.save = 'busy';
-    let saved = false;
-    try {
-      const file = await window.MergeShareCard.file(shareData(resultSnapshot));
-      saved = await window.MergeShareCard.save(file);
-    } catch (err) {
-      saved = false;
-    }
-    flashSave(localizeShare(saved ? 'Saved' : 'Couldn’t save'), saved);
+    const saved = await window.MergeShareCard.save(file);
+    flashSave(saved ? localizeShare('Saved') : localizeShare('Couldn’t save'));
   }
 
   overlaySave.addEventListener('click', saveResultImage);
+
+  // The picture belongs to the card, so redraw it with the new page colours
+  // while the result is on screen; Share and Save then match the preview.
+  window.addEventListener('merge:appearance', function () {
+    if (overlayEl.hidden || !resultSnapshot) return;
+    prepareResultImage(resultSnapshot);
+  });
 
   if (viewResultBtn) {
       viewResultBtn.addEventListener('click', function () {

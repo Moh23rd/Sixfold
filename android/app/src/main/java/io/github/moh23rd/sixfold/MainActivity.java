@@ -8,8 +8,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
-import android.util.Log;
-import android.view.KeyEvent;
 import android.view.View;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -22,23 +20,13 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.capacitorjs.plugins.splashscreen.SplashScreenPlugin;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
-import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginLoadException;
-import com.getcapacitor.PluginManager;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class MainActivity extends BridgeActivity {
     private static final String EXTRA_ACTION = "sixfold.action";
-    // Logcat tag for the back-key trail: what the App plugin saw when a back
-    // press arrived. Read it before blaming the input path for a missing return.
-    private static final String BACK_LOG = "SixfoldBack";
     private static final float TEXT_ZOOM_MIN = 0.85f;
     // How far the page follows the system text size. 1.3 is Android's largest
     // preset and the point the fixed chrome still holds: at 1.5 a 32.6px sudoku
@@ -58,6 +46,13 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(GallerySavePlugin.class);
+        registerPlugin(WindowSurfacePlugin.class);
+        registerPlugin(HapticsPlugin.class);
+        registerPlugin(LaunchActionPlugin.class);
+        registerPlugin(LaunchPaintPlugin.class);
+        registerPlugin(WallpaperColorsPlugin.class);
+
         // A shortcut can start the activity before the page exists. Keep the
         // action until the page asks for it; a normal launcher start leaves it
         // null. A recreated activity is handed the original intent again — the
@@ -161,38 +156,6 @@ public class MainActivity extends BridgeActivity {
         }
 
         installStableInsets();
-    }
-
-    /* The app's plugins are registered here, in the hook the activity runs after
-       capacitor.plugins.json has been read and before the bridge builds
-       anything.
-
-       The splash plugin is replaced in that list rather than shadowed by id: a
-       PluginHandle loads its plugin as soon as the handle is created, so the
-       shipped class has to leave the list before create() or its launch splash
-       would exist with nobody left to hide it. That splash is the one whose
-       hide() removes the pre-draw listener off the UI thread and kills API 34
-       on a cold start (see SplashHiderPlugin); ours carries the same plugin id,
-       so js/native.js keeps calling "SplashScreen". */
-    @Override
-    protected void load() {
-        try {
-            final List<Class<? extends Plugin>> plugins =
-                new ArrayList<>(new PluginManager(getAssets()).loadPluginClasses());
-            if (plugins.remove(SplashScreenPlugin.class)) plugins.add(SplashHiderPlugin.class);
-            bridgeBuilder.setPlugins(plugins);
-        } catch (PluginLoadException ignored) {
-            // The shipped list stays in place, which is how the app launched
-            // before this swap existed; the app's own plugins are still added
-            // below.
-        }
-        registerPlugin(GallerySavePlugin.class);
-        registerPlugin(WindowSurfacePlugin.class);
-        registerPlugin(HapticsPlugin.class);
-        registerPlugin(LaunchActionPlugin.class);
-        registerPlugin(LaunchPaintPlugin.class);
-        registerPlugin(WallpaperColorsPlugin.class);
-        super.load();
     }
 
     /**
@@ -302,50 +265,6 @@ public class MainActivity extends BridgeActivity {
             final WebSettings settings = bridge.getWebView().getSettings();
             settings.setTextZoom(textZoom(newConfig.fontScale));
         }
-    }
-
-    /* A press the page never hears leaves nothing behind: by the time it is
-       missing, the input dispatcher has already handed the key to this window,
-       so the trail has to start at the activity. These lines record the key
-       arriving and what the page's own handler answered, which is the one fact
-       that separates a press the app swallowed from one it handed on. Nothing
-       here consumes or registers anything, so the path under test is the path
-       that ships. */
-    @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) {
-            Log.i(BACK_LOG, "back key arrived");
-        }
-        return super.dispatchKeyEvent(event);
-    }
-
-    /* System back is the page's: the activity hands the key to the shell's own
-       handler instead of the App plugin's `backButton` event. The plugin's
-       listener registry is emptied by Capacitor on every page start
-       (`BridgeWebViewClient.onPageStarted` calls `Bridge.reset()`, which calls
-       `removeAllListeners()` on every plugin), and its back handler then finds
-       no listener and `canGoBack` false and returns without notifying or
-       navigating: the press was swallowed with nothing left to show for it.
-       Calling the page directly is not affected by that reset. Not calling
-       super keeps the dispatcher's callback from handling the same press a
-       second time. */
-    @Override
-    public void onBackPressed() {
-        final Bridge bridge = getBridge();
-        final WebView view = bridge == null ? null : bridge.getWebView();
-        if (view == null) {
-            super.onBackPressed();
-            return;
-        }
-        final boolean canGoBack = view.canGoBack();
-        // The answer is read back from the WebView, so no listener registry can
-        // stand in for the page: 'handled' means the page's own handler ran,
-        // 'missing' that this document never exported one.
-        final String js = "(function () { var handler = window.SixfoldBack;" +
-            " if (typeof handler !== 'function') return 'missing';" +
-            " handler({ canGoBack: " + canGoBack + " }); return 'handled'; })()";
-        view.evaluateJavascript(
-            js, result -> Log.i(BACK_LOG, "back to the page: canGoBack=" + canGoBack + ", handler " + result));
     }
 
     @Override
