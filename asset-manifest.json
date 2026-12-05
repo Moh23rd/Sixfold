@@ -2,8 +2,8 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 124689,
-      "sha256": "b3c13f6743b4cd01e34b67f17102b29b500d3b48d0b544be54675a075eaf16f9"
+      "bytes": 125152,
+      "sha256": "86ff9cf5604429d227bcb8ce6a44d22c97cca743499b85a8f24f94ce181f04ab"
     },
     {
       "path": "licenses.html",
@@ -27,8 +27,8 @@
     },
     {
       "path": "js/game.js",
-      "bytes": 47452,
-      "sha256": "d9eb9eff275706788c41e83afa64147a30b7c6b9c9e615597d2f179aa9b2c937"
+      "bytes": 44712,
+      "sha256": "c8db2b1958a5f1582c4df73bd12f1d18ce078aadf19d1dc3d3c6236bec1a2b55"
     },
     {
       "path": "js/haptics.js",
@@ -47,8 +47,8 @@
     },
     {
       "path": "js/sharecard.js",
-      "bytes": 30295,
-      "sha256": "1fa4f9b8c70bdb6e695bd030a4f187671db7002b4cea80451a70839b795a1626"
+      "bytes": 30197,
+      "sha256": "8d8a5e83ec83db1e0443396bfa1258c9de4a6893e214161b4b2ed1d1b4f4bb47"
     },
     {
       "path": "js/install.js",
@@ -62,8 +62,8 @@
     },
     {
       "path": "css/home.css",
-      "bytes": 42170,
-      "sha256": "19630a7948c1f2c5589b69a6599019021527a6d71cc1b603a21d0cf45fdadb1c"
+      "bytes": 42507,
+      "sha256": "93e5dfbc2e8a608bf23b39266deee2b9812d5c5a02fce25e919443f6c6accfcf"
     },
     {
       "path": "css/polish.css",
@@ -77,8 +77,8 @@
     },
     {
       "path": "css/v5.css",
-      "bytes": 69891,
-      "sha256": "d48ba5f0c9691920cfefb9b6af3f4a24f8cd236b83b7db6940afff9e3c0749a3"
+      "bytes": 70075,
+      "sha256": "ade7687bad9b4bd68f7c52db613e3af602c0928f47f19c3d76d1a58486de3a72"
     },
     {
       "path": "css/edge-glass.css",
@@ -97,13 +97,13 @@
     },
     {
       "path": "js/games.js",
-      "bytes": 211574,
-      "sha256": "f2649c61e6a1308ac9103a04ecd265cac9e81c605892c43de0435f4955cdfbd3"
+      "bytes": 213273,
+      "sha256": "b3cc71876c5cb12f2f9ae7d6cae61fc98278c42d2b7fbd22264e7259306e0a5e"
     },
     {
       "path": "js/daily.js",
-      "bytes": 26851,
-      "sha256": "29555d53ca1f61b3f4ee692185341f8b3758809e6f52f6907a1025b3fa723416"
+      "bytes": 27314,
+      "sha256": "5d6b3be468cf1315704c92008344a486a84b9771fff1226ba3924bcce80f6617"
     },
     {
       "path": "js/profile.js",

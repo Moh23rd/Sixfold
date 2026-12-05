@@ -567,6 +567,9 @@
       }
     }
     renderCalendar();
+    // The day, its featured game or the streak can have changed since the hub's
+    // daily card was drawn; that card shows the picture its Save button writes.
+    if (window.MergeShare && window.MergeShare.previewHub) window.MergeShare.previewHub();
   }
 
   function renderCalendar() {
@@ -760,4 +763,8 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+
+  // The hub's daily card can be drawn now that this module has its exports,
+  // whatever order the scripts loaded in.
+  if (window.MergeShare && window.MergeShare.previewHub) window.MergeShare.previewHub();
 })();

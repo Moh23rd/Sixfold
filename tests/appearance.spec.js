@@ -1796,3 +1796,72 @@ test('a result preview repaints with the page, open or reopened', async ({ page 
   await expect(page.locator('#water-win')).toBeVisible();
   await waitForNewPicture(ocean);
 });
+
+// Merge draws its result through the same shared preview renderer as the other
+// six cards: the picture follows the page's colours while it is on screen and
+// again when the card is reopened from its Result chip after the switch.
+test('Merge\u2019s result preview repaints with the page, open or reopened', async ({ page }) => {
+  await page.addInitScript((saved) => {
+    localStorage.setItem('sixfold.welcome.v1', '1');
+    localStorage.setItem('merge2048.save', JSON.stringify(saved));
+  }, SAVED_GAME_OVER);
+  await page.goto('/?perf=full');
+  await page.waitForFunction(() => document.documentElement.classList.contains('home-ready'));
+  await page.locator('.home-game[data-game="merge"]').click();
+  await expect(page.locator('#overlay')).toBeVisible();
+  const preview = page.locator('#result-preview-img');
+  await expect(preview).toBeVisible();
+  const light = await preview.getAttribute('src');
+  expect(light).toMatch(/^blob:/);
+
+  const waitForNewPicture = (before) => page.waitForFunction((src) => {
+    const img = document.getElementById('result-preview-img');
+    return Boolean(img && img.getAttribute('src') && img.getAttribute('src') !== src);
+  }, before);
+
+  await page.evaluate(() => document.querySelector('[data-palette-opt="ocean"]').click());
+  await waitForNewPicture(light);
+  const ocean = await preview.getAttribute('src');
+  await expect(preview).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#overlay')).toBeHidden();
+  await page.evaluate(() => document.querySelector('[data-palette-opt="dusk"]').click());
+  await page.locator('#view-result').click();
+  await expect(page.locator('#overlay')).toBeVisible();
+  await waitForNewPicture(ocean);
+  await expect(preview).toBeVisible();
+});
+
+// The hub's two save buttons show the cards they will write before the tap:
+// the daily card and the collection card, drawn in the page's current colours.
+test('the hub previews the cards its two save buttons write', async ({ page }) => {
+  // The narrowest phone is where the header's three controls and the new
+  // thumbnail have the least room to share.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/?perf=full');
+  await page.waitForFunction(() => document.documentElement.classList.contains('home-ready'));
+  const collection = page.locator('#hub-card-preview-img');
+  const daily = page.locator('#daily-card-preview-img');
+  await expect(collection, 'the collection card is previewed').toBeVisible();
+  await expect(daily, 'the daily card is previewed').toBeVisible();
+  const side = await page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
+  expect(side, 'the hub header does not scroll sideways at 320px').toBeLessThanOrEqual(1);
+  expect(await collection.evaluate((img) => img.naturalWidth), 'the collection preview is a full card').toBe(1080);
+  expect(await daily.evaluate((img) => img.naturalWidth), 'the daily preview is a full card').toBe(1080);
+
+  const waitForNewPicture = (selector, before) => page.waitForFunction(([sel, src]) => {
+    const img = document.querySelector(sel);
+    return Boolean(img && img.getAttribute('src') && img.getAttribute('src') !== src);
+  }, [selector, before]);
+
+  const collectionLight = await collection.getAttribute('src');
+  const dailyLight = await daily.getAttribute('src');
+  await page.evaluate(() => document.querySelector('[data-palette-opt="ocean"]').click());
+  await waitForNewPicture('#hub-card-preview-img', collectionLight);
+  await waitForNewPicture('#daily-card-preview-img', dailyLight);
+  await expect(collection).toBeVisible();
+  await expect(daily).toBeVisible();
+});
