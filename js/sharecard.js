@@ -154,6 +154,70 @@
     });
   }
 
+  // The cream paper and its dot grid are the same 1080px square on every card,
+  // and painting its ~900 dots was the largest single cost of a save on a
+  // phone. Draw it once into an offscreen canvas and blit it after that.
+  let paperCanvas = null;
+  let paperSize = 0;
+
+  function paperSheet(size) {
+    if (paperCanvas && paperSize === size) return paperCanvas;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = CREAM;
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = 'rgba(94, 76, 45, 0.10)';
+    for (let y = 26; y < size; y += 34) {
+      for (let x = 28; x < size; x += 34) {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    paperCanvas = canvas;
+    paperSize = size;
+    return canvas;
+  }
+
+  function paper(ctx, size) {
+    const sheet = paperSheet(size);
+    if (sheet) ctx.drawImage(sheet, 0, 0);
+    else {
+      ctx.fillStyle = CREAM;
+      ctx.fillRect(0, 0, size, size);
+    }
+  }
+
+  // Everything a card needs before its first stroke: the mark's pixels and the
+  // display face. Cached, so a second save starts drawing immediately instead
+  // of waiting on the same decode and font load again.
+  let prepared = null;
+
+  function prepare() {
+    if (prepared) return prepared;
+    prepared = (async function () {
+      await markReady();
+      try {
+        if (document.fonts && document.fonts.load) {
+          await document.fonts.load(font(800, 64));
+        }
+      } catch (err) {
+        /* draw with the fallback face */
+      }
+    })();
+    return prepared;
+  }
+
+  // Decode the mark and the display face while the page is idle, so a save that
+  // lands on the first tap only has to paint. The paper is left to the first
+  // card: an idle hub should not hold a 4 MB canvas it may never use.
+  const warm = function () { prepare().catch(function () {}); };
+  if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 3000 });
+  else window.setTimeout(warm, 1200);
+
   function drawDaily(data) {
     const W = 1080;
     const canvas = document.createElement('canvas');
@@ -165,17 +229,7 @@
 
     const accent = data.color || tiles[BRAND_ACCENT];
     ctx.direction = 'ltr';
-    ctx.fillStyle = CREAM;
-    ctx.fillRect(0, 0, W, W);
-
-    ctx.fillStyle = 'rgba(94, 76, 45, 0.10)';
-    for (let y = 26; y < W; y += 34) {
-      for (let x = 28; x < W; x += 34) {
-        ctx.beginPath();
-        ctx.arc(x, y, 1.15, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    paper(ctx, W);
     ctx.textBaseline = 'alphabetic';
 
     const markX = 80;
@@ -271,17 +325,7 @@
     const tiles = gameColours();
 
     ctx.direction = 'ltr';
-    ctx.fillStyle = CREAM;
-    ctx.fillRect(0, 0, W, W);
-
-    ctx.fillStyle = 'rgba(94, 76, 45, 0.10)';
-    for (let y = 26; y < W; y += 34) {
-      for (let x = 28; x < W; x += 34) {
-        ctx.beginPath();
-        ctx.arc(x, y, 1.15, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    paper(ctx, W);
 
     ctx.textBaseline = 'alphabetic';
 
@@ -416,18 +460,8 @@
     const tiles = gameColours();
 
     ctx.direction = 'ltr';
-    ctx.fillStyle = CREAM;
-    ctx.fillRect(0, 0, W, W);
-
     // The quiet dotted paper from the hub and the social card.
-    ctx.fillStyle = 'rgba(94, 76, 45, 0.10)';
-    for (let y = 26; y < W; y += 34) {
-      for (let x = 28; x < W; x += 34) {
-        ctx.beginPath();
-        ctx.arc(x, y, 1.15, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    paper(ctx, W);
 
     ctx.textBaseline = 'alphabetic';
 
@@ -533,14 +567,7 @@
   }
 
   async function file(data) {
-    await markReady();
-    try {
-      if (document.fonts && document.fonts.load) {
-        await document.fonts.load(font(800, 64));
-      }
-    } catch (err) {
-      /* draw with the fallback face */
-    }
+    await prepare();
     const canvas = draw(data);
     return new Promise(function (resolve, reject) {
       canvas.toBlob(function (blob) {

@@ -53,10 +53,11 @@ The APK does not bundle a browser engine: it renders in whatever Android System
 WebView the device has. Real phones update that component through the Play
 Store, but the API 24 and 26 CI images ship a Chromium 69 WebView, so the shell
 has a compatibility floor that is audited in source. The emulator matrix runs API
-24 and 26 as launch checks, and the full WebView assertions on 33, 34 and 36. The
-emulator job stays on `ubuntu-24.04`: on the 26.04 image the software-rendered
-guest is lost mid-assertion (API 33's qemu disappears, and the newer WebViews
-trip Android's 5s input-dispatch ANR while painting their first frame).
+24 and 26 as launch checks, and the full WebView assertions on 30, 33, 34 and
+36. The emulator job stays on `ubuntu-24.04`: on the 26.04 image the
+software-rendered guest is lost mid-assertion (API 33's qemu disappears, and the
+newer WebViews trip Android's 5s input-dispatch ANR while painting their first
+frame).
 
 The guest renders with `swangle`, not the emulator's older SwiftShader GLES
 path: emulator 37's GLES renderer segfaults in its host `RenderThread` when
@@ -72,22 +73,39 @@ async generators, `for await`, `Element.toggleAttribute()` (Chromium 69) or
 `Promise.allSettled()` (Chromium 76). `ResizeObserver`, `visualViewport`,
 `requestIdleCallback`, `Intl.Segmenter` and the clipboard API are optional and
 guarded, and the fullscreen toggle uses the `webkit*` methods where that is all
-the engine has.
+the engine has. The emulator assertion's own probes are held to the API 30
+engine the same way: `npm run test:webview-floor` parses every string the
+assertion evaluates in the page as ES2020 and flags an API newer than Chromium
+83 unless that probe guards the use — the return probe's
+`Element.getAnimations()` is the one allowance, and it must keep the
+`typeof Element.prototype.getAnimations` check the allowance names.
 
 The stylesheets are newer than that WebView. `color-mix()` (Chromium 111),
-`inset` (87), `:focus-visible` (86), flex `gap` (84), `min()`/`max()`/`clamp()`
-(79), `aspect-ratio` (88), `dvh` units (108) and `env()` safe areas (69) are
-used directly; `backdrop-filter` and `:has()` are the only features behind an
+`:focus-visible` (86), flex `gap` (84), `min()`/`max()`/`clamp()` (79),
+`aspect-ratio` (88), `dvh` units (108) and `env()` safe areas (69) are used
+directly; `backdrop-filter` and `:has()` are the only features behind an
 `@supports` check. The low-end sheet scrim is the one exception: it paints the
 opaque page colour first and only applies its `color-mix()` blend behind an
 `@supports` guard, because Chromium 109 parses the function but computes it to
-transparent, which would leave the About sheet with no veil at all. On an old engine those declarations are dropped or left
+transparent, which would leave the About sheet with no veil at all. Offsets are
+written longhand instead of with `inset` (87): Chromium 83 drops the shorthand,
+and a fixed or absolute box with auto offsets is sized by its content at its
+static position — the API 30 image laid the hub out 1215 px wide inside a
+320 px window, with every control off-screen. A missing tint is a flatter
+screen; a screen that is not on the screen is not, so every offset is spelled
+out. `npm run test:css-inset` reads every stylesheet and the shipped page's
+inline styles and fails one that writes the shorthand — or a logical `inset-*`
+property, which shipped in the same release — again; preflight and CI run it.
+The list markers and the step badges are the only places that needed the
+mirrored direction, so they carry a physical offset plus a `[dir="rtl"]`
+override. On an old engine the rest of those declarations are dropped or left
 unresolved, so missing tints, spacing and sheet geometry are expected. A
 fallback sheet would have to restate the layout primitives across all seven
 stylesheets, which is a second design rather than a small patch, so the API 26
 emulator entry stays launch-only: it proves the APK installs and reaches first
-paint, while API 33, 34 and 36 run the full assertions. Real API 26 devices update
-WebView through the Play Store and are not limited to the emulator's engine.
+paint, while API 30, 33, 34 and 36 run the full assertions. Real API 26 devices
+update WebView through the Play Store and are not limited to the emulator's
+engine.
 
 The smoke records the engine it actually got. After the first paint every API
 row prints the WebView's Chromium version from `navigator.userAgent`, so a
@@ -95,6 +113,16 @@ launch-only row carries the evidence for its own exception; if such a row's
 engine meets the stylesheets' Chromium 111 floor (`color-mix()` is the newest
 feature the shell uses directly), the run emits a CI warning to turn the full
 assertions back on.
+
+The AOSP rows also switch off one diagnostic in the engine they get. Those
+images ship a WebView where PartitionAlloc's unretained-dangling-pointer check
+aborts the browser process; it fired on the API 36 row's Arabic reload
+(Chromium 133) on a pointer the page cannot reach, and the row then failed as
+"the app never came back on en". `scripts/android-emulator-smoke.sh` writes
+`/data/local/tmp/webview-command-line` with
+`--disable-features=PartitionAllocUnretainedDanglingPtr` before the app starts,
+which the debuggable APK's engine reads; the Google APIs rows keep the
+production engine and are left alone.
 
 The smoke warns when the host has less than 3 GiB available. A starved guest
 still boots, but it can lose the first frame to Android's 5 s input-dispatch
@@ -206,6 +234,18 @@ It samples a second of animation frames at the hub and fails if the page height
 moves without a size change, which is the guard against an inset handler
 drifting back into the padded/unpadded loop.
 
+It also measures whether the blur band actually softens the strip the bar sits
+over, by comparing the strip with the band lifted against the strip with it in
+place. The AOSP Android 10 and 11 images ship a Chromium 83 WebView that parses
+a masked `backdrop-filter`, reports `CSS.supports()` as true, and paints nothing
+for it: the API 30 row measured a 0.0000 drop on both appearances, and promoting
+the layers with `translateZ(0)` changed nothing. That engine limit is reported
+as a notice and the measurement is skipped there, so a pre-31 row goes on to the
+appearance switch it exists to prove. The row is in the emulator matrix on the
+AOSP `default` image, so the pre-31 layout and appearance switch are checked on
+every push. A device on Android 10 or 11 with an updated WebView is measured
+like any other.
+
 The geometry wait measures the display once and then polls only the page. Each
 poll used to run `wm size` and `wm density` inside a 20 s window, and each adb
 call was allowed 20 s of its own, so one slow shell call could time the check out
@@ -263,6 +303,19 @@ when the phone is set the other way. Auto maps to the system mode and keeps
 following the phone; the `onCreate` fixed launch theme still covers API 24–30
 and the very first launch, before anything has been reported.
 
+The per-app mode is what the system delivers to the app, but it is the running
+activity's own theme that the WebView reads: WebView sets `prefers-color-scheme`
+from the theme's `isLightTheme`, and an activity kept across a day/night change
+holds the theme it built with until something re-resolves it. A phone turned dark
+mid-session could therefore reach the activity before the system applied the
+per-app override, and the WebView then reported the system's scheme while the
+page stayed light — the API 34 row's Light-appearance check failed that way in
+two of the four runs before the pin. `WindowSurfacePlugin.applyNightMode` now
+also pins `AppCompatDelegate`'s default night mode to the page's choice, which is
+the app-local override the activity's configuration is built from, so Light
+keeps the activity theme light for the whole session and Auto still follows the
+phone.
+
 Predictive back stays off. The flag only affects the back gesture — the home and
 recents transitions are the system's own and ignore it — and the app navigates in
 the WebView, so there is no meaningful preview to show. Capacitor's App plugin
@@ -284,27 +337,38 @@ Without it the WebView paints white until the page has a background, which read
 as a second, blank splash between the launch screen and the hub. The launch
 splash itself is the system one: `MainActivity` installs it from the
 appearance-matched theme, dismissed on the page's first painted frame.
-`launchShowDuration` in `capacitor.config.json` is `0`, which keeps Capacitor's
-SplashScreen plugin out of the launch entirely — its full-screen drawable has a
-`-night` copy selected by the phone's setting, and that is what used to cover
-the correctly coloured system splash with the wrong one. The theme's
+Capacitor's SplashScreen plugin supplies the full-screen picture and holds the
+platform splash's keep-on-screen condition (`launchAutoHide: false` in
+`capacitor.config.json`) until the page signals its paint; the exit's fade is
+`launchFadeOutDuration`. `SplashHiderPlugin` replaces the shipped plugin so
+`hide()` runs on the UI thread: Capacitor dispatches plugin calls on its own
+thread, and that call removes the launch pre-draw listener, which on API 34
+made `ViewTreeObserver.dispatchOnPreDraw` call a null listener on a cold start
+(ionic-team/capacitor-plugins#2627). The theme's
 `windowSplashScreenAnimatedIcon` is `@drawable/splash_icon`, a 288dp drawable
 generated per density (see `docs/ASSETS.md`); the 108dp adaptive icon would be
 upscaled 2.67× on every screen.
 
-The page's own launch layer is a hand-off there, not a second splash. The OS
-splash already shows the mark, wordmark and rail, so `js/native.js` signals
-`merge:splash-hidden` when it starts the platform's exit, and the layer drops
-its composition and keeps only its surface: the colour the window and the
-WebView already carry. It fades for 280 ms, about the length of that exit, and
-the hub's six-piece cascade starts when the layer is removed, so none of the
-build plays behind a splash. The browser and installed-PWA timings are
+That splash is the shell's only launch screen. `index.html` marks the shell on
+`documentElement` in the head, before the body is parsed, and inside the shell
+the page's own launch layer drops its composition: no kicker, no mark, no
+wordmark, only the flat page colour it is about to show. It is a cover, not a
+second splash — it holds through the platform's exit so the WebView's first
+frames never read as a blank gap, and the composition is never drawn twice. The
+cover is painted in the palette's own page colour, remembered from the last
+paint (`merge2048.page`, written by `js/theme.js`) and read in the head before
+the body parses, so a cold start does not flash the neutral base colour before
+the palette resolves. The hub still builds underneath: `js/native.js` waits for
+`home-ready` and for `WebView.VisualStateCallback`, then starts the platform's
+exit (240 ms) and signals `merge:splash-hidden`, so the picture dissolves onto a
+hub that has already painted. The browser and installed-PWA timings are
 unchanged: there the layer is the only launch screen, and it keeps its hold so
 the progress rail finishes before the lift.
 
 Edge-to-edge needs a device or emulator check, especially around display
-cutouts and gesture navigation. CI covers API 24, 26, 33, 34 and 36; a release
-visual check should still include a cutout device and gesture navigation.
+cutouts and gesture navigation. CI covers API 24, 26, 30, 33, 34 and 36; a
+release visual check should still include a cutout device and gesture
+navigation.
 
 ### Android 14 and below
 
@@ -472,10 +536,10 @@ an equivalent command when npm is available.
 
 After it passes, check that the home screen is visible, the header clears the
 status bar/cutout, the bottom controls clear the gesture bar, and one game can
-be opened and played. CI installs and launches the APK on API 24, 26, 33, 34
-and 36; API 24 and 26 prove the launch, and API 33, 34 and 36 run the full
-WebView assertions. Use a physical cutout device when native layout or system-bar
-behavior changes.
+be opened and played. CI installs and launches the APK on API 24, 26, 30, 33,
+34 and 36; API 24 and 26 prove the launch, and API 30, 33, 34 and 36 run the
+full WebView assertions. Use a physical cutout device when native layout or
+system-bar behavior changes.
 
 ## CI verification
 
@@ -534,27 +598,38 @@ like a clean night: a `Flake watchdog` workflow runs at 07:07 UTC, and when no
 `flake-watchdog` issue and fails, then comments and closes that issue once a
 run appears again. Neither is part of the required check.
 
-The emulator job now runs the installed APK through API **24, 26, 33, 34 and 36**,
-one matrix entry per level, on `ubuntu-24.04`. The guest uses the `swangle`
-renderer so `screencap` does not crash the host SwiftShader GLES thread. API 24
-and 26 prove the APK installs and the activity reaches its first paint, but do
-not run the WebView assertions: both images ship a Chromium 69 WebView, and the
-stylesheets need newer ones (`inset`, flex gap, `min()`/`max()`/`clamp()`,
-`aspect-ratio`, `dvh`, `color-mix()`), so a full run there would assert a
-degraded layout. API 33, 34 and 36 run the full shell checks, including the About
-sheet's first-frame paint trace, the device-side check for the delayed-blur
-regression, and the return from the legal page through both its own
+The emulator job is given JDK 21 as well as the SDK: each row rebuilds the APK from
+its own checkout (the smoke refuses an APK older than the sources), so the row
+installs the code under test and the module's Java 21 source compiles. The
+Android job's signed artifact is still downloaded first, so a build that failed
+there is visible in the same row.
+
+The emulator job now runs the installed APK through API **24, 26, 30, 33, 34
+and 36**, one matrix entry per level, on `ubuntu-24.04`. The guest uses the
+`swangle` renderer so `screencap` does not crash the host SwiftShader GLES
+thread. API 24 and 26 prove the APK installs and the activity reaches its first
+paint, but do not run the WebView assertions: both images ship a Chromium 69
+WebView, and the stylesheets need newer ones (flex gap,
+`min()`/`max()`/`clamp()`, `aspect-ratio`, `dvh`, `color-mix()`), so a full run
+there would assert a degraded layout. API 30, 33, 34 and 36 run the full shell
+checks, including the
+About sheet's first-frame paint trace, the device-side check for the
+delayed-blur regression, and the return from the legal page through both its own
 "Back to Sixfold" link and Android's system back button. The legal page is a
 document of its own, so each return loads the app again; the check fails unless
 that load lands the hub settled, with no launch layer in the DOM and no hub
 entrance still running, which is the same animation set the page-level
-`launch-cover` test watches. Each return probe asks the page for its state over
+`launch-cover` test watches. On the API 30 image the probe reports the
+entrance replay as not checked rather than passing it: `Element.getAnimations()`
+needs Chromium 84, so the row says so and keeps the rest of the return check.
+Each return probe asks the page for its state over
 devtools, and each ask is bounded at three seconds: a probe the page never
 answers costs three seconds instead of the whole forty-second window, and the
 poll retries 300 ms later, so the rest of the window goes to a probe that can
 still answer. The timing line the row logs names how many probes went
 unanswered. Each job downloads the signed APK from the Android
-job instead of rebuilding it, so all API levels install the same artifact.
+job and then rebuilds it from its own checkout, so every API level installs the
+same shell sources and the artifact from the Android job is still visible.
 
 A row's boot phase is the part of the smoke a hosted runner can lose before
 anything about the app is known, so the smoke retries it: a boot whose guest
@@ -567,10 +642,10 @@ re-run as the only remedy. Only setup repeats: the assertions run once per
 boot, a failed check still ends the row, and a lost guest or a removed app is
 retried exactly as before.
 
-The rows do not all boot the same image. API 34 and 36 run the AOSP `default`
-image, which has no Play services: the GMS fonts provider that used to die
-under the app and take it off the screen does not exist there, so that flake
-is gone at its source rather than only retried. API 33 stays on `google_apis`:
+The rows do not all boot the same image. API 30, 34 and 36 run the AOSP
+`default` image, which has no Play services: the GMS fonts provider that used
+to die under the app and take it off the screen does not exist there, so that
+flake is gone at its source rather than only retried. API 33 stays on `google_apis`:
 its AOSP image ships Chromium 101, which paints one Sudoku digit 2px past its
 cell at system scale 2.0, and real API 33 phones update WebView through the
 Play Store, so the older engine would assert a layout no current device has.
@@ -704,6 +779,70 @@ cost. Reusing the
 row's boot costs one repeated assertion (about 50 s) and no second emulator. A
 crash, an ANR, an app-requested kill or an unexplained disappearance exits 1 and is
 never repeated, and a genuinely stale page surface still fails its poll.
+
+The system-back return from the legal page is proved rather than assumed, and
+that proof has its own self-test. The press only goes out once the document is
+`complete` and the page's back handler is present: the URL changes before the
+page's scripts run, and `js/native.js` exports that handler late in the document,
+so a key sent in that window has nothing to hand it to. The page marks itself
+wired when it exports the handler, and the step settles briefly before the key
+goes out. The step adds nothing to the app's event path:
+after sending the key it waits for the shell's own handler to act, which is
+visible as the return marker that handler writes synchronously before it
+navigates, or as the legal page leaving for the hub. When neither happens the row
+fails and says the press never arrived, and it never clicks the page's link in
+place of a press that did not arrive, because a link return no back press asked
+for would pass the very check. An earlier version registered a second
+`backButton` listener to count deliveries; this build's plugin keeps one
+back-button call per event, so the second registration replaced the shell's
+handler, the app never returned, and the row measured the harness instead of the
+app. Reading the app's own marker is what removed that interference.
+
+The same runs showed the return itself can stall. Capacitor's `backButton` event
+carries `canGoBack` for the WebView's own history list, and that list can be empty
+while the page's `history.length` still counts entries: `history.back()` then
+walks nowhere, the marker is written, and the reader stays on the legal page.
+`js/native.js` uses the flag the press carries and goes to the hub with
+`location.replace('./')` when there is nothing to go back to.
+
+The same runs found why the key could go nowhere at all, and it was not the
+input path. `dumpsys input` shows the dispatcher accepting the BACK down/up and
+handing it to the app's own window, and the app's own log shows the activity's
+back running with the App plugin reporting `backButton listeners=false,
+canGoBack=false`. That is the branch in the plugin's `handleOnBackPressed()`
+that notifies nothing, walks nothing back and exits nothing, so the press left no
+trace anywhere but the key itself. The listener had registered seconds earlier:
+Capacitor clears every plugin's listeners on each page start
+(`BridgeWebViewClient.onPageStarted` calls `Bridge.reset()`, which calls
+`removeAllListeners()`), so the registration the page made did not survive to the
+press. `MainActivity` now takes system back itself and calls the page's
+`window.SixfoldBack` handler, which no bridge reset can take away, and does not
+call `super`, so the plugin cannot swallow the same press a second time.
+`adb logcat -s SixfoldBack` records the key's arrival and what the handoff to the
+page answered: `handled` when the page's own `window.SixfoldBack` handler ran,
+`missing` when the document never exported one.
+
+Because that failure is what ties the check to a delivered press, it has to be
+possible to reach it, on the input path that has dropped presses here: the
+self-test's adb wrapper accepts the real
+`KEYCODE_BACK` and sends nothing, exactly how a dropped press reads to the app.
+`scripts/lib/back-press-selftest.sh` writes that wrapper for one assertion pass,
+and the smoke runs that pass after the one that decides the row when
+`SMOKE_BACK_SELFTEST=1`. It runs last for a reason: its key is withheld, so it
+cannot add a way for the row's own run to fail, and the pass that judges the row
+stays the boot's usual one rather than the third on an emulator that has already
+driven the app for minutes (a dropped key at the legal page is a flake this job
+has always had). A green sabotaged pass fails the row, because it would mean the
+return was accepted with no press delivered; so does a red without the input-path
+message, because another check then decided it.
+`scripts/test-back-press-selftest.sh` (`npm run test:back-press-selftest`) does the
+same on a workstation, booting its own emulator.
+
+The API 34 row carries that self-test on every build, through
+`SMOKE_BACK_SELFTEST=1`, next to the retry self-test. The two wrappers do not
+stack: each answers for one pass, so the sabotaged back pass never arms the fake
+platform removal, and the retry's exit-4 repeat still reaches the legal page. It
+costs one extra assertion pass on that boot.
 
 Exit 13 is the same host loss seen from the harness: Node exits with it when its
 event loop drains while a top-level await is still pending, which here means the

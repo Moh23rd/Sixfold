@@ -453,12 +453,6 @@
       detail: { moves: moves, merges: merges.length }
     }));
 
-    if (merges.length) {
-      let biggest = 0;
-      for (const m of merges) biggest = Math.max(biggest, m.keep.value * 2);
-      haptics.merge(biggest);
-    }
-
     busy = true;
     syncResultButton();
     const moveGen = generation;
@@ -475,6 +469,7 @@
       if (moveGen !== generation) return;
 
       let reached2048 = false;
+      let merged = 0;
 
       for (const m of merges) {
         m.gone.el.remove();
@@ -485,8 +480,14 @@
         m.keep.face.classList.remove('bump');
         void m.keep.face.offsetWidth;
         m.keep.face.classList.add('bump');
+        merged = Math.max(merged, m.keep.value);
         if (m.keep.value === 2048) reached2048 = true;
       }
+
+      // The pulse lands with the bump it belongs to, not with the swipe: the
+      // tiles have finished sliding when this frame runs, so the motor and the
+      // pop are the same beat.
+      if (merged) haptics.merge(merged);
 
       tiles = tiles.filter(function (t) { return !t.gone; });
 
@@ -805,6 +806,10 @@
   function showResultCard(snapshot, reopen, finished) {
     if (!reopen && dailyActive && window.SixfoldDaily) {
       window.SixfoldDaily.complete('merge', { score: snapshot.score }, dailyDate);
+    } else if (!reopen && window.SixfoldProfile && window.SixfoldProfile.recordPlay) {
+      // A standalone round is still a round of Merge; the daily credit is the
+      // only thing it must not claim.
+      window.SixfoldProfile.recordPlay('merge');
     }
     if (!snapshot.win && window.MergeCelebrate) {
       window.MergeCelebrate.clear(document.querySelector('.overlay-card'));
@@ -975,13 +980,19 @@
     return window.SixfoldI18n.number ? window.SixfoldI18n.number(translated) : translated;
   }
 
-  function flashSave(label) {
+  // The link answers on the same child-layer ring as the result cards' save
+  // buttons: the label alone was the only confirmation here, and the ring gives
+  // the tap a shape before the flash reads.
+  function flashSave(label, saved) {
+    if (saved) overlaySave.dataset.save = 'done';
+    else delete overlaySave.dataset.save;
     overlaySave.textContent = label;
     overlaySave.disabled = true;
     window.clearTimeout(saveFlashTimer);
     saveFlashTimer = window.setTimeout(function () {
       overlaySave.textContent = 'Save image';
       overlaySave.disabled = false;
+      delete overlaySave.dataset.save;
     }, 1600);
   }
 
@@ -990,11 +1001,12 @@
   async function saveResultImage() {
     const file = resultFile || (resultFilePromise ? await resultFilePromise : null);
     if (!file || !window.MergeShareCard || !window.MergeShareCard.save) {
-      flashSave(localizeShare('Couldn’t save'));
+      flashSave(localizeShare('Couldn’t save'), false);
       return;
     }
+    overlaySave.dataset.save = 'busy';
     const saved = await window.MergeShareCard.save(file);
-    flashSave(saved ? localizeShare('Saved') : localizeShare('Couldn’t save'));
+    flashSave(saved ? localizeShare('Saved') : localizeShare('Couldn’t save'), saved);
   }
 
   overlaySave.addEventListener('click', saveResultImage);

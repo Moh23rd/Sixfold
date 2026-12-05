@@ -111,6 +111,12 @@
   --sheet-bg: #fbf7f0;
   /* The near-full warning stays red regardless of the tile palette. */
   --warn: #c94b35;
+  /* Signal red for marks that carry meaning rather than decoration: a mine, a
+     flag, the square that ended a field. The tile and accent tokens are
+     recoloured by the selected palette, so a wallpaper palette would otherwise
+     turn a mine into a shade of the wallpaper. */
+  --danger: #c9372a;
+  --danger-ink: #fff7f3;
   --line: rgba(94, 76, 45, 0.12);
   --seg-bg: rgba(255, 255, 255, 0.6);
 
@@ -196,6 +202,9 @@ html[data-theme="dark"] {
   --sheet-bg: #24211d;
   /* A lighter red keeps the dot legible on a dark page. */
   --warn: #ff9b84;
+  /* Still a red on the dark page, dark enough for the chalk ink on top. */
+  --danger: #e0523c;
+  --danger-ink: #fff7f3;
   --line: rgba(255, 255, 255, 0.1);
   --seg-bg: rgba(255, 255, 255, 0.08);
 }
@@ -267,7 +276,10 @@ body::before,
 body::after {
   content: "";
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 0;
   pointer-events: none;
 }
@@ -377,6 +389,7 @@ h1 {
 
 html[data-motion="reduced"] .score.is-record,
 html[data-motion="reduced"] .score.is-record .value,
+html[data-motion="reduced"] .score.is-scoring .value,
 html[data-motion="reduced"] .hint.is-warning { animation: none; }
 
 /* ---------- board ---------- */
@@ -403,7 +416,10 @@ html[data-motion="reduced"] .hint.is-warning { animation: none; }
 .grid,
 .tiles {
   position: absolute;
-  inset: var(--pad);
+  top: var(--pad);
+  right: var(--pad);
+  bottom: var(--pad);
+  left: var(--pad);
 }
 
 .grid {
@@ -484,7 +500,10 @@ html[data-motion="reduced"] .hint.is-warning { animation: none; }
 
 .overlay {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -708,7 +727,10 @@ html[data-motion="reduced"] .hint.is-warning { animation: none; }
 .result-again::after {
   content: "";
   position: absolute;
-  inset: -7px -4px;
+  top: -7px;
+  right: -4px;
+  bottom: -7px;
+  left: -4px;
   border-radius: inherit;
 }
 
@@ -882,7 +904,10 @@ html.sheet-open body { overflow: hidden; }
 
 .sheet {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 20;
   display: flex;
   align-items: flex-end;
@@ -893,7 +918,10 @@ html.sheet-open body { overflow: hidden; }
 
 .sheet-backdrop {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: rgba(18, 16, 13, 0.44);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
@@ -1146,7 +1174,7 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
 .steps li::before {
   content: counter(step);
   position: absolute;
-  inset-inline-start: 0;
+  left: 0;
   top: 1px;
   width: 20px;
   height: 20px;
@@ -1158,6 +1186,10 @@ html[data-theme="dark"] .seg button[aria-pressed="true"] {
   font-size: 11px;
   font-weight: 800;
 }
+
+/* Physical for the API 30 WebView, which drops the logical property; the RTL
+   page mirrors it onto the right edge. */
+[dir="rtl"] .steps li::before { left: auto; right: 0; }
 
 @media (max-height: 620px) {
   .sub { display: none; }
@@ -1305,7 +1337,10 @@ html[data-motion="reduced"] .sheet-done { transition-duration: 0.01ms; }
      decelerate on the way in, accelerate on the way out. */
   --ease-emphasized-in: cubic-bezier(0.05, 0.7, 0.1, 1);
   --ease-emphasized-out: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --motion-tap: 90ms;
   --motion-fast: 140ms;
+  --motion-slide: 140ms;
+  --motion-quick: 160ms;
   --motion-base: 240ms;
   --motion-slow: 380ms;
 }
@@ -1331,7 +1366,7 @@ body {
 }
 
 .tile {
-  transition: transform 150ms var(--ease-out);
+  transition: transform var(--motion-slide) var(--ease-out);
   backface-visibility: hidden;
 }
 
@@ -1377,8 +1412,8 @@ html[data-motion="full"].app-ready .footer {
   100% { transform: scale(1); }
 }
 
-.face.appear { animation: appear 190ms var(--ease-spring) both; }
-.face.bump   { animation: bump 200ms var(--ease-spring); }
+.face.appear { animation: appear 200ms var(--ease-spring) both; }
+.face.bump   { animation: bump 180ms var(--ease-spring); }
 
 /* A gained score gets a quiet pulse; the Best card keeps its own record
    flourish so the two celebrations never compete. */
@@ -1389,11 +1424,11 @@ html[data-motion="full"].app-ready .footer {
 }
 
 .score:not(.is-record).is-scoring .value {
-  animation: scoreTick 260ms var(--ease-spring);
+  animation: scoreTick 240ms var(--ease-spring);
 }
 
 .hint {
-  transition: color 200ms var(--ease-out), background-color var(--motion-base) var(--ease-out), transform 180ms var(--ease-out);
+  transition: color 200ms var(--ease-out), background-color var(--motion-base) var(--ease-out), transform var(--motion-quick) var(--ease-out);
 }
 
 .hint.is-warning {
@@ -1401,7 +1436,7 @@ html[data-motion="full"].app-ready .footer {
 }
 
 .btn {
-  transition: transform var(--motion-fast) var(--ease-out), opacity 160ms var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
+  transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-quick) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
 }
 
 .seg button,
@@ -1409,6 +1444,22 @@ html[data-motion="full"].app-ready .footer {
 .sheet-done,
 .contact-link {
   transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
+}
+
+/* Press is the one thing that has to feel instantaneous. The press shortens to
+   the tap token while the release keeps each surface's own slower settle, so a
+   control answers the finger and then eases back instead of snapping back.
+   The [data-motion="full"] prefix is load-bearing: polish.css gives the game
+   controls a full-motion duration, and a plain :active rule loses to it. */
+html[data-motion="full"] .btn:active,
+html[data-motion="full"] .seg button:active,
+html[data-motion="full"] .palette:active,
+html[data-motion="full"] .sheet-done:active,
+html[data-motion="full"] .contact-link:active,
+html[data-motion="full"] .play-btn:active,
+html[data-motion="full"] .play-tool:active,
+html[data-motion="full"] .result-share:active {
+  transition-duration: var(--motion-tap);
 }
 
 /* Result card: fade the dimmer, then let the card settle in from a small
@@ -1639,7 +1690,12 @@ html[data-motion="reduced"] .sheet.is-closing .sheet-card {
   }
 
   .grid,
-  .tiles { inset: var(--pad); }
+  .tiles {
+    top: var(--pad);
+    right: var(--pad);
+    bottom: var(--pad);
+    left: var(--pad);
+  }
 
   .cell,
   .tile { border-radius: 12px; }
