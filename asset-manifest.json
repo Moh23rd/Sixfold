@@ -2,8 +2,8 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 125152,
-      "sha256": "86ff9cf5604429d227bcb8ce6a44d22c97cca743499b85a8f24f94ce181f04ab"
+      "bytes": 125216,
+      "sha256": "413ea23d796d4ef2d76e5f00b227b381c8670920938ae7b269a3cd422f0e5c77"
     },
     {
       "path": "licenses.html",
@@ -63,7 +63,7 @@
     {
       "path": "css/home.css",
       "bytes": 42507,
-      "sha256": "93e5dfbc2e8a608bf23b39266deee2b9812d5c5a02fce25e919443f6c6accfcf"
+      "sha256": "fcb4e25bf4760ab9873f8241112f4b9d37c0da0aa1f0da1eab20b14f1963daf2"
     },
     {
       "path": "css/polish.css",
@@ -77,8 +77,8 @@
     },
     {
       "path": "css/v5.css",
-      "bytes": 70075,
-      "sha256": "ade7687bad9b4bd68f7c52db613e3af602c0928f47f19c3d76d1a58486de3a72"
+      "bytes": 70432,
+      "sha256": "9c1e89c866073299c2c6f22aee6dd6f7d49e7d75b58077b2b2e6bcf64cefbc32"
     },
     {
       "path": "css/edge-glass.css",

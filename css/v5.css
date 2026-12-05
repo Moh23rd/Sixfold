@@ -261,7 +261,18 @@ html[data-daily="off"] #daily { display: none; }
 .daily-calendar-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .daily-calendar-btn svg { width: 15px; height: 15px; display: block; }
 
-.daily-feature { margin-top: 14px; }
+.daily-feature {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+/* The day's title and the picture of the card its Save button writes sit on
+   one row, the way a compact result card shows its picture beside the title.
+   Keeping it out of the action row leaves the whole width to Play for today. */
+.daily-feature-copy { min-width: 0; }
 
 .daily-eyebrow {
   display: flex;
@@ -305,11 +316,6 @@ html[data-daily="off"] #daily { display: none; }
   flex: 1;
   min-width: 0;
   margin-top: 0;
-}
-
-/* The daily card's own picture, beside the button that saves it. */
-.daily-actions .result-preview--thumb {
-  width: 50px;
 }
 
 .daily-share {
@@ -536,13 +542,15 @@ html[dir="rtl"] .daily-play:hover .daily-play-arrow { transform: translateX(-2px
   .daily-streak strong { font-size: 18px; }
   .daily-play { min-height: 48px; font-size: 12.5px; }
   .daily-share { width: 48px; min-height: 48px; }
-  .daily-actions .result-preview--thumb { width: 48px; }
   .daily-calendar-grid { gap: 3px; }
   .daily-day { min-height: 43px; }
 }
 
 @media (max-width: 360px) {
   .daily h2 { font-size: 26px; }
+  /* The day's picture sits beside its title, not in this row; the label still
+     needs two more pixels to stay on one line at 320px. */
+  .daily-play { padding-left: 13px; }
 }
 
 /* ---------- Daily calendar ---------- */

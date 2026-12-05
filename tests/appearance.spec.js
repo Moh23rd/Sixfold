@@ -1849,6 +1849,15 @@ test('the hub previews the cards its two save buttons write', async ({ page }) =
     document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(side, 'the hub header does not scroll sideways at 320px').toBeLessThanOrEqual(1);
+  // The daily picture sits beside the day's title, not in the action row: a
+  // thumbnail there squeezed Play for today onto a second line at 320px.
+  const playLines = await page.evaluate(() => {
+    const label = document.getElementById('daily-featured-label');
+    const style = getComputedStyle(label);
+    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
+    return Math.round(label.getBoundingClientRect().height / line);
+  });
+  expect(playLines, 'the daily action keeps its label on one line at 320px').toBe(1);
   expect(await collection.evaluate((img) => img.naturalWidth), 'the collection preview is a full card').toBe(1080);
   expect(await daily.evaluate((img) => img.naturalWidth), 'the daily preview is a full card').toBe(1080);
 
