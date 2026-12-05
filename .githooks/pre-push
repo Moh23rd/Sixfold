@@ -78,9 +78,49 @@ MESSAGE
   exit 1
 fi
 
-"$NODE" scripts/check-i18n.mjs
-"$NODE" scripts/check-webview-floor.mjs
-"$NODE" scripts/check-css-inset.mjs
-"$NODE" scripts/asset-manifest.mjs --check
-"$NODE" scripts/check-shell-pins.mjs
-"$NODE" scripts/check-native-pins.mjs
+# A push is checked against the very guards `npm run preflight` names, read out
+# of package.json with the node found above. The list that used to be written
+# here by hand is how markup-i18n, the unload bridge and then the cache budgets
+# each went missing from a push while CI kept catching them; there is now one
+# list, so a guard cannot be added to one and forgotten in the other.
+#
+# Node runs each step directly — no npm needed — so the minimal shell that the
+# node search above exists for still gets the checks. A step that is not a plain
+# `node <script>` command is not guessed at: the push is refused instead.
+if ! PREFLIGHT=$("$NODE" -e '
+  const fs = require("node:fs");
+  const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  const preflight = pkg.scripts && pkg.scripts.preflight;
+  if (!preflight) {
+    console.error("pre-push: package.json has no scripts.preflight entry.");
+    process.exit(1);
+  }
+  let steps = 0;
+  for (const step of preflight.split("&&")) {
+    const command = step.trim();
+    if (!command) continue;
+    if (!/^node +\S/.test(command)) {
+      console.error("pre-push: this preflight step is not a node command: " + command);
+      process.exit(1);
+    }
+    console.log(command.replace(/^node +/, ""));
+    steps++;
+  }
+  if (steps === 0) {
+    console.error("pre-push: scripts.preflight names no guards, so this push is refused.");
+    process.exit(1);
+  }
+'); then
+  echo "pre-push: could not read the guards from scripts.preflight, so this push is refused." >&2
+  exit 1
+fi
+
+# Word splitting is what turns each line back into a script and its flags. Every
+# step was just proved to be a plain node command, so nothing here is a shell
+# expression or a glob.
+while IFS= read -r step; do
+  [ -n "$step" ] || continue
+  "$NODE" $step
+done <<GUARDS
+$PREFLIGHT
+GUARDS
