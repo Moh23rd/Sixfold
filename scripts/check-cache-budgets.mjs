@@ -20,7 +20,12 @@ const CLASS_BUDGETS = {
   // the platform splash exit, both on index.html — the documents class sits at
   // 210.2 KiB, so the next addition still has to justify itself.
   documents: 212 * KIB,
-  css: 360 * KIB,
+  // 368 KiB: the motion scale (one shared set of curves for every animation)
+  // and the save confirmation's ink layers since it — the button's own fill and
+  // tab, the result cards' ring, the busy tint — added rules to games.css and
+  // polish.css; the class sits at 364.2 KiB, so the next addition still has to
+  // justify itself.
+  css: 368 * KIB,
   // 680 KiB: arranging the collection adds the touch-and-hold drag to
   // js/games.js — the lift, the FLIP the five cards step aside with, the
   // persisted order and the keyboard path — and then the endings a drag can
