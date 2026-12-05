@@ -7,9 +7,12 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.webkit.WebView;
 
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.fragment.app.FragmentActivity;
 
 import com.getcapacitor.Plugin;
@@ -65,6 +68,7 @@ public class WindowSurfacePlugin extends Plugin {
        Below API 31 the per-app mode does not exist; the onCreate setTheme()
        still picks the right activity theme there. */
     static void applyNightMode(Context context, String preference) {
+        applyActivityNightMode(preference);
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         UiModeManager manager = (UiModeManager) context.getSystemService(Context.UI_MODE_SERVICE);
         if (manager == null) return;
@@ -75,6 +79,29 @@ public class WindowSurfacePlugin extends Plugin {
             manager.setApplicationNightMode(mode);
         } catch (IllegalArgumentException | SecurityException ignored) {
             // An OEM build without per-app night mode keeps the onCreate theme.
+        }
+    }
+
+    /* The per-app mode above is what the system delivers; this is what the
+       running activity builds its theme from. AppCompat owns that
+       configuration, and the WebView reads `prefers-color-scheme` from the
+       resolved theme's `isLightTheme`, so an appearance the page keeps has to
+       be pinned here too: a system day/night switch can reach a running
+       activity before the system applies the per-app override, and the
+       activity then re-resolves dark while the page stays light.
+       MODE_NIGHT_FOLLOW_SYSTEM leaves Auto following the phone, the same thing
+       the per-app AUTO mode asks the system for. */
+    static void applyActivityNightMode(final String preference) {
+        final int mode = "dark".equals(preference) ? AppCompatDelegate.MODE_NIGHT_YES
+            : "light".equals(preference) ? AppCompatDelegate.MODE_NIGHT_NO
+            : AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+        if (AppCompatDelegate.getDefaultNightMode() == mode) return;
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            AppCompatDelegate.setDefaultNightMode(mode);
+        } else {
+            // A plugin call arrives on the bridge thread; the mode is applied to
+            // the live delegates, which only the main thread may touch.
+            new Handler(Looper.getMainLooper()).post(() -> AppCompatDelegate.setDefaultNightMode(mode));
         }
     }
 
@@ -103,7 +130,7 @@ public class WindowSurfacePlugin extends Plugin {
         call.resolve();
     }
 
-    @PluginMethod
+        @PluginMethod
     public void setColor(final PluginCall call) {
         final String value = call.getString("color");
         if (value == null) {

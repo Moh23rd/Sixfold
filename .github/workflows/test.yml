@@ -44,6 +44,65 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The static guards are one job of their own, not a step in each of the five
+  # Playwright shards. They need no browser, so they answer in about a minute and
+  # a red guard names itself once, early, instead of at the end of five rows; the
+  # shards start their specs that much sooner. The list of guards is
+  # `scripts.preflight` — the same list a push runs — so a guard added there is
+  # checked here without editing this file, and `test:guard-parity` fails if this
+  # job, that list and the hook ever stop agreeing.
+  guards:
+    name: guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The shell-pin check compares each file's last commit with the commit
+          # that set its ?v= pin, so it needs more than the tip.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # preflight ends with the native pins, which compare the generated shell
+      # with the sources it is built from. `native/www` is not committed, so a
+      # fresh checkout has none and the guard's own advice is to build it first.
+      # This is the whole of what the separate `native pins` job did: build the
+      # shell, then check its pins, the asset manifest and every precached byte.
+      # preflight already runs the last three, so that job was a second runner
+      # and a second checkout for checks this one had already made.
+      - name: Build the native shell and check every pin against it
+        run: npm run native:build
+      - name: Run preflight's guards
+        run: npm run preflight
+      # The fixtures prove a guard still fails when it should; preflight runs the
+      # guards themselves, not their self-tests.
+      - name: Prove the unload guard still fails on a bridge call
+        run: npm run test:unload-bridge:fixture
+      - name: Prove the pin guard still fails on drift
+        run: npm run test:shell-pins:fixture
+      - name: Prove the push hook runs the guards or refuses the push
+        run: npm run test:pre-push-hook
+      - name: Prove the hook, preflight and this workflow name the same guards
+        run: npm run test:guard-parity
+      - name: Prove the sleep guard still fails on a new sleep
+        run: npm run test:test-sleeps:fixture
+      # These test the scripts behind the app's own reports rather than a shell
+      # guard, so preflight does not name them, but they belong with the rest of
+      # the static checks rather than in a browser shard.
+      - name: Test the launch death report
+        run: npm run test:death-report
+      - name: Test the Android attach retry
+        run: npm run test:reattach
+      - name: Test the app-removal report
+        run: npm run test:app-removal
+      - name: Test what the flake issue reads out of a report
+        run: npm run test:playwright-failures
+      - name: Audit Wordle dictionaries
+        run: npm run audit:wordle
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -58,18 +117,14 @@ jobs:
           - group: axe-states
             files: tests/axe-states.spec.js
           - group: core
-            files: tests/smoke.spec.js tests/daily-complete.spec.js tests/profile.spec.js tests/gauntlet.spec.js tests/cache-footprint.spec.js tests/cache-footprint-drift.spec.js tests/cache-budget.spec.js tests/cache-footprint-rebaseline.spec.js tests/asset-manifest.spec.js tests/static-icons.spec.js tests/pwa-install.spec.js tests/whats-new.spec.js tests/language-count.spec.js tests/language-follow.spec.js tests/release-labels.spec.js tests/adaptive-icon.spec.js
+            files: tests/smoke.spec.js tests/daily-complete.spec.js tests/profile.spec.js tests/gauntlet.spec.js tests/cache-footprint.spec.js tests/cache-footprint-drift.spec.js tests/cache-budget.spec.js tests/cache-footprint-rebaseline.spec.js tests/asset-manifest.spec.js tests/static-icons.spec.js tests/pwa-install.spec.js tests/whats-new.spec.js tests/language-count.spec.js tests/language-follow.spec.js tests/daily-calendar-i18n.spec.js tests/release-labels.spec.js tests/adaptive-icon.spec.js
           - group: games
-            files: tests/layout.spec.js tests/progressive-blur.spec.js tests/wordle.spec.js tests/haptics.spec.js tests/display-font.spec.js tests/palette-order.spec.js tests/share.spec.js tests/share-locales.spec.js tests/save.spec.js tests/perf-lite.spec.js
+            files: tests/layout.spec.js tests/edge-glass.spec.js tests/wordle.spec.js tests/haptics.spec.js tests/display-font.spec.js tests/palette-order.spec.js tests/share.spec.js tests/share-locales.spec.js tests/save.spec.js tests/perf-lite.spec.js tests/ttt-ai.spec.js
           - group: responsive
-            files: tests/hub-hero.spec.js tests/landscape.spec.js tests/backup.spec.js tests/appearance.spec.js tests/fullscreen.spec.js tests/sizing.spec.js tests/boot-splash.spec.js tests/launch-cover.spec.js tests/stretch.spec.js tests/welcome.spec.js
+            files: tests/hub-hero.spec.js tests/hub-reorder.spec.js tests/hub-reset-pill.spec.js tests/landscape.spec.js tests/backup.spec.js tests/appearance.spec.js tests/fullscreen.spec.js tests/sizing.spec.js tests/boot-splash.spec.js tests/launch-cover.spec.js tests/stretch.spec.js tests/welcome.spec.js tests/rtl-offsets.spec.js
     name: Playwright ${{ matrix.group }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          # The shell-pin check compares each file's last commit with the commit
-          # that set its ?v= pin, so it needs more than the tip.
-          fetch-depth: 0
       - name: Verify every Playwright spec is assigned
         run: |
           assigned=$(grep -E '^[[:space:]]+files:' .github/workflows/test.yml | sed 's/.*files:[[:space:]]*//' | tr '\n' ' ')
@@ -88,32 +143,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Audit localization catalogs
-        run: npm run test:i18n
-      - name: Audit Wordle dictionaries
-        run: npm run audit:wordle
-      - name: Audit the WebView JavaScript floor
-        run: npm run test:webview-floor
-      - name: Guard the unload-time bridge rule
-        run: npm run test:unload-bridge
-      - name: Prove the unload guard still fails on a bridge call
-        run: npm run test:unload-bridge:fixture
-      - name: Check shell pin drift
-        run: npm run test:shell-pins
-      - name: Prove the pin guard still fails on drift
-        run: npm run test:shell-pins:fixture
-      - name: Test the launch death report
-        run: npm run test:death-report
-      - name: Test the Android attach retry
-        run: npm run test:reattach
-      - name: Test the app-removal report
-        run: npm run test:app-removal
-      - name: Guard the specs against new fixed sleeps
-        run: npm run test:test-sleeps
-      - name: Prove the sleep guard still fails on a new sleep
-        run: npm run test:test-sleeps:fixture
-      - name: Test what the flake issue reads out of a report
-        run: npm run test:playwright-failures
+      # The static guards run once, in the guards job above.
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test ${{ matrix.files }}
       - name: Name the failing specs in the job summary
@@ -351,7 +381,7 @@ jobs:
           # The API 24 and 26 images ship a Chromium 69 WebView, below the
           # stylesheets' floor (inset, flex gap, min()/max()/clamp(),
           # aspect-ratio, dvh, color-mix()). Both prove the APK installs and the
-          # activity reaches its first paint; API 33, 34 and 36 run the full
+          # activity reaches its first paint; API 30, 33, 34 and 36 run the full
           # WebView assertions.
           - api: 24
             launch_only: true
@@ -359,6 +389,18 @@ jobs:
           - api: 26
             launch_only: true
             image_tag: google_apis
+          # 30 is the Android 10/11 WebView the longhand offsets exist for:
+          # Chromium 83 drops the `inset` shorthand, and a fixed box with auto
+          # offsets is then sized by its content at its static position (the
+          # image laid the hub out 1215 px wide in a 320 px window). The full
+          # pass is what fails when that comes back, so the row runs the
+          # assertions, not just the launch. Its band measurement and entrance
+          # replay report a notice and skip (no masked backdrop-filter, no
+          # Element.getAnimations). The AOSP `default` image keeps the GMS
+          # provider that can die under the app out of the row.
+          - api: 30
+            launch_only: false
+            image_tag: default
           # 33 stays on google_apis: its AOSP image ships Chromium 101, and the
           # full pass fails the Sudoku cell check there (a digit painted 2px
           # wider than the cell at system scale 2.0). Real API 33 phones update
@@ -375,13 +417,18 @@ jobs:
           # assertions pass on this image (verified locally). The synthetic
           # self-test still drives the retry every run, and the GMS records stay
           # pinned by scripts/lib/app-removal.test.mjs. The API 34 row also
-          # carries the retry self-test: the wrapper removes the app for the
-          # assertion that first samples pixels, so this row's green result
-          # comes from the exit-4 repeat and the branch runs on every build.
+          # carries both self-tests. The retry wrapper removes the app for the
+          # assertion that first samples pixels, so the green result comes from
+          # the exit-4 repeat. The back-press wrapper swallows the real
+          # KEYCODE_BACK for a pass after the one that decides the row, which
+          # must fail with the input-path message; a green sabotaged pass fails
+          # the row, because it would mean a return was accepted with no press
+          # delivered.
           - api: 34
             launch_only: false
             image_tag: default
             retry_self_test: true
+            back_self_test: true
           - api: 36
             launch_only: false
             image_tag: default
@@ -392,14 +439,23 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The row rebuilds the APK, so it needs the same JDK as the Android job;
+      # the runner's default JDK 17 cannot compile the module's Java 21 source.
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools'
       - run: npm ci
-      # Reuse the signed artifact the Android job already proved. Building a
-      # second APK here would spend one build per API level and could diverge
-      # from the artifact users actually install.
+      # The smoke rebuilds the APK from this checkout (it refuses an APK older than
+      # the sources), so the row installs the code under test. The Android job's
+      # signed artifact is downloaded so a build that failed there is visible
+      # here too, and so the two rows package the same shell.
       - name: Download debug APK
         uses: actions/download-artifact@v8
         with:
@@ -414,13 +470,13 @@ jobs:
       # most of this job's wall clock. The script only installs what is missing,
       # so caching those two directories is enough to skip the download. The
       # key carries the image tag and a version suffix; changing either makes
-      # the affected rows download a fresh image (switching to -v1 refilled all
-      # five at once), so bump it only for a change to the cached paths or the
-      # SDK's install layout. The restore keys degrade instead of missing: the
-      # same API and tag at an older version first (the exact image), then any
-      # tag or version for that API (at least the emulator plus whatever image
-      # was cached). A version bump then costs an incremental install, not a
-      # full download on every row.
+      # the affected rows download a fresh image (switching to -v1 refilled
+      # every row at once), so bump it only for a change to the cached paths or
+      # the SDK's install layout. The restore keys degrade instead of missing:
+      # the same API and tag at an older version first (the exact image), then
+      # any tag or version for that API (at least the emulator plus whatever
+      # image was cached). A version bump then costs an incremental install, not
+      # a full download on every row.
       - name: Cache the emulator and its system image
         uses: actions/cache@v6
         with:
@@ -441,6 +497,7 @@ jobs:
           FAILURE_DIR: emulator-failure-${{ matrix.api }}
           SMOKE_LAUNCH_ONLY: ${{ matrix.launch_only && '1' || '0' }}
           SMOKE_RETRY_SELF_TEST: ${{ matrix.retry_self_test && '1' || '0' }}
+          SMOKE_BACK_SELFTEST: ${{ matrix.back_self_test && '1' || '0' }}
           SMOKE_IMAGE_TAG: ${{ matrix.image_tag || 'google_apis' }}
         run: bash scripts/android-emulator-smoke.sh
       # Why this exists: docs/ANDROID.md, "CI verification". A row that failed
@@ -463,45 +520,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  native:
-    name: native pins
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # The shells are generated, so this job builds them first and then proves
-      # every pin and every precached byte against the source tree. It fails in
-      # about a minute, instead of at the end of an APK build.
-      - name: Verify the generated asset manifest
-        run: npm run assets:manifest:check
-      - name: Build the shell and verify every pin and asset
-        run: |
-          npm run native:build
-          npm run native:check
-
   check:
     name: check
-    needs: [test, android, native, emulator]
+    needs: [guards, test, android, emulator]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Verify Playwright, Android builds and the emulator smoke passed
+      - name: Verify the guards, Playwright, Android builds and the emulator smoke passed
         env:
+          GUARDS_RESULT: ${{ needs.guards.result }}
           TEST_RESULT: ${{ needs.test.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
-          NATIVE_RESULT: ${{ needs.native.result }}
           EMULATOR_RESULT: ${{ needs.emulator.result }}
         run: |
+          echo "Static guards: $GUARDS_RESULT"
           echo "Playwright matrix: $TEST_RESULT"
           echo "Android APK: $ANDROID_RESULT"
-          echo "Native pins: $NATIVE_RESULT"
           echo "Android emulator: $EMULATOR_RESULT"
+          test "$GUARDS_RESULT" = "success"
           test "$TEST_RESULT" = "success"
           test "$ANDROID_RESULT" = "success"
-          test "$NATIVE_RESULT" = "success"
           test "$EMULATOR_RESULT" = "success"
+

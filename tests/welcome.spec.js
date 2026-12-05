@@ -16,6 +16,14 @@ async function boot(page, { locale = 'en', seen = false } = {}) {
   await expect(page.locator('html')).toHaveClass(/home-ready/);
 }
 
+// The guide's copy lives in the catalogue. t() hands back the English key when
+// an entry is missing, so the guard is what proves the German is really there.
+async function translated(page, key) {
+  const copy = await page.evaluate((key) => window.SixfoldI18n.t(key), key);
+  expect(copy, key + ' is translated').not.toBe(key);
+  return copy;
+}
+
 test('a fresh install is welcomed once', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await boot(page);
@@ -76,8 +84,8 @@ test('the welcome is translated and fits 320px in German', async ({ page }) => {
   await boot(page, { locale: 'de' });
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-  await expect(page.locator('#welcome-title')).toHaveText('Willkommen bei Sixfold');
-  await expect(page.locator('#welcome .sheet-done')).toHaveText('Überspringen');
+  await expect(page.locator('#welcome-title')).toHaveText(await translated(page, 'Welcome to Sixfold'));
+  await expect(page.locator('#welcome .sheet-done')).toHaveText(await translated(page, 'Skip'));
   await expectNoClippedText(page, 'German welcome at 320px', '#welcome');
   await expect(page.locator('#welcome-start')).toBeVisible();
 });

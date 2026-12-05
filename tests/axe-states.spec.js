@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { setPreferences, holdCover } = require('./helpers');
+const { setPreferences, holdCover, waitForEntrance } = require('./helpers');
 const { expectNoAxeViolations } = require('./accessibility');
 
 const SAVED_GAME_OVER = {
@@ -24,7 +24,9 @@ async function openWordle(page) {
   if (await skip.isVisible().catch(() => false)) await skip.click();
   await page.waitForSelector('body[data-screen="wordle"]');
   await page.waitForSelector('#wordle-board .wordle-tile');
-  await page.waitForTimeout(200);
+  // The tiles deal in; axe has to measure the settled design, so wait for the
+  // entrance motion rather than 200 ms.
+  await waitForEntrance(page);
 }
 
 async function openGame(page, game) {
@@ -67,9 +69,11 @@ async function showTttResult(page) {
   await openGame(page, 'ttt');
   await page.locator('[data-ttt-mode="two"]').click();
   const cells = page.locator('#ttt-board .ttt-cell');
-  for (const index of [0, 1, 4, 2, 8]) {
+  // One mark per tap in two-player mode, so the mark is the signal between
+  // taps rather than a guessed gap.
+  for (const [index, mark] of [[0, 'X'], [1, 'O'], [4, 'X'], [2, 'O'], [8, 'X']]) {
     await cells.nth(index).click();
-    await page.waitForTimeout(100);
+    await expect(cells.nth(index), 'mark ' + mark + ' lands on square ' + index).toHaveText(mark);
   }
   await expect(page.locator('#ttt-result')).toBeVisible();
   await page.evaluate(() => window.MergeAutoNext && window.MergeAutoNext.cancel());
