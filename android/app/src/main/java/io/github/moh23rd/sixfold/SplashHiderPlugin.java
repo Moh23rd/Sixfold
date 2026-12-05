@@ -39,13 +39,9 @@ public class SplashHiderPlugin extends SplashScreenPlugin {
             super.hide(call);
             return;
         }
-        activity.runOnUiThread(() -> hideOnUiThread(call));
-    }
-
-    /* Only reached from the activity's own run loop, so super.hide()'s removal
-       of the pre-draw listener cannot interleave with a dispatch. */
-    private void hideOnUiThread(final PluginCall call) {
-        Log.i(LOG, "hiding the launch splash on " + Thread.currentThread().getName());
-        super.hide(call);
+        activity.runOnUiThread(() -> {
+            Log.i(LOG, "hiding the launch splash on " + Thread.currentThread().getName());
+            super.hide(call);
+        });
     }
 }

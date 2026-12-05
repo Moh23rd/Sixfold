@@ -163,17 +163,17 @@ public class MainActivity extends BridgeActivity {
         installStableInsets();
     }
 
-    /* The app's plugins are registered here, in the hook the activity runs once
+    /* The app's plugins are registered here, in the hook the activity runs after
        capacitor.plugins.json has been read and before the bridge builds
-       anything, so the list below is the whole set and the splash swap can
-       replace one entry of it.
+       anything.
 
-       The reason for the swap: that file registers the stock splash plugin,
-       whose hide() removes the launch pre-draw listener on Capacitor's plugin
-       thread, and API 34 then dies in ViewTreeObserver.dispatchOnPreDraw on a
-       cold start (see SplashHiderPlugin). Ours carries the same plugin id, so
-       js/native.js keeps calling "SplashScreen", and only one splash is ever
-       created. */
+       The splash plugin is replaced in that list rather than shadowed by id: a
+       PluginHandle loads its plugin as soon as the handle is created, so the
+       shipped class has to leave the list before create() or its launch splash
+       would exist with nobody left to hide it. That splash is the one whose
+       hide() removes the pre-draw listener off the UI thread and kills API 34
+       on a cold start (see SplashHiderPlugin); ours carries the same plugin id,
+       so js/native.js keeps calling "SplashScreen". */
     @Override
     protected void load() {
         try {
