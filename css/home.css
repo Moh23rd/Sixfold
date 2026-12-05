@@ -97,14 +97,27 @@ html[data-theme="dark"] {
 /* The save button answers the tap itself, so the hub never waits on a toast to
    show that something happened: the pill holds a pressed shape while the card
    is drawn, then settles into an ink tab with a tick beside the icon. */
-/* The upload glyph is never faded out and the pill keeps its own colours: the
-   confirmation is the tick badge alone. Recolouring the pill for the done state
-   depended on its background painting, and a WebView with a stalled transition
-   can hold that fill at the old value for the whole hold, leaving an empty
-   outline. The badge carries its own ink disc and page-coloured tick, so it
-   reads on the plain pill in every theme, and the glyph stays visible behind
-   it. */
+/* The done state's ink tab is painted by a child, never by the button's own
+   background: a WebView can hold that background transition at its old value
+   for the whole hold, which left an empty outline with only the tick showing.
+   The fill is a sibling layer under the glyph, so it composites on its own and
+   the glyph keeps its full opacity throughout. */
+.hub-share .share-fill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms var(--ease-out);
+}
+
 .hub-share .share-icon {
+  position: relative;
+  z-index: 1;
   transition: opacity 130ms var(--ease-out), transform 140ms var(--ease-out);
 }
 
@@ -112,13 +125,14 @@ html[data-theme="dark"] {
   position: absolute;
   right: -4px;
   bottom: -4px;
+  z-index: 2;
   width: 15px;
   height: 15px;
   padding: 2px;
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--page);
-  box-shadow: 0 0 0 1.5px var(--page);
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--ink);
   opacity: 0;
   transform: scale(0.55);
   pointer-events: none;
@@ -133,8 +147,11 @@ html[data-theme="dark"] {
 
 .hub-share[data-save="done"] {
   border-color: var(--ink);
+  color: var(--page);
   animation: shareSaved 280ms var(--ease-out);
 }
+
+.hub-share[data-save="done"] .share-fill { opacity: 1; }
 
 .hub-share[data-save="done"] .share-check { opacity: 1; transform: scale(1); }
 
@@ -150,6 +167,7 @@ html[data-theme="dark"] {
 }
 
 html[data-motion="reduced"] .hub-share,
+html[data-motion="reduced"] .hub-share .share-fill,
 html[data-motion="reduced"] .hub-share .share-icon,
 html[data-motion="reduced"] .hub-share .share-check {
   animation: none;
