@@ -782,10 +782,9 @@
 
   /* ---------- live previews ---------- */
 
-  // The small picture on a result card, or beside the hub's save buttons, is the
-  // one its Save button writes: the same draw, at thumbnail size, shown before
-  // the tap. The data stays with the image, so a repaint needs nothing from the
-  // game that opened the card.
+  // The small picture on a result card is the one its Save button writes: the
+  // same draw, at thumbnail size, shown before the tap. The data stays with
+  // the image, so a repaint needs nothing from the game that opened the card.
   const previews = new Map();
   let previewListening = false;
 

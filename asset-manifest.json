@@ -2,8 +2,8 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 125216,
-      "sha256": "413ea23d796d4ef2d76e5f00b227b381c8670920938ae7b269a3cd422f0e5c77"
+      "bytes": 124691,
+      "sha256": "56b5cf2984b98313950e473041a29f99b9b1bf447b3da5b068239110d1ef591a"
     },
     {
       "path": "licenses.html",
@@ -47,8 +47,8 @@
     },
     {
       "path": "js/sharecard.js",
-      "bytes": 30197,
-      "sha256": "8d8a5e83ec83db1e0443396bfa1258c9de4a6893e214161b4b2ed1d1b4f4bb47"
+      "bytes": 30157,
+      "sha256": "b1c974c72b687220e3436f5a17d0e0bebc58ed89a2853f479def6e58b6d12395"
     },
     {
       "path": "js/install.js",
@@ -62,8 +62,8 @@
     },
     {
       "path": "css/home.css",
-      "bytes": 42507,
-      "sha256": "fcb4e25bf4760ab9873f8241112f4b9d37c0da0aa1f0da1eab20b14f1963daf2"
+      "bytes": 42170,
+      "sha256": "19630a7948c1f2c5589b69a6599019021527a6d71cc1b603a21d0cf45fdadb1c"
     },
     {
       "path": "css/polish.css",
@@ -77,8 +77,8 @@
     },
     {
       "path": "css/v5.css",
-      "bytes": 70432,
-      "sha256": "9c1e89c866073299c2c6f22aee6dd6f7d49e7d75b58077b2b2e6bcf64cefbc32"
+      "bytes": 69891,
+      "sha256": "d48ba5f0c9691920cfefb9b6af3f4a24f8cd236b83b7db6940afff9e3c0749a3"
     },
     {
       "path": "css/edge-glass.css",
@@ -97,13 +97,13 @@
     },
     {
       "path": "js/games.js",
-      "bytes": 213273,
-      "sha256": "b3cc71876c5cb12f2f9ae7d6cae61fc98278c42d2b7fbd22264e7259306e0a5e"
+      "bytes": 211574,
+      "sha256": "f2649c61e6a1308ac9103a04ecd265cac9e81c605892c43de0435f4955cdfbd3"
     },
     {
       "path": "js/daily.js",
-      "bytes": 27314,
-      "sha256": "5d6b3be468cf1315704c92008344a486a84b9771fff1226ba3924bcce80f6617"
+      "bytes": 26852,
+      "sha256": "eca6ec432c92a5906423093ef7a93786465022dc361cd32e45348908daccd9d1"
     },
     {
       "path": "js/profile.js",

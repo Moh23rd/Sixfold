@@ -184,49 +184,6 @@
     if (img) window.MergeShareCard.preview(img, data);
   }
 
-  // The hub's own daily and collection cards are saved by buttons in the page,
-  // so each shows the picture it will write, like a finished result. The daily
-  // card changes with the day and the collection card's badge with the streak;
-  // a key keeps either from being redrawn when only something else changed.
-  let hubAppKey = null;
-  let hubDailyKey = null;
-
-  function previewApp() {
-    const img = $('hub-card-preview-img');
-    if (!img || !window.MergeShareCard) return;
-    const data = shareAppData();
-    const badge = data.badge;
-    const key = badge ? badge.days + '|' + badge.color + '|' + badge.unit : '';
-    if (key === hubAppKey) return;
-    hubAppKey = key;
-    window.MergeShareCard.preview(img, data);
-  }
-
-  function previewDaily() {
-    const img = $('daily-card-preview-img');
-    if (!img || !window.MergeShareCard || !window.SixfoldDaily || !window.SixfoldDaily.shareData) return;
-    const data = window.SixfoldDaily.shareData();
-    const key = data.date + '|' + data.game + '|' + data.index;
-    if (key === hubDailyKey) return;
-    hubDailyKey = key;
-    window.MergeShareCard.preview(img, data);
-  }
-
-  function previewHub() {
-    previewDaily();
-    previewApp();
-  }
-
-  // A palette change skipped both while the hub was behind a game; coming back
-  // makes their stored pictures current before either is seen.
-  function refreshHub() {
-    if (!window.MergeShareCard) return;
-    const app = $('hub-card-preview-img');
-    if (app) window.MergeShareCard.refresh(app);
-    const daily = $('daily-card-preview-img');
-    if (daily) window.MergeShareCard.refresh(daily);
-  }
-
   function shareAppData() {
     let summary = null;
     try {
@@ -254,7 +211,6 @@
   window.MergeShare = {
     result: shareResult,
     preview: previewResult,
-    previewHub: previewHub,
     app: shareApp,
     daily: shareDaily,
     save: saveCard,
@@ -777,7 +733,6 @@
     Object.keys(screens).forEach(function (key) {
       screens[key].hidden = key !== screen;
     });
-    if (screen === 'hub') refreshHub();
 
     const isMerge = screen === 'merge';
     // Never make the element that contains focus aria-hidden. Firefox and
@@ -1670,7 +1625,6 @@
   if (hubShare) {
     hubShare.addEventListener('click', shareApp);
   }
-  previewHub();
 
   const surpriseBtn = $('home-surprise');
   if (surpriseBtn) {

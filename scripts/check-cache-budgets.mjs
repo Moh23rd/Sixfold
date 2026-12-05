@@ -37,9 +37,8 @@ const CLASS_BUDGETS = {
   // 2 KiB. The result cards then gained the picture a save will write: the
   // preview registry, the data builders both the card and the save read from,
   // and the six hookups, about 5 KiB more. Merge then handed its own copy of
-  // the preview to that registry (about 5 KiB less), and the hub's daily and
-  // collection cards joined it (about 3 KiB), so the class sits at 687.2 KiB;
-  // the next game-sized addition should still have to justify itself.
+  // the preview to that registry (about 5 KiB less), so the class sits at
+  // 685.0 KiB; the next game-sized addition should still have to justify itself.
   js: 689 * KIB,
   i18n: 100 * KIB,
   // 88 KiB: the launcher mark is gradient artwork (a lit plate with six tiles

@@ -261,18 +261,7 @@ html[data-daily="off"] #daily { display: none; }
 .daily-calendar-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .daily-calendar-btn svg { width: 15px; height: 15px; display: block; }
 
-.daily-feature {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-top: 14px;
-}
-
-/* The day's title and the picture of the card its Save button writes sit on
-   one row, the way a compact result card shows its picture beside the title.
-   Keeping it out of the action row leaves the whole width to Play for today. */
-.daily-feature-copy { min-width: 0; }
+.daily-feature { margin-top: 14px; }
 
 .daily-eyebrow {
   display: flex;
@@ -548,9 +537,6 @@ html[dir="rtl"] .daily-play:hover .daily-play-arrow { transform: translateX(-2px
 
 @media (max-width: 360px) {
   .daily h2 { font-size: 26px; }
-  /* The day's picture sits beside its title, not in this row; the label still
-     needs two more pixels to stay on one line at 320px. */
-  .daily-play { padding-left: 13px; }
 }
 
 /* ---------- Daily calendar ---------- */
