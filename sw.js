@@ -1,5 +1,5 @@
 /* Offline cache for Sixfold. Bump VERSION whenever the assets change. */
-// 6.0 release.
+// 6.1 release.
 const VERSION = 'sixfold-6.1.0';
 // A build reuses the cache name so an installed app keeps its offline shell.
 // The staging cache is only visible during install; it never serves a page.

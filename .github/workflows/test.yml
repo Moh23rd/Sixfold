@@ -541,4 +541,3 @@ jobs:
           test "$TEST_RESULT" = "success"
           test "$ANDROID_RESULT" = "success"
           test "$EMULATOR_RESULT" = "success"
-
