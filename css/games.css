@@ -602,8 +602,22 @@ html[data-theme="dark"] .play-screen { background: var(--page); }
 }
 
 .result-share[data-save="done"]::after,
-.daily-share[data-save="done"]::after,
 .overlay-save[data-save="done"]::after { opacity: 1; }
+
+/* The daily card's hairline already resolves to ink in this WebView, so a
+   heavier ring was the only change its done state could show and it read as a
+   slightly thicker border. It is a small icon tab like the hub pill, so it
+   takes that confirmation instead: the child layer fills with ink and the
+   glyph turns page-coloured. The resting button keeps its own colours. */
+.daily-share svg { position: relative; z-index: 1; }
+.daily-share { transition: color 150ms var(--ease-out); }
+.daily-share[data-save="done"] { color: var(--page); }
+
+.daily-share[data-save="done"]::after {
+  background: var(--ink);
+  box-shadow: none;
+  opacity: 1;
+}
 
 html[data-motion="reduced"] .result-share,
 html[data-motion="reduced"] .daily-share,
