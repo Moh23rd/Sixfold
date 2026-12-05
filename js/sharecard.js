@@ -1,6 +1,9 @@
-/* The share card, in the 2.x pocket-arcade language: cream paper, the launcher
-   mark, one huge number and the six-colour strip. Everything but the mark is
-   drawn locally; the mark is the app's own artwork, see `brandMark`. */
+/* The share card, in the 2.x pocket-arcade language: the page's own paper, the
+   launcher mark, one huge number and the six-colour strip. The paper, ink and
+   muted copy are read from the cascade on every draw, so a card saved after a
+   palette or theme switch wears the colours on screen rather than the ones the
+   session launched with. Everything but the mark is drawn locally; the mark is
+   the app's own artwork, see `brandMark`. */
 (function () {
   'use strict';
 
@@ -25,23 +28,103 @@
     CLASSIC: 'Classic',
     MERGING: 'Merging'
   };
-  const CREAM = '#f6f1e8';
-  const INK = '#211d18';
-  const MUTED = '#6f665a';
-  const LINE = 'rgba(94, 76, 45, 0.16)';
+  // A card drawn before the cascade has an appearance falls back to these; they
+  // are the two themes' own page, ink, muted copy, rule and card surface. The
+  // live values are read per draw (see `cardColours`), never kept here: a
+  // palette switch tints --page and a dark theme flips --ink, and a card saved
+  // after either used to be painted in the colours the session started with.
+  const LIGHT = {
+    paper: '#f6f1e8',
+    ink: '#3b3833',
+    muted: '#6f665a',
+    line: 'rgba(94, 76, 45, 0.12)',
+    card: 'rgba(255, 255, 255, 0.8)'
+  };
+  const DARK = {
+    paper: '#1a1918',
+    ink: '#f1eae0',
+    muted: '#a2988a',
+    line: 'rgba(255, 255, 255, 0.1)',
+    card: 'rgba(255, 255, 255, 0.07)'
+  };
   const TILES = ['#e85f3b', '#efb07a', '#e3b94a', '#8bbd54', '#39a9a1', '#5b8fd5'];
   // Warm's yellow, the third cover tile, is the cards' small brand accent.
   const BRAND_ACCENT = 2;
 
+  // One level of `var(--x)` is followed: a theme block may point a token at
+  // another one, and the card has to paint the value the page resolved.
+  function token(styles, name, fallback) {
+    let value = styles.getPropertyValue(name).trim();
+    const alias = /^var\(\s*(--[\w-]+)\s*\)$/.exec(value);
+    if (alias) value = styles.getPropertyValue(alias[1]).trim();
+    return value || fallback;
+  }
+
+  // The card's paper, ink, muted copy, rule and card surface, read from the page
+  // on every draw. A palette switch tints --page, a dark theme flips --ink, and
+  // high contrast replaces both; reading them here is what keeps a card saved
+  // after a switch from wearing the colours the session opened with.
+  function cardColours() {
+    const styles = getComputedStyle(document.documentElement);
+    const base = document.documentElement.dataset.theme === 'dark' ? DARK : LIGHT;
+    return {
+      paper: token(styles, '--page', base.paper),
+      ink: token(styles, '--ink', base.ink),
+      muted: token(styles, '--muted', base.muted),
+      line: token(styles, '--line', base.line),
+      card: token(styles, '--card', base.card)
+    };
+  }
+
+  // '#rgb', '#rrggbb' and rgb()/rgba() to [r, g, b]. Null means this reader
+  // cannot measure the value (a named colour); the caller keeps the ink it
+  // would have used without a measurement.
+  function channels(value) {
+    const text = String(value || '').trim();
+    let match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text);
+    if (match) {
+      let raw = match[1];
+      if (raw.length === 3) raw = raw[0] + raw[0] + raw[1] + raw[1] + raw[2] + raw[2];
+      return [parseInt(raw.slice(0, 2), 16), parseInt(raw.slice(2, 4), 16), parseInt(raw.slice(4, 6), 16)];
+    }
+    match = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(text);
+    return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
+  }
+
+  // WCAG relative luminance, 0 (black) … 1 (white).
+  function luminance(value) {
+    const rgb = channels(value);
+    if (!rgb) return null;
+    const linear = rgb.map(function (channel) {
+      const part = channel / 255;
+      return part <= 0.03928 ? part / 12.92 : Math.pow((part + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  }
+
+  function contrast(a, b) {
+    const first = luminance(a);
+    const second = luminance(b);
+    if (first == null || second == null) return null;
+    return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+  }
+
+  // The more readable of two inks on a filled swatch. A palette can put a pale
+  // yellow or a deep red under the same pill, and the page's ink stopped being
+  // legible at one end of that range; the page's own two tones are both to
+  // hand, so the swatch takes whichever reads better.
+  function readableOn(fill, first, second) {
+    const a = contrast(fill, first);
+    const b = contrast(fill, second);
+    if (a == null || b == null) return first;
+    return a >= b ? first : second;
+  }
+
   // The six-piece mark and strip use the same cover-order tokens as the hub.
-  // Follow --six-n's one-level alias (--six-1 -> --g1) before painting.
   function gameColours() {
     const styles = getComputedStyle(document.documentElement);
     return TILES.map(function (fallback, index) {
-      let value = styles.getPropertyValue('--six-' + (index + 1)).trim();
-      const alias = /^var\(\s*(--[\w-]+)\s*\)$/.exec(value);
-      if (alias) value = styles.getPropertyValue(alias[1]).trim();
-      return value || fallback;
+      return token(styles, '--six-' + (index + 1), fallback);
     });
   }
 
@@ -154,22 +237,27 @@
     });
   }
 
-  // The cream paper and its dot grid are the same 1080px square on every card,
-  // and painting its ~900 dots was the largest single cost of a save on a
-  // phone. Draw it once into an offscreen canvas and blit it after that.
+  // The paper and its dot grid are the same 1080px square on every card, and
+  // painting its ~900 dots was the largest single cost of a save on a phone.
+  // Draw it once into an offscreen canvas and blit it after that. The key
+  // carries the colours as well as the size: a palette or theme switch has to
+  // repaint the sheet, and a size-only cache handed the first card's paper back
+  // after the page had gone dark.
   let paperCanvas = null;
-  let paperSize = 0;
+  let paperKey = '';
 
-  function paperSheet(size) {
-    if (paperCanvas && paperSize === size) return paperCanvas;
+  function paperSheet(size, colours) {
+    const key = size + '|' + colours.paper + '|' + colours.muted;
+    if (paperCanvas && paperKey === key) return paperCanvas;
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    ctx.fillStyle = CREAM;
+    ctx.fillStyle = colours.paper;
     ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = 'rgba(94, 76, 45, 0.10)';
+    ctx.fillStyle = colours.muted;
+    ctx.globalAlpha = 0.12;
     for (let y = 26; y < size; y += 34) {
       for (let x = 28; x < size; x += 34) {
         ctx.beginPath();
@@ -177,16 +265,17 @@
         ctx.fill();
       }
     }
+    ctx.globalAlpha = 1;
     paperCanvas = canvas;
-    paperSize = size;
+    paperKey = key;
     return canvas;
   }
 
-  function paper(ctx, size) {
-    const sheet = paperSheet(size);
+  function paper(ctx, size, colours) {
+    const sheet = paperSheet(size, colours);
     if (sheet) ctx.drawImage(sheet, 0, 0);
     else {
-      ctx.fillStyle = CREAM;
+      ctx.fillStyle = colours.paper;
       ctx.fillRect(0, 0, size, size);
     }
   }
@@ -226,51 +315,52 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return canvas;
     const tiles = gameColours();
+    const colours = cardColours();
 
     const accent = data.color || tiles[BRAND_ACCENT];
     ctx.direction = 'ltr';
-    paper(ctx, W);
+    paper(ctx, W, colours);
     ctx.textBaseline = 'alphabetic';
 
     const markX = 80;
     const markY = 72;
     brandMark(ctx, markX, 93, 64);
     const brandX = markX + 64 + 14;
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     ctx.font = font(800, 40);
     ctx.fillText('SIXFOLD', brandX, markY + 25);
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 10);
     tracked(ctx, t('Daily'), brandX + 1, markY + 43, 2.1);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 11);
     ctx.fillText(t('Daily Sixfold'), W - 80, markY + 22);
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     fitFont(ctx, number(data.label || data.date || ''), 600, 19, 420);
     ctx.fillText(number(data.label || data.date || ''), W - 80, markY + 48);
     ctx.textAlign = 'left';
 
-    ctx.fillStyle = LINE;
+    ctx.fillStyle = colours.line;
     ctx.fillRect(80, 166, W - 160, 1.5);
 
     ctx.fillStyle = accent;
     ctx.fillRect(80, 208, 34, 3);
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 13);
     tracked(ctx, t('Today’s challenge'), 128, 214, 2.9);
 
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     const game = t(data.game || 'Daily');
     fitFont(ctx, game, 800, 100, 920, 44);
     ctx.fillText(game, 80, 350);
 
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 14);
     tracked(ctx, cardKind(data.kind || ''), 83, 410, 3.1);
 
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     const goal = t(data.goal || '');
     fitFont(ctx, goal, 600, 26, 920, 18);
     ctx.fillText(goal, 80, 470);
@@ -279,7 +369,7 @@
     roundRect(ctx, 80, 515, dateWidth, 56, 28);
     ctx.fillStyle = accent;
     ctx.fill();
-    ctx.fillStyle = INK;
+    ctx.fillStyle = readableOn(accent, colours.ink, colours.paper);
     ctx.font = font(700, 19);
     ctx.textAlign = 'center';
     ctx.fillText(number(data.date || ''), 80 + dateWidth / 2, 550);
@@ -293,21 +383,21 @@
       ctx.fillStyle = tiles[i];
       ctx.fill();
       if (Number(data.index) === i) {
-        ctx.strokeStyle = INK;
+        ctx.strokeStyle = colours.ink;
         ctx.lineWidth = 4;
         ctx.stroke();
       }
     }
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 12);
     tracked(ctx, t('One game a day'), 82, stripY + strip + 30, 2.4);
 
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     ctx.fillRect(0, 900, W, 180);
-    ctx.fillStyle = CREAM;
+    ctx.fillStyle = colours.paper;
     ctx.font = font(800, 24);
     ctx.fillText('MOH23RD.GITHUB.IO/SIXFOLD', 80, 1000);
-    ctx.fillStyle = accent;
+    ctx.fillStyle = readableOn(colours.ink, accent, colours.paper);
     ctx.font = font(700, 14);
     ctx.textAlign = 'right';
     ctx.fillText(t('Can you finish it?'), W - 80, 1000);
@@ -323,9 +413,10 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return canvas;
     const tiles = gameColours();
+    const colours = cardColours();
 
     ctx.direction = 'ltr';
-    paper(ctx, W);
+    paper(ctx, W, colours);
 
     ctx.textBaseline = 'alphabetic';
 
@@ -333,35 +424,35 @@
     const markY = 72;
     brandMark(ctx, markX, 93, 64);
     const brandX = markX + 64 + 14;
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     ctx.font = font(800, 40);
     ctx.fillText('SIXFOLD', brandX, markY + 25);
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 10);
     tracked(ctx, t('Puzzle collection'), brandX + 1, markY + 43, 2.1);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 11);
     ctx.fillText(t('The pocket arcade'), W - 80, markY + 22);
     ctx.textAlign = 'left';
 
-    ctx.fillStyle = LINE;
+    ctx.fillStyle = colours.line;
     ctx.fillRect(80, 166, W - 160, 1.5);
 
     ctx.fillStyle = tiles[BRAND_ACCENT];
     ctx.fillRect(80, 208, 34, 3);
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 13);
     tracked(ctx, t('Six games. No filler.'), 128, 214, 2.9);
 
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     fitFont(ctx, t('Six games.'), 800, 92, 900, 44);
     ctx.fillText(t('Six games.'), 80, 338);
     fitFont(ctx, t('No filler.'), 800, 92, 900, 44);
     ctx.fillText(t('No filler.'), 80, 432);
 
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     const body = t('An offline pocket arcade.') + ' ' + t('No ads') + ' · ' + t('No accounts') + '.';
     fitFont(ctx, body, 600, 24, 520, 15);
     ctx.fillText(body, 80, 492);
@@ -373,7 +464,7 @@
       ctx.fillStyle = tiles[i];
       ctx.fill();
     }
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 12);
     tracked(ctx, t('Play offline'), 82, stripY + strip + 30, 2.4);
 
@@ -384,13 +475,13 @@
       const w = 364;
       const h = 332;
       roundRect(ctx, x, y, w, h, 24);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+      ctx.fillStyle = colours.card;
       ctx.fill();
       ctx.strokeStyle = color;
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.fillStyle = MUTED;
+      ctx.fillStyle = colours.muted;
       ctx.font = font(700, 11);
       tracked(ctx, t('Your badge'), x + 28, y + 36, 2.6);
 
@@ -408,13 +499,13 @@
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
-      ctx.fillStyle = INK;
+      ctx.fillStyle = readableOn(color, colours.ink, colours.paper);
       ctx.textAlign = 'center';
       ctx.font = font(800, 66);
       ctx.fillText(number(data.badge.days), cx, cy + 21);
       ctx.textAlign = 'left';
 
-      ctx.fillStyle = INK;
+      ctx.fillStyle = readableOn(color, colours.ink, colours.paper);
       ctx.textAlign = 'center';
       const unit = t(data.badge.unit || 'DAY STREAK');
       fitFont(ctx, unit, 800, 15, w - 56, 10);
@@ -422,10 +513,10 @@
       ctx.textAlign = 'left';
     } else {
       // No badge means no badge art at all, not a locked placeholder.
-      ctx.fillStyle = MUTED;
+      ctx.fillStyle = colours.muted;
       ctx.font = font(700, 12);
       tracked(ctx, t('The pocket arcade'), 636, 620, 2.6);
-      ctx.fillStyle = INK;
+      ctx.fillStyle = colours.ink;
       fitFont(ctx, t('No ads') + '.', 600, 22, 364, 14);
       ctx.fillText(t('No ads') + '.', 636, 658);
       fitFont(ctx, t('No accounts') + '.', 600, 22, 364, 14);
@@ -434,12 +525,12 @@
       ctx.fillText(t('Works offline') + '.', 636, 718);
     }
 
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     ctx.fillRect(0, 900, W, 180);
-    ctx.fillStyle = CREAM;
+    ctx.fillStyle = colours.paper;
     ctx.font = font(800, 24);
     ctx.fillText('MOH23RD.GITHUB.IO/SIXFOLD', 80, 1000);
-    ctx.fillStyle = tiles[BRAND_ACCENT];
+    ctx.fillStyle = readableOn(colours.ink, tiles[BRAND_ACCENT], colours.paper);
     ctx.font = font(700, 14);
     ctx.textAlign = 'right';
     ctx.fillText(t('Six games. No filler.'), W - 80, 1000);
@@ -458,10 +549,11 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return canvas;
     const tiles = gameColours();
+    const colours = cardColours();
 
     ctx.direction = 'ltr';
     // The quiet dotted paper from the hub and the social card.
-    paper(ctx, W);
+    paper(ctx, W, colours);
 
     ctx.textBaseline = 'alphabetic';
 
@@ -470,35 +562,35 @@
     const markY = 72;
     brandMark(ctx, markX, 93, 64);
     const brandX = markX + 64 + 14;
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     ctx.font = font(800, 40);
     ctx.fillText('SIXFOLD', brandX, markY + 25);
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 10);
     tracked(ctx, t('Puzzle collection'), brandX + 1, markY + 43, 2.1);
 
     // Which cartridge this result belongs to.
     ctx.textAlign = 'right';
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     fitFont(ctx, t(data.game || 'Sixfold'), 800, 17, 430);
     ctx.fillText(t(data.game || 'Sixfold'), W - 80, markY + 19);
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 10);
     ctx.fillText([data.number, cardKind(data.kind)].filter(Boolean).map(number).join('  ·  '), W - 80, markY + 39);
     ctx.textAlign = 'left';
 
-    ctx.fillStyle = LINE;
+    ctx.fillStyle = colours.line;
     ctx.fillRect(80, 166, W - 160, 1.5);
 
     // Kicker.
-    ctx.fillStyle = data.accent || '#e85f3b';
+    ctx.fillStyle = data.accent || tiles[BRAND_ACCENT];
     ctx.fillRect(80, 208, 34, 3);
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 13);
     tracked(ctx, t('The pocket arcade'), 128, 214, 2.9);
 
     // Title and the number that matters.
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     const title = cardCopy(data.title || 'Result');
     fitFont(ctx, title, 800, 64, 920, 34);
     ctx.fillText(title, 80, 306);
@@ -511,12 +603,12 @@
     ctx.fillStyle = tiles[BRAND_ACCENT];
     ctx.fillRect(82, 534, 118, 9);
 
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 15);
     tracked(ctx, cardLabel(data.label || 'POINTS'), 84, 582, 2.8);
 
     if (data.meta && data.meta.length) {
-      ctx.fillStyle = INK;
+      ctx.fillStyle = colours.ink;
       const meta = data.meta.map(cardCopy).map(number).join('   ·   ');
       fitFont(ctx, meta, 600, 26, 920, 15);
       ctx.fillText(meta, 80, 648);
@@ -530,22 +622,22 @@
       ctx.fillStyle = tiles[i];
       ctx.fill();
     }
-    ctx.fillStyle = MUTED;
+    ctx.fillStyle = colours.muted;
     ctx.font = font(700, 12);
     ctx.textAlign = 'right';
     ctx.fillText(t('Six games'), W - 80, stripY + 30);
     ctx.font = font(600, 11);
-    ctx.fillStyle = 'rgba(111, 102, 90, 0.8)';
+    ctx.fillStyle = colours.muted;
     ctx.fillText(t('No ads. No accounts. Offline.'), W - 80, stripY + 50);
     ctx.textAlign = 'left';
 
     // Ink footer with the address.
-    ctx.fillStyle = INK;
+    ctx.fillStyle = colours.ink;
     ctx.fillRect(0, 900, W, 180);
-    ctx.fillStyle = CREAM;
+    ctx.fillStyle = colours.paper;
     ctx.font = font(800, 24);
     ctx.fillText('MOH23RD.GITHUB.IO/SIXFOLD', 80, 1000);
-    ctx.fillStyle = tiles[BRAND_ACCENT];
+    ctx.fillStyle = readableOn(colours.ink, tiles[BRAND_ACCENT], colours.paper);
     ctx.font = font(700, 14);
     ctx.textAlign = 'right';
     ctx.fillText(t('Six games. No filler.'), W - 80, 1000);

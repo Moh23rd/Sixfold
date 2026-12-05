@@ -30,10 +30,13 @@ const CLASS_BUDGETS = {
   // js/games.js — the lift, the FLIP the five cards step aside with, the
   // persisted order and the keyboard path — and then the endings a drag can
   // arrive at without its pointer: the focus and visibility handlers, the
-  // pointer match, and the landing that works without a placeholder. The class
-  // sits at 664.1 KiB; the next game-sized addition should still have to
-  // justify itself.
-  js: 680 * KIB,
+  // pointer match, and the landing that works without a placeholder. On top of
+  // that the share card now reads the page's own paper, ink and rule, picks
+  // whichever of the two inks reads on a filled swatch, and keys its paper
+  // cache by colour so a palette or theme switch repaints it; that is about
+  // 2 KiB. The class sits at 682.0 KiB; the next game-sized addition should
+  // still have to justify itself.
+  js: 684 * KIB,
   i18n: 100 * KIB,
   // 88 KiB: the launcher mark is gradient artwork (a lit plate with six tiles
   // and a ring), not the flat two-colour numeral it replaced, so the PNG and

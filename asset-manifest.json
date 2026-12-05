@@ -3,7 +3,7 @@
     {
       "path": "index.html",
       "bytes": 123191,
-      "sha256": "b620b038e3b0740c91c11ab47626ce8fc486709ac52749c6c9476c476d508377"
+      "sha256": "a2aa5681afe55c253ad29eaa504f3c311688ea94c1145f83cd56f2cf49808818"
     },
     {
       "path": "licenses.html",
@@ -27,8 +27,8 @@
     },
     {
       "path": "js/game.js",
-      "bytes": 47810,
-      "sha256": "3b5589eccb558e1fc8359af70fef48c79723a6e768555bf09988e59543edd44c"
+      "bytes": 47452,
+      "sha256": "d9eb9eff275706788c41e83afa64147a30b7c6b9c9e615597d2f179aa9b2c937"
     },
     {
       "path": "js/haptics.js",
@@ -47,8 +47,8 @@
     },
     {
       "path": "js/sharecard.js",
-      "bytes": 22994,
-      "sha256": "5ddc12c890181c97c05448474ff6575ae34732b80fa338f84412a702f6fd61bb"
+      "bytes": 27589,
+      "sha256": "62edc98f48d3d029704147a9fbebd8defa5cc10bc13af0b51fa14f18a6c57e3a"
     },
     {
       "path": "js/install.js",
