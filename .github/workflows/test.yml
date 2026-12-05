@@ -66,6 +66,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # preflight ends with the native pins, which compare the generated shell
+      # with the sources it is built from. `native/www` is not committed, so a
+      # fresh checkout has none and the guard's own advice is to build it first;
+      # the native job does the same before its `native:check`.
+      - name: Build the native shell for the pin guard
+        run: npm run native:build
       - name: Run preflight's guards
         run: npm run preflight
       # The fixtures prove a guard still fails when it should; preflight runs the
