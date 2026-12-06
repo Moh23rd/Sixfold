@@ -450,8 +450,13 @@ const SHOW_BAND = "(() => {"
 
 /* The veil is lifted on its own, leaving the three blur passes in place. Both
    take detail away, and the veil's own job is a colour one, so the ramp is
-   measured with the veil out of the frame and the veil by the colour it adds. */
-const HIDE_VEIL = "(() => {"
+   measured with the veil out of the frame and the veil by the colour it adds.
+   The band comes back at the same time: in two evaluations, a compositor that
+   is behind can present the band with its veil first — a state the probe never
+   measures — and the settle below would lock onto it. */
+const SHOW_BLUR_BAND = "(() => {"
+  + " const quiet = document.getElementById('blur-probe-quiet');"
+  + " if (quiet) quiet.remove();"
   + " const id = 'blur-probe-noveil';"
   + " if (!document.getElementById(id)) {"
   + "   const style = document.createElement('style');"
@@ -562,6 +567,23 @@ const BAND_VEIL_EDGE_SHARE = 0.35;
    `BAND_SCRIM_COVER` of the distance the content behind them had from the page
    (`BAND_MIN_BAR_CONTENT` guarantees that distance is worth measuring). */
 const BAND_SCRIM_COVER = 0.3;
+/* A state switch is judged on the paint it produces, not on the frame a
+   screencap happens to land in: a class change updates computed style at once,
+   but the compositor can present it several frames later, and a slow boot
+   stretches that lag past a batch of screencaps. One batch read the glass
+   band's veil as the painted fallback: 32.2 levels from the page under the bar,
+   with the fill already reported as the lite page colour. Consecutive reads
+   count as the same paint within these tolerances, and a switch has landed when
+   a slice moves by more than `BAND_SETTLE_CHANGE` levels from the state it
+   replaced. Three reads, not two: the stale batch this replaces was stale in
+   every shot it took, so one agreeing pair would not have ruled it out. They
+   decide when a state is sampled, never how it is judged: every threshold above
+   stays as it was. */
+const BAND_SETTLE_READS = 3;
+const BAND_SETTLE_MS = 30000;
+const BAND_SETTLE_COLOUR = 3;
+const BAND_SETTLE_DETAIL = 0.02;
+const BAND_SETTLE_CHANGE = 2;
 
 /* One slice of the band, read from the middle half of its width. The clock and
    the battery are constant edges in the outer columns, and a constant is not
@@ -776,6 +798,15 @@ async function bandSoftens(theme) {
   };
   const meanOf = (samples, pick) => samples.reduce((sum, sample) => sum + pick(sample), 0) / samples.length;
   const pull = (samples, slice) => meanOf(samples, (sample) => colourDistance(sample.slices[slice].rgb, page));
+  const slices = ['rim', 'outer', 'inner'];
+  const samePaint = (a, b) =>
+    slices.every(
+      (slice) =>
+        colourDistance(a.slices[slice].rgb, b.slices[slice].rgb) <= BAND_SETTLE_COLOUR &&
+        Math.abs(a.slices[slice].detail - b.slices[slice].detail) <= BAND_SETTLE_DETAIL
+    );
+  const repainted = (before, after) =>
+    slices.some((slice) => colourDistance(before.slices[slice].rgb, after.slices[slice].rgb) > BAND_SETTLE_CHANGE);
 
   try {
     /* Walk the hub for a position where every reading has something to read. A
@@ -829,25 +860,57 @@ async function bandSoftens(theme) {
          scrim   the painted fallback — the block a phone without
                  backdrop-filter, lite mode and Reduce Transparency all get. */
     const rounds = {};
-    const run = async (name) => {
-      const samples = [];
-      for (let sample = 0; sample < BAND_SAMPLES; sample += 1) samples.push(await shot());
+
+    /* Read a state only once its own paint is on screen. The `before` reading is
+       the settled state the switch replaced, so a frame that still shows it is
+       rejected rather than counted: waiting can never turn a band that paints
+       nothing into a pass, and the thresholds below still decide the result. */
+    const settle = async (name, before) => {
+      const started = Date.now();
+      const reads = [];
+      while (Date.now() - started < BAND_SETTLE_MS) {
+        reads.push(await shot());
+        if (reads.length >= BAND_SETTLE_READS) {
+          const recent = reads.slice(-BAND_SETTLE_READS);
+          const steady = recent.every((read) => samePaint(recent[0], read));
+          if (steady && (!before || repainted(before, recent[0]))) {
+            if (reads.length > BAND_SETTLE_READS) {
+              console.log(
+                `::notice title=Band settle (${theme})::the ${name} paint reached the screen after` +
+                  ` ${reads.length} reads over ${Date.now() - started}ms; the earlier reads had not settled on it`
+              );
+            }
+            return recent[recent.length - 1];
+          }
+        }
+        await wait(250);
+      }
+      const last = reads[reads.length - 1];
+      const prior = reads[reads.length - 2] || last;
+      fail(
+        `the ${theme} band's ${name} paint did not reach the screen within ${BAND_SETTLE_MS / 1000}s:` +
+          ` the last reads were ${colourDistance(prior.slices.rim.rgb, page).toFixed(1)} and` +
+          ` ${colourDistance(last.slices.rim.rgb, page).toFixed(1)} levels from the page under the bar,` +
+          ` so the band may still be showing the state the switch replaced`
+      );
+    };
+    const run = async (name, before) => {
+      const samples = [await settle(name, before)];
+      for (let sample = 1; sample < BAND_SAMPLES; sample += 1) samples.push(await shot());
       rounds[name] = samples;
     };
 
     // The scan left the band lifted, so this is the same frame a dead band shows.
     await run('dead');
-    let step = await evaluate(SHOW_BAND, true);
+    let step = await evaluate(SHOW_BLUR_BAND, true);
     if (step) fail(step);
-    step = await evaluate(HIDE_VEIL, true);
-    if (step) fail(step);
-    await run('blur');
+    await run('blur', rounds.dead[rounds.dead.length - 1]);
     step = await evaluate(SHOW_VEIL, true);
     if (step) fail(step);
-    await run('glass');
+    await run('glass', rounds.blur[rounds.blur.length - 1]);
     step = await evaluate(LITE_BAND, true);
     if (step) fail(step);
-    await run('scrim');
+    await run('scrim', rounds.glass[rounds.glass.length - 1]);
 
     /* What the painted path is made of while it is on, then what the band goes
        back to when it is off. The fallback is a switch, not a one-way state: a

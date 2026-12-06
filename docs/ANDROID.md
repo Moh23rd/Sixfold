@@ -246,6 +246,16 @@ AOSP `default` image, so the pre-31 layout and appearance switch are checked on
 every push. A device on Android 10 or 11 with an updated WebView is measured
 like any other.
 
+The probe then reads the band in four states at one scroll position — lifted,
+without its veil, as it ships, and painted by the lite fallback — and settles
+each state on screen before sampling it. Switching a state is a class change,
+and computed style answers ahead of the compositor; on a loaded runner a batch
+of screencaps still showed the old paint and read the glass band's veil as a
+32-level painted fallback. A state now counts as on screen only when
+three consecutive reads agree and the paint differs from the state the switch
+replaced, so the fallback is judged on the paint it produces rather than on the
+frame the capture landed in.
+
 The geometry wait measures the display once and then polls only the page. Each
 poll used to run `wm size` and `wm density` inside a 20 s window, and each adb
 call was allowed 20 s of its own, so one slow shell call could time the check out
