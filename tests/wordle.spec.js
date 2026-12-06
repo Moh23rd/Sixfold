@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { LANGUAGE_NAMES, LOCALES, setPreferences, expectNoClippedText, chooseLocale, holdCover, waitForEntrance } = require('./helpers');
+const { LANGUAGE_NAMES, LOCALES, setPreferences, expectNoClippedText, chooseLocale, holdCover } = require('./helpers');
 const { expectNoAxeViolations } = require('./accessibility');
 
 async function openWordle(page) {
@@ -12,8 +12,7 @@ async function openWordle(page) {
   }
   await page.waitForSelector('body[data-screen="wordle"]');
   await page.waitForSelector('#wordle-board .wordle-tile');
-  // The tiles deal in; wait for the entrance motion to stop rather than 200 ms.
-  await waitForEntrance(page);
+  await page.waitForTimeout(200);
 }
 
 test('Wordle uses the selected language dictionary, input mode and result copy', async ({ page }) => {
@@ -259,9 +258,7 @@ test.describe('Wordle locale packs', () => {
         notice: (function () {
           const el = document.getElementById('wordle-offline');
           return el && !el.hidden ? el.textContent : '';
-        })(),
-        expectedNotice: (window.SixfoldWordleStrings.es || {}).offlineFallback,
-        englishNotice: (window.SixfoldWordleStrings.en || {}).offlineFallback
+        })()
       };
     });
     expect(info.answer).toBeTruthy();
@@ -270,17 +267,13 @@ test.describe('Wordle locale packs', () => {
     expect(info.localized).toBeNull();
     expect(info.packs).toEqual([]);
     expect(info.guesses).toBe(0);
-    // The notice is the locale's own copy, and a missing entry quietly falls
-    // back to English, so compare against the Spanish catalogue and reject that
-    // fallback rather than matching a Spanish phrase written here.
-    expect(info.expectedNotice, 'the offline notice is in the catalogue').toBeTruthy();
-    expect(info.expectedNotice, 'the offline notice is translated').not.toBe(info.englishNotice);
-    expect(info.notice).toContain(info.expectedNotice);
+    expect(info.notice).toContain('Sin conexión');
     const notice = page.locator('#wordle-offline');
     await expect(notice).toBeVisible();
     await expect(notice).toHaveAttribute('role', 'note');
     await expect(notice).toHaveAttribute('aria-live', 'polite');
-    await expect(notice).toContainText(info.expectedNotice);
+    await expect(notice).toContainText('diccionario');
+    await expect(notice).toContainText('no está disponible');
     await expectNoClippedText(page, 'Spanish Wordle fallback', '#wordle');
     await page.setViewportSize({ width: 320, height: 720 });
     await expectNoClippedText(page, 'Spanish Wordle fallback at 320px', '#wordle .wordle-main');

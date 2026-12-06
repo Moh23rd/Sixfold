@@ -97,7 +97,7 @@
 }
 
 .sudoku-cell.is-hint {
-  animation: sudokuHint 300ms var(--ease-spring);
+  animation: sudokuHint 360ms var(--ease-out);
 }
 
 .sudoku-cell:focus-visible {
@@ -107,10 +107,7 @@
 
 .sudoku-notes {
   position: absolute;
-  top: 1px;
-  right: 1px;
-  bottom: 1px;
-  left: 1px;
+  inset: 1px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
@@ -168,8 +165,7 @@
 }
 
 .sudoku-pad-key:hover { background: color-mix(in srgb, var(--panel) 72%, var(--card)); }
-.sudoku-pad-key { transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out); }
-.sudoku-pad-key:active { transform: translateY(1px) scale(0.97); transition-duration: var(--motion-tap); }
+.sudoku-pad-key:active { transform: translateY(1px) scale(0.97); }
 .sudoku-pad-key:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .sudoku-pad-key:disabled { opacity: 0.35; cursor: default; }
 
@@ -214,10 +210,7 @@
 
 .sudoku-result {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   display: grid;
   place-items: center;
   padding: 10px;
@@ -623,9 +616,9 @@ html[data-motion="reduced"] .sudoku-result-card {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 5px clamp(10px, 1.8vw, 18px);
     padding:
-      var(--edge-gutter-top)
+      var(--pb-gutter-top)
       calc(var(--sa-right) + 12px)
-      var(--edge-gutter-bottom)
+      var(--pb-gutter-bottom)
       calc(var(--sa-left) + 12px);
   }
 
@@ -726,7 +719,7 @@ html[data-motion="reduced"] .sudoku-result-card {
 /* 320×568 portrait: keep the board large and trim the footer chrome so the
    final row stays inside the viewport. */
 @media (orientation: portrait) and (max-height: 600px) {
-  .sudoku-shell { padding-top: var(--edge-gutter-top); }
+  .sudoku-shell { padding-top: var(--pb-gutter-top); }
   .sudoku-shell .play-intro .sub { display: none; }
   .sudoku-wrap { width: min(100%, 278px, 40dvh); }
   .sudoku-shell .play-foot { min-height: 32px; }

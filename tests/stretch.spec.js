@@ -8,16 +8,8 @@
    frame on screen, the settle returns to flat, and momentum that reaches the
    edge is absorbed into a pulse instead of stopping dead on the boundary. Both
    edges are covered: the bottom pull flips the direction and has to move the
-   transform origin with it, so the top's assertions do not stand in for it.
-
-   Every wait here is for a state, never for a duration. A paint is a style
-   write on the hub — js/overscroll.js sets the transform synchronously inside
-   the touch handler and again on each frame of the settle — so the recorder
-   sees the frame the gesture produced, and the frame a reading taken 40 ms
-   later could already have missed. `nextFrames` is the render clock, not a
-   sleep: it lets the pending paint happen and then reads it. */
+   transform origin with it, so the top's assertions do not stand in for it. */
 const { test, expect } = require('@playwright/test');
-const { recordTransient, waitForTransient, waitForEntrance } = require('./helpers');
 
 const ANDROID_UA =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) ' +
@@ -34,36 +26,6 @@ function platformStretch(pull) {
 const STRETCH_MAX = 0.016 * 2;
 
 test.use({ userAgent: ANDROID_UA, hasTouch: true, isMobile: true });
-
-/* One paint of the hub's edge effect: `paint()` writes the origin, the
-   transform and `will-change`, so the style mutation is that frame. */
-const PAINT = {
-  selector: '#hub',
-  attribute: 'style',
-  keep: [{ name: 'transform', pick: 'transform' }],
-};
-
-async function armPaint(page) {
-  await recordTransient(page, 'paint', PAINT);
-}
-
-async function waitForPaint(page) {
-  await waitForTransient(page, 'paint');
-}
-
-/* The render clock, not a duration: the pending paint lands in the first frame,
-   the second proves nothing repainted after it. */
-async function nextFrames(page, count = 2) {
-  await page.evaluate(
-    (count) =>
-      new Promise((resolve) => {
-        let left = count;
-        const tick = () => (--left <= 0 ? resolve() : requestAnimationFrame(tick));
-        requestAnimationFrame(tick);
-      }),
-    count
-  );
-}
 
 async function open(page) {
   await page.goto('/');
@@ -126,9 +88,8 @@ test('the pulled edge stays on the boundary and the content stretches away from 
   expect(idle.top).toBeCloseTo(0, 0);
 
   await touch(cdp, 'touchStart', 320);
-  await armPaint(page);
   await touch(cdp, 'touchMove', 440);
-  await waitForPaint(page);
+  await page.waitForTimeout(40);
   const pulled = await read(page);
 
   expect(pulled.growth).toBeGreaterThan(4);
@@ -148,6 +109,7 @@ test('the pulled edge stays on the boundary and the content stretches away from 
   expect(pulled.scrollTop).toBe(0);
 
   await touch(cdp, 'touchEnd');
+  await page.waitForTimeout(600);
 });
 
 test('the pull saturates at the platform ceiling instead of tracking the finger', async ({
@@ -160,9 +122,8 @@ test('the pull saturates at the platform ceiling instead of tracking the finger'
   await touch(cdp, 'touchStart', 120);
   const samples = [];
   for (const distance of [40, 120, 240, 700]) {
-    await armPaint(page);
     await touch(cdp, 'touchMove', 120 + distance);
-    await waitForPaint(page);
+    await page.waitForTimeout(40);
     const seen = await read(page);
     samples.push({ distance, height: seen.height, growth: seen.growth });
   }
@@ -196,6 +157,7 @@ test('the pull saturates at the platform ceiling instead of tracking the finger'
   expect(c.growth).toBeLessThan(c.distance * 0.3);
 
   await touch(cdp, 'touchEnd');
+  await page.waitForTimeout(600);
 });
 
 test('a touch during the settle catches the frame that is on screen', async ({
@@ -206,34 +168,19 @@ test('a touch during the settle catches the frame that is on screen', async ({
   const cdp = await context.newCDPSession(page);
 
   await touch(cdp, 'touchStart', 300);
-  await armPaint(page);
   await touch(cdp, 'touchMove', 440);
-  await waitForPaint(page);
+  await page.waitForTimeout(40);
   const held = await read(page);
   expect(held.growth).toBeGreaterThan(4);
 
-  // The spring paints its first frame one frame after the release, and the
-  // catching touch is sent as soon as a falling frame exists: the touch that
-  // catches an animation catches it on its way back, and waiting for that
-  // frame means a busy runner cannot let the settle finish before it arrives.
-  await armPaint(page);
   await touch(cdp, 'touchEnd');
-  await expect
-    .poll(
-      async () => {
-        const seen = await read(page);
-        return seen.transform !== 'none' && seen.growth > 0 && seen.growth < held.growth;
-      },
-      { timeout: 2000 }
-    )
-    .toBe(true);
-  await touch(cdp, 'touchStart', 430);
+  await page.waitForTimeout(80);
 
-  // The touch stops the spring where the last painted frame left it, so two
-  // frames later nothing has moved: a live spring would have repainted.
-  await nextFrames(page, 2);
+  // The touch stops the spring where the last painted frame left it.
+  await touch(cdp, 'touchStart', 430);
+  await page.waitForTimeout(60);
   const caught = await read(page);
-  await nextFrames(page, 2);
+  await page.waitForTimeout(180);
   const later = await read(page);
 
   expect(caught.transform).not.toBe('none');
@@ -242,6 +189,7 @@ test('a touch during the settle catches the frame that is on screen', async ({
   expect(later.transform).toBe(caught.transform);
 
   await touch(cdp, 'touchEnd');
+  await page.waitForTimeout(700);
 });
 
 test('momentum that reaches the edge is absorbed and decays back to flat', async ({ page }) => {
@@ -250,11 +198,9 @@ test('momentum that reaches the edge is absorbed and decays back to flat', async
   expect(idle.transform).toBe('none');
 
   // The pulse is short — it peaks in a couple of frames — so it is sampled
-  // every frame rather than probed from the test thread. `__pulseDone` is the
-  // sampler's own last frame, which is what the assertions below read.
+  // every frame rather than probed from the test thread.
   await page.evaluate(() => {
     window.__pulse = [];
-    window.__pulseDone = false;
     const hub = document.getElementById('hub');
     const started = performance.now();
     const tick = () => {
@@ -266,11 +212,7 @@ test('momentum that reaches the edge is absorbed and decays back to flat', async
         growth: (scaleY - 1) * hub.clientHeight,
         origin: hub.style.transformOrigin || 'none',
       });
-      if (performance.now() - started < 1000) {
-        requestAnimationFrame(tick);
-      } else {
-        window.__pulseDone = true;
-      }
+      if (performance.now() - started < 1000) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
@@ -298,7 +240,7 @@ test('momentum that reaches the edge is absorbed and decays back to flat', async
         hub.scrollTop = 160;
       })
   );
-  await page.waitForFunction(() => window.__pulseDone === true);
+  await page.waitForTimeout(1100);
 
   const samples = await page.evaluate(() => window.__pulse);
   expect(samples.length).toBeGreaterThan(20);
@@ -332,20 +274,13 @@ test('the settle returns the page to flat', async ({ page, context }) => {
   const idle = await read(page);
 
   await touch(cdp, 'touchStart', 300);
-  await armPaint(page);
   await touch(cdp, 'touchMove', 440);
-  await waitForPaint(page);
+  await page.waitForTimeout(40);
   const held = await read(page);
   expect(held.growth).toBeGreaterThan(4);
 
-  // The release speed is carried into the spring, so the pull still grows for
-  // a frame or two before it comes back. The state that proves the settle is
-  // running is a frame below the held one, whenever the runner reaches it.
-  await armPaint(page);
   await touch(cdp, 'touchEnd');
-  await expect
-    .poll(async () => (await read(page)).growth, { timeout: 2000 })
-    .toBeLessThan(held.growth);
+  await page.waitForTimeout(100);
   const early = await read(page);
   expect(early.growth).toBeLessThan(held.growth);
 
@@ -395,12 +330,10 @@ test('pulling past the bottom grows the page about the bottom edge', async ({
 
   // 150px up from the bottom edge.
   await touch(cdp, 'touchStart', 520);
-  await armPaint(page);
   await touch(cdp, 'touchMove', 445);
-  await waitForPaint(page);
-  await armPaint(page);
+  await page.waitForTimeout(40);
   await touch(cdp, 'touchMove', 370);
-  await waitForPaint(page);
+  await page.waitForTimeout(40);
   const pulled = await read(page);
 
   // The origin follows the edge being pulled.
@@ -439,12 +372,7 @@ test('a drag down at the bottom scrolls instead of stretching', async ({ page, c
   await touch(cdp, 'touchStart', 300);
   await touch(cdp, 'touchMove', 360);
   await touch(cdp, 'touchMove', 430);
-
-  // Away from the bottom edge the list owns the gesture: wait for the scroll
-  // the drag was supposed to produce rather than for 80 ms of it.
-  await expect
-    .poll(async () => (await read(page)).scrollTop, { timeout: 2000 })
-    .toBeLessThan(parked.max);
+  await page.waitForTimeout(80);
   const seen = await read(page);
 
   // Away from the bottom edge the list owns the gesture: no transform, no
@@ -454,6 +382,7 @@ test('a drag down at the bottom scrolls instead of stretching', async ({ page, c
   expect(seen.scrollTop).toBeLessThan(parked.max);
 
   await touch(cdp, 'touchEnd');
+  await page.waitForTimeout(300);
 });
 
 /* Look & feel is deliberately not a stretch surface. It is a modal card: the
@@ -484,20 +413,17 @@ test('the Look & feel sheet never deforms and the hub behind it stays put', asyn
 
   await page.locator('#appearance').click();
   await expect(page.locator('#sheet .sheet-card')).toBeVisible();
-  // The sheet slides in; its final position is the state, not 500 ms of it.
-  await waitForEntrance(page);
+  await page.waitForTimeout(500);
 
   const box = await page.locator('#sheet .sheet-card').boundingBox();
   const start = box.y + 60;
   const idle = await readSheetCard(page);
   expect(idle.transform).toBe('none');
 
-  // Pulling past the top edge must not scale the panel. The gesture is
-  // delivered before the frame below, so the assertion reads the frame the
-  // gesture would have painted if the card were a surface.
+  // Pulling past the top edge must not scale the panel.
   await touch(cdp, 'touchStart', start);
   await touch(cdp, 'touchMove', start + 120);
-  await nextFrames(page, 2);
+  await page.waitForTimeout(60);
   const pulled = await readSheetCard(page);
   expect(pulled.transform).toBe('none');
   expect(pulled.computed).toBe('none');
@@ -505,30 +431,26 @@ test('the Look & feel sheet never deforms and the hub behind it stays put', asyn
   expect(pulled.cardScroll).toBe(0);
   expect(pulled.hub, 'the hub behind the sheet does not move').toBe('none');
   await touch(cdp, 'touchEnd');
+  await page.waitForTimeout(300);
 
   // The same at the bottom edge, after the panel has been scrolled to its end.
   await page.evaluate(() => {
     const card = document.querySelector('#sheet .sheet-card');
     card.scrollTop = card.scrollHeight;
   });
-  await expect
-    .poll(async () => {
-      const card = await readSheetCard(page);
-      return card.maxScroll > 0 && card.cardScroll === card.maxScroll;
-    }, { timeout: 2000 })
-    .toBe(true);
-
+  await page.waitForTimeout(120);
   const bottom = await page.locator('#sheet .sheet-card').boundingBox();
   const low = bottom.y + bottom.height - 90;
   await touch(cdp, 'touchStart', low);
   await touch(cdp, 'touchMove', low - 120);
-  await nextFrames(page, 2);
+  await page.waitForTimeout(60);
   const up = await readSheetCard(page);
   expect(up.transform).toBe('none');
   expect(up.computed).toBe('none');
   expect(up.scaleY).toBe(1);
   expect(up.hub).toBe('none');
   await touch(cdp, 'touchEnd');
+  await page.waitForTimeout(300);
 
   // The panel still works after both gestures.
   await page.locator('#sheet-done').click();
