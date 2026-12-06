@@ -207,13 +207,13 @@ test('daily section can be hidden and restored from Look & feel', async ({ page 
 
 test('Minesweeper and Water Sort settings live in their screens', async ({ page }) => {
   await page.goto('/#water');
-  await page.waitForSelector('#water-tubes .water-seg');
+  await page.waitForSelector('#water-tubes .water-tube');
   await page.locator('#water-settings-open').click();
   await expect(page.locator('#water-settings')).toBeVisible();
   await page.locator('#water-settings [data-setting="colorblind"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-colorblind', 'on');
-  const symbol = await page.locator('#water-tubes .water-seg').first().evaluate((segment) => (
-    window.getComputedStyle(segment, '::after').content
+  const symbol = await page.locator('#water-tubes .water-mark').first().evaluate((mark) => (
+    window.getComputedStyle(mark, '::after').content
   ));
   expect(symbol).not.toBe('none');
   await page.locator('#water-settings .sheet-done').click();
@@ -637,26 +637,46 @@ test.describe('service worker locale cache', () => {
   });
 });
 
-test('Water Sort pour effects use a real light tint', async ({ page }) => {
+test('Water Sort paints a poured colour into the destination glass', async ({ page }) => {
   await page.goto('/#water');
   await page.waitForSelector('#water-tubes .water-tube');
 
-  const colours = await page.evaluate(() => {
-    const tubes = document.querySelectorAll('#water-tubes .water-tube');
-    tubes[0].click();
-    tubes[3].click();
-    const ring = document.querySelector('.water-pour-ring');
-    const drop = document.querySelector('.water-pour-drop');
-    return {
-      ring: ring && ring.getAttribute('stroke'),
-      drop: drop && drop.getAttribute('fill')
-    };
-  });
+  const target = page.locator('#water-tubes .water-tube').nth(3);
+  await page.locator('#water-tubes .water-tube').first().click();
+  await target.click();
+  // The pour owns the board until the glass has tipped back into its rack.
+  await expect(page.locator('#water')).toHaveClass(/is-pouring/);
+  await expect(page.locator('#water-status')).toHaveText(/Poured/);
+  await expect(page.locator('#water')).not.toHaveClass(/is-pouring/);
+  await expect(target).toHaveAttribute('aria-label', /coral(, coral)?, 2 of 4 full/);
+  await expect(page.locator('#water-tubes .water-tube').first())
+    .toHaveAttribute('aria-label', /amber, lime, 2 of 4 full/);
 
-  // A missing light tone used to become the literal SVG attribute "undefined",
-  // so the splash ring and droplets painted with no colour at all.
-  expect(colours.ring).toMatch(/^#[0-9a-f]{6}$/i);
-  expect(colours.drop).toMatch(/^#[0-9a-f]{6}$/i);
+  // The glass and its liquid are canvas, not DOM, so read the painted pixel
+  // where one quarter of a glass of coral now sits.
+  const painted = await page.evaluate(() => {
+    const canvas = document.querySelector('#water-canvas');
+    const rect = canvas.getBoundingClientRect();
+    const glass = document.querySelectorAll('#water-tubes .water-glass')[3].getBoundingClientRect();
+    const ctx = canvas.getContext('2d');
+    const dpr = canvas.width / rect.width;
+    const data = ctx.getImageData(
+      Math.round((glass.left + glass.width / 2 - rect.left) * dpr),
+      Math.round((glass.bottom - 8 - rect.top) * dpr), 1, 1).data;
+    return { alpha: data[3], red: data[0], blue: data[2] };
+  });
+  expect(painted.alpha, 'the board canvas should paint the destination glass').toBeGreaterThan(200);
+  expect(painted.red, 'coral should stay warm through the glass shading').toBeGreaterThan(painted.blue);
+});
+
+test('Water Sort repaints its glass when high contrast turns on', async ({ page }) => {
+  await page.goto('/#water');
+  await page.waitForSelector('#water-canvas');
+  await page.waitForFunction(() => document.body.dataset.screen === 'water');
+  const canvas = page.locator('#water-canvas');
+  const before = await canvas.evaluate((el) => el.toDataURL());
+  await page.evaluate(() => window.SixfoldSettings.set('highContrast', true));
+  await expect.poll(() => canvas.evaluate((el) => el.toDataURL())).not.toBe(before);
 });
 
 test('an in-progress daily Sudoku resumes after a reload', async ({ page }) => {

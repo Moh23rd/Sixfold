@@ -1448,6 +1448,7 @@
     const root = screens.water;
     if (!root) return;
     const tubesEl = $('water-tubes');
+    const boardEl = tubesEl ? tubesEl.closest('.water-board') : null;
     const levelLabel = $('water-level-label');
     const levelValue = $('water-level');
     const movesEl = $('water-moves');
@@ -1491,7 +1492,6 @@
     let dailyDate = '';
     let dailyLevel = 0;
     let tubeViews = [];
-    let tubeGeometry = [];
 
     function colorOf(index) {
       const base = COLORS[index] || COLORS[0];
@@ -1575,18 +1575,8 @@
     }
 
     function invalidate(index, message) {
-      const button = tubesEl.querySelector('[data-index="' + index + '"]');
-      if (button) {
-        button.classList.remove('is-invalid');
-        void button.offsetWidth;
-        button.classList.add('is-invalid');
-        window.setTimeout(function () { button.classList.remove('is-invalid'); }, 420);
-      }
+      shakeTube(index);
       status(message, 2300);
-    }
-
-    function setTubeStyle(element, name, value) {
-      if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value);
     }
 
     function ensureTubeViews() {
@@ -1599,13 +1589,9 @@
         const glass = document.createElement('span');
         glass.className = 'water-glass';
         glass.dataset.fade = '';
-        const shine = document.createElement('span');
-        shine.className = 'water-shine';
-        shine.setAttribute('aria-hidden', 'true');
-        glass.appendChild(shine);
         button.appendChild(glass);
         tubesEl.appendChild(button);
-        tubeViews.push({ button: button, glass: glass, liquid: null, segments: [] });
+        tubeViews.push({ button: button, glass: glass, marks: [] });
         changed = true;
       }
       while (tubeViews.length > tubes.length) {
@@ -1613,72 +1599,28 @@
         view.button.remove();
         changed = true;
       }
-      if (changed) tubeGeometry = [];
+      if (changed) geom = [];
     }
 
-    function updateTubeLiquid(view, tube) {
-      if (!tube.length) {
-        if (view.liquid) {
-          view.liquid.remove();
-          view.liquid = null;
-          view.segments = [];
-        }
-        return;
+    function updateMarks(view, tube) {
+      while (view.marks.length > tube.length) view.marks.pop().remove();
+      while (view.marks.length < tube.length) {
+        const mark = document.createElement('span');
+        mark.className = 'water-mark';
+        mark.setAttribute('aria-hidden', 'true');
+        view.glass.appendChild(mark);
+        view.marks.push(mark);
       }
-      if (!view.liquid) {
-        const liquid = document.createElement('span');
-        liquid.className = 'water-liquid';
-        liquid.setAttribute('aria-hidden', 'true');
-        view.glass.insertBefore(liquid, view.glass.firstChild);
-        view.liquid = liquid;
-        view.segments = [];
-      }
-      setTubeStyle(view.liquid, '--fill', String(tube.length));
-      while (view.segments.length > tube.length) view.segments.pop().remove();
-      while (view.segments.length < tube.length) {
-        const segment = document.createElement('span');
-        segment.setAttribute('aria-hidden', 'true');
-        view.liquid.appendChild(segment);
-        view.segments.push(segment);
-      }
-      let below = null;
       tube.forEach(function (color, layer) {
-        const swatch = colorOf(color);
-        const segment = view.segments[layer];
-        const className = 'water-seg' + (layer === tube.length - 1 ? ' water-surface' : '');
-        if (segment.className !== className) segment.className = className;
-        setTubeStyle(segment, '--liquid', swatch.hex);
-        setTubeStyle(segment, '--liquid-deep', swatch.deep);
-        // A shape repeats the colour so the board still reads without hue
-        // vision. The tube's aria-label already carries the colour names.
-        if (segment.dataset.symbol !== swatch.symbol) segment.dataset.symbol = swatch.symbol;
-        if (below) {
-          setTubeStyle(segment, '--liquid-below', below.hex);
-          setTubeStyle(segment, '--liquid-below-deep', below.deep);
-        } else {
-          segment.style.removeProperty('--liquid-below');
-          segment.style.removeProperty('--liquid-below-deep');
-        }
-        below = swatch;
+        const mark = view.marks[layer];
+        const symbol = colorOf(color).symbol;
+        if (mark.dataset.symbol !== symbol) mark.dataset.symbol = symbol;
+        const bottom = ((layer + 0.5) * (100 / CAP)) + '%';
+        if (mark.style.bottom !== bottom) mark.style.bottom = bottom;
       });
     }
 
-    function measureTubeGeometry() {
-      tubeGeometry = tubeViews.map(function (view) {
-        return { glass: view.glass.getBoundingClientRect(), tube: view.button.getBoundingClientRect() };
-      });
-    }
-
-    function cachedTubeGeometry(index) {
-      let item = tubeGeometry[index];
-      if (!item || !item.glass.width || !item.glass.height) {
-        measureTubeGeometry();
-        item = tubeGeometry[index];
-      }
-      return item;
-    }
-
-    function render(liquidTubes) {
+    function render() {
       if (!tubesEl) return;
       updateStats();
       if (winEl) winEl.hidden = !solved;
@@ -1693,12 +1635,8 @@
 
       tubes.forEach(function (tube, index) {
         const view = tubeViews[index];
+        if (!view) return;
         const button = view.button;
-        const isTarget = level < 2 && selected >= 0 && selected !== index && canPour(selected, index) > 0;
-        const className = 'water-tube' +
-          (selected === index ? ' is-selected' : '') +
-          (isTarget ? ' is-target' : '');
-        if (button.className !== className) button.className = className;
         if (button.disabled !== solved) button.disabled = solved;
         const pressed = selected === index ? 'true' : 'false';
         if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
@@ -1707,111 +1645,753 @@
           (tube.length ? (visible + ', ' + tube.length + ' of 4 full') : 'empty') +
           (selected === index ? ', selected' : '');
         if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
-        const title = tube.length ? visible : 'Empty tube';
-        if (button.title !== title) button.title = title;
-        if (!liquidTubes || liquidTubes.indexOf(index) !== -1) updateTubeLiquid(view, tube);
+        const note = tube.length ? visible : 'Empty tube';
+        if (button.title !== note) button.title = note;
+        updateMarks(view, tube);
+        const animating = Boolean(anim) && (index === anim.from || index === anim.to);
+        view.marks.forEach(function (mark) {
+          if (mark.hidden !== animating) mark.hidden = animating;
+        });
+      });
+
+      if (!anim) syncFills();
+      refreshCanvas();
+    }
+
+    /* ------------------------------------------------------------------
+       The board is one canvas. A level surface, a tilting glass and a
+       stream are all the same simulation, so they cannot disagree the way
+       independent CSS animations did. Everything below works in the board
+       coordinate space; a tube is drawn from its own bottom-centre pivot.
+       ------------------------------------------------------------------ */
+
+    const canvas = boardEl ? document.createElement('canvas') : null;
+    const ctx = canvas ? canvas.getContext('2d') : null;
+    const RIPPLE = 9;
+    const TAU = Math.PI * 2;
+    const GRAVITY = 900;
+    let ui = {};
+    let geom = [];
+    let poses = [];
+    let boardW = 0;
+    let boardH = 0;
+    let fills = [];
+    let waves = [];
+    let wobble = [];
+    let anim = null;
+    let motes = [];
+    let raf = 0;
+    let lastFrame = 0;
+
+    if (canvas && boardEl) {
+      canvas.className = 'water-canvas';
+      canvas.id = 'water-canvas';
+      canvas.setAttribute('aria-hidden', 'true');
+      boardEl.insertBefore(canvas, boardEl.firstChild);
+    }
+
+    function readPalette() {
+      const doc = document.documentElement;
+      const css = window.getComputedStyle(doc);
+      ui = {
+        ink: css.getPropertyValue('--ink').trim() || '#3b3833',
+        dark: doc.dataset.theme === 'dark',
+        contrast: doc.dataset.contrast === 'high',
+        reduced: doc.dataset.motion === 'reduced'
+      };
+    }
+
+    function measure() {
+      if (!ctx || !boardEl) return false;
+      const box = canvas.getBoundingClientRect();
+      if (box.width < 4 || box.height < 4) return false;
+      const next = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.round(box.width * next);
+      const height = Math.round(box.height * next);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      boardW = box.width;
+      boardH = box.height;
+      ctx.setTransform(next, 0, 0, next, 0, 0);
+      geom = tubeViews.map(function (view) {
+        const rect = view.glass.getBoundingClientRect();
+        return { x: rect.left - box.left, y: rect.top - box.top, w: rect.width, h: rect.height };
+      });
+      return geom.length > 0 && geom[0].h > 4;
+    }
+
+    function refreshCanvas() {
+      readPalette();
+      measure();
+      draw(window.performance.now());
+    }
+
+    function newWave() {
+      return { eta: new Float32Array(RIPPLE), vel: new Float32Array(RIPPLE) };
+    }
+
+    function syncFills() {
+      fills = tubes.map(function (tube) {
+        return tube.map(function (color) { return { color: color, h: 1 }; });
+      });
+      while (waves.length < tubes.length) waves.push(newWave());
+      waves.length = tubes.length;
+      while (wobble.length < tubes.length) wobble.push(0);
+      wobble.length = tubes.length;
+    }
+
+    function shakeTube(index) {
+      if (!wobble.length) syncFills();
+      if (wobble[index] === undefined) wobble[index] = 0;
+      readPalette();
+      if (!ui.reduced) {
+        wobble[index] = 0.34;
+        startLoop();
+      }
+    }
+
+    function kick(index, strength, lean) {
+      const wave = waves[index];
+      if (!wave) return;
+      for (let i = 0; i < RIPPLE; i += 1) {
+        const t = RIPPLE === 1 ? 0.5 : i / (RIPPLE - 1);
+        const shape = lean ? (t * 2 - 1) : 0.35 - Math.sin(Math.PI * t);
+        wave.vel[i] += strength * shape;
+      }
+    }
+
+    function layersTotal(layers) {
+      let total = 0;
+      for (let i = 0; i < layers.length; i += 1) total += layers[i].h;
+      return total;
+    }
+
+    function visualLayers(index) {
+      if (!anim) return fills[index] || [];
+      if (index === anim.from) {
+        const layers = anim.source.map(function (color) { return { color: color, h: 1 }; });
+        let draining = anim.amount * anim.poured;
+        for (let i = layers.length - 1; i >= 0 && draining > 0.0001; i -= 1) {
+          const taken = Math.min(layers[i].h, draining);
+          layers[i].h -= taken;
+          draining -= taken;
+          if (layers[i].h <= 0.0001) layers.splice(i, 1);
+        }
+        return layers;
+      }
+      if (index === anim.to) {
+        const layers = anim.dest.map(function (color) { return { color: color, h: 1 }; });
+        const added = anim.amount * anim.poured;
+        if (added > 0.002) {
+          if (layers.length && layers[layers.length - 1].color === anim.color) {
+            layers[layers.length - 1].h += added;
+          } else {
+            layers.push({ color: anim.color, h: added });
+          }
+        }
+        return layers;
+      }
+      return fills[index] || [];
+    }
+
+    /* The free surface is level in the world, so inside a glass tilted by
+       `tilt` its depth ramps by x * tan(tilt). Find the intercept that keeps
+       the same volume the upright glass had: this is what makes the liquid
+       ride up one wall and fall away from the other as the glass turns. */
+    function surfaceDepth(total, width, height, tilt) {
+      if (!tilt) return clamp(total / CAP, 0, 1) * height;
+      const target = clamp(total / CAP, 0, 1) * width * height;
+      const slope = Math.tan(tilt);
+      let low = -Math.abs(slope) * width / 2;
+      let high = height + Math.abs(slope) * width / 2;
+      for (let pass = 0; pass < 13; pass += 1) {
+        const mid = (low + high) / 2;
+        let area = 0;
+        for (let i = 0; i < 12; i += 1) {
+          const x = -width / 2 + width * (i + 0.5) / 12;
+          area += clamp(mid + x * slope, 0, height) * (width / 12);
+        }
+        if (area < target) low = mid;
+        else high = mid;
+      }
+      return (low + high) / 2;
+    }
+
+    /* Tip a glass until its free surface reaches the lip, which is what a real
+       pour does. A nearly empty glass has to lean much further than a full one;
+       the angle is taken from the fill left when the pour finishes, so the
+       stream still starts at the liquid for the whole move. */
+    function pourTilt(total, width, height, sign) {
+      const half = width / 2;
+      for (let degrees = 50; degrees <= 125; degrees += 1) {
+        const radians = degrees * Math.PI / 180;
+        const tilt = sign * radians;
+        const base = surfaceDepth(total, width, height, tilt);
+        if (half * Math.sin(radians) + (base - height) * Math.cos(radians) > 0) return tilt;
+      }
+      return sign * 125 * Math.PI / 180;
+    }
+
+    function glassPath(width, height, inset) {
+      const pad = inset || 0;
+      const left = -width / 2 + pad;
+      const right = width / 2 - pad;
+      const top = -height + pad;
+      const bottom = -pad;
+      const rTop = Math.min(4, (right - left) * 0.14);
+      const rBottom = Math.min((right - left) * 0.44, height * 0.22);
+      ctx.beginPath();
+      ctx.moveTo(left + rTop, top);
+      ctx.lineTo(right - rTop, top);
+      ctx.quadraticCurveTo(right, top, right, top + rTop);
+      ctx.lineTo(right, bottom - rBottom);
+      ctx.quadraticCurveTo(right, bottom, right - rBottom, bottom);
+      ctx.lineTo(left + rBottom, bottom);
+      ctx.quadraticCurveTo(left, bottom, left, bottom - rBottom);
+      ctx.lineTo(left, top + rTop);
+      ctx.quadraticCurveTo(left, top, left + rTop, top);
+      ctx.closePath();
+    }
+
+    /* Nine spring columns per glass, coupled to their neighbours: the model
+       prime31 describes for 2D water. The free surface stays level in the
+       world while the glass turns, so the liquid rides up one wall. */
+    function paintLiquid(width, height, layers, wave, tilt) {
+      const total = layersTotal(layers);
+      if (total < 0.02) return;
+      const pad = 1.5;
+      const innerW = width - pad * 2;
+      const innerH = height - pad * 2;
+      if (innerW < 4 || innerH < 6) return;
+      const slope = Math.tan(tilt);
+      const base = surfaceDepth(total, innerW, innerH, tilt);
+      const scale = innerH / 148;
+
+      ctx.save();
+      glassPath(width, height, pad);
+      ctx.clip();
+
+      const xs = [];
+      const depths = [];
+      for (let i = 0; i < RIPPLE; i += 1) {
+        const x = -innerW / 2 + (innerW * i) / (RIPPLE - 1);
+        const ripple = wave ? wave.eta[i] * scale : 0;
+        xs.push(x);
+        depths.push(clamp(base + x * slope + ripple, 0, innerH));
+      }
+
+      // Clip to the body of liquid under the sampled surface.
+      ctx.beginPath();
+      ctx.moveTo(xs[0], -depths[0]);
+      for (let i = 1; i < RIPPLE; i += 1) ctx.lineTo(xs[i], -depths[i]);
+      ctx.lineTo(innerW / 2, 0);
+      ctx.lineTo(-innerW / 2, 0);
+      ctx.closePath();
+      ctx.clip();
+
+      let below = 0;
+      layers.forEach(function (layer) {
+        const swatch = colorOf(layer.color);
+        const top = Math.min(innerH, below + (layer.h / CAP) * innerH);
+        if (top > below) {
+          ctx.fillStyle = swatch.hex;
+          ctx.fillRect(-innerW / 2, -top, innerW, top - below + 0.6);
+          if (below > 0.6) {
+            ctx.globalAlpha = 0.5;
+            ctx.strokeStyle = swatch.light;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(-innerW / 2, -below);
+            ctx.lineTo(innerW / 2, -below);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+        }
+        below = top;
+      });
+
+      // Cylindrical shading: lit left wall, shaded right wall, weight at the base.
+      const side = ctx.createLinearGradient(-innerW / 2, 0, innerW / 2, 0);
+      side.addColorStop(0, 'rgba(255,255,255,0.30)');
+      side.addColorStop(0.22, 'rgba(255,255,255,0.05)');
+      side.addColorStop(0.64, 'rgba(255,255,255,0)');
+      side.addColorStop(1, 'rgba(0,0,0,0.18)');
+      ctx.fillStyle = side;
+      ctx.fillRect(-innerW / 2, -innerH, innerW, innerH);
+      const baseShade = ctx.createLinearGradient(0, 0, 0, -innerH * 0.45);
+      baseShade.addColorStop(0, 'rgba(0,0,0,0.20)');
+      baseShade.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = baseShade;
+      ctx.fillRect(-innerW / 2, -innerH * 0.45, innerW, innerH * 0.45);
+
+      // The meniscus: a soft wide highlight under a crisp surface line.
+      ctx.beginPath();
+      ctx.moveTo(xs[0], -depths[0]);
+      for (let i = 1; i < RIPPLE; i += 1) ctx.lineTo(xs[i], -depths[i]);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.globalAlpha = 0.28;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.4;
+      ctx.stroke();
+      ctx.globalAlpha = 0.78;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    function paintGlass(width, height) {
+      glassPath(width, height, 0.9);
+      ctx.globalAlpha = ui.dark ? 0.10 : 0.26;
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      const side = ctx.createLinearGradient(-width / 2, 0, width / 2, 0);
+      side.addColorStop(0, 'rgba(255,255,255,0.44)');
+      side.addColorStop(0.18, 'rgba(255,255,255,0.06)');
+      side.addColorStop(0.74, 'rgba(255,255,255,0)');
+      side.addColorStop(1, 'rgba(0,0,0,0.10)');
+      ctx.fillStyle = side;
+      ctx.fill();
+      glassPath(width, height, 0.9);
+      ctx.lineWidth = ui.contrast ? 2 : 1.35;
+      ctx.globalAlpha = ui.contrast ? 1 : 0.44;
+      ctx.strokeStyle = ui.ink;
+      ctx.stroke();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-width / 2 + 5, -height + 3);
+      ctx.lineTo(width / 2 - 5, -height + 3);
+      ctx.stroke();
+      ctx.globalAlpha = 0.38;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-width / 2 + 4.4, -height + 13);
+      ctx.lineTo(-width / 2 + 4.4, -height * 0.54);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    function ease(value) {
+      const t = clamp(value, 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function poseFor(index) {
+      const g = geom[index];
+      const pose = { tilt: 0, tx: 0, shake: 0, g: g };
+      if (!g) return pose;
+      if (wobble[index] > 0) {
+        const left = wobble[index] / 0.34;
+        pose.shake = Math.sin(wobble[index] * 88) * 4.5 * left;
+      }
+      if (!anim || (index !== anim.from && index !== anim.to)) return pose;
+
+      if (index === anim.from) {
+        pose.tilt = anim.tilt;
+        // The glass tips over its own base and leans a little toward the
+        // target. Moving it all the way over the target buried the glass it
+        // was pouring into; the stream is what bridges the gap.
+        const target = geom[anim.to];
+        if (target) {
+          const nudge = (target.x + target.w / 2) - (g.x + g.w / 2);
+          let shift = clamp(nudge * 0.16, -13, 13);
+          // A 148px glass at its pour angle reaches ~140px to the side. Slide
+          // the pivot back inside the board instead of clipping the glass.
+          const reach = g.w / 2 * Math.abs(Math.cos(anim.maxTilt)) + g.h * Math.abs(Math.sin(anim.maxTilt)) + 2;
+          const baseX = g.x + g.w / 2;
+          const wanted = baseX + shift;
+          if (wanted < reach) shift += reach - wanted;
+          else if (wanted > boardW - reach) shift -= wanted - (boardW - reach);
+          pose.tx = shift * anim.move;
+        }
+      }
+      return pose;
+    }
+
+    function paintTube(index) {
+      const g = geom[index];
+      const pose = poseFor(index);
+      poses[index] = pose;
+      if (!g || g.w < 4 || g.h < 4) return;
+      ctx.save();
+      ctx.translate(g.x + g.w / 2 + pose.tx + pose.shake, g.y + g.h);
+      ctx.rotate(pose.tilt);
+      paintGlass(g.w, g.h);
+      paintLiquid(g.w, g.h, visualLayers(index), waves[index], pose.tilt);
+      ctx.restore();
+    }
+
+    function paintSelection() {
+      const g = geom[selected];
+      if (!g) return;
+      ctx.save();
+      ctx.translate(g.x + g.w / 2, g.y + g.h);
+      glassPath(g.w, g.h, -1.5);
+      ctx.globalAlpha = 0.95;
+      ctx.strokeStyle = ui.ink;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      glassPath(g.w, g.h, -5.5);
+      ctx.globalAlpha = 0.14;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    function paintTargets() {
+      // Only the opening levels advertise every legal target; after that the
+      // player reads the board without coaching dots.
+      if (selected < 0 || level >= 2) return;
+      geom.forEach(function (g, index) {
+        if (!g || index === selected || !canPour(selected, index)) return;
+        const x = g.x + g.w / 2;
+        const y = g.y - 7;
+        ctx.beginPath();
+        ctx.arc(x, y, 2.6, 0, TAU);
+        ctx.fillStyle = ui.ink;
+        ctx.globalAlpha = 0.8;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x, y, 6, 0, TAU);
+        ctx.globalAlpha = 0.16;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = ui.ink;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
       });
     }
 
-    function pourStream(fromIndex, toIndex, color, sourceGeometry, targetGeometry, amount, pourMs) {
-      const from = tubesEl.querySelector('[data-index="' + fromIndex + '"]');
-      const to = tubesEl.querySelector('[data-index="' + toIndex + '"]');
-      if (!from || !to) return;
-      const toGlass = to.querySelector('.water-glass') || to;
-      const a = sourceGeometry ? sourceGeometry.glass : (from.querySelector('.water-glass') || from).getBoundingClientRect();
-      const b = targetGeometry ? targetGeometry.glass : toGlass.getBoundingClientRect();
-      const targetCount = Math.min(CAP, tubes[toIndex].length);
-      const dx = b.left + b.width / 2;
-      const dy = b.bottom - 2 - (b.height - 5) * (targetCount / CAP);
-      const pourRight = dx >= a.left + a.width / 2;
-      const tilt = (pourRight ? 6 : -6) * Math.PI / 180;
-      const halfWidth = a.width / 2;
-      const localX = pourRight ? halfWidth : -halfWidth;
-      const sx = a.left + halfWidth + localX * Math.cos(tilt) + a.height * Math.sin(tilt) + (pourRight ? -1 : 1);
-      const sy = a.bottom + localX * Math.sin(tilt) - a.height * Math.cos(tilt) + 2;
-      const span = dx - sx;
-      const drop = dy - sy;
-      const sag = Math.max(8, Math.abs(span) * 0.1 + Math.max(0, drop) * 0.16);
-      const cx = sx + span * 0.62;
-      const cy = sy + drop * 0.16 + sag;
-      const d = 'M ' + sx + ' ' + sy + ' Q ' + cx + ' ' + cy + ' ' + dx + ' ' + dy;
-      const layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      layer.setAttribute('class', 'water-pour-layer');
-      layer.setAttribute('viewBox', '0 0 ' + window.innerWidth + ' ' + window.innerHeight);
-      layer.setAttribute('aria-hidden', 'true');
+    function spawnImpact(x, y, color, strength) {
+      motes.push({ kind: 'ring', x: x, y: y, r: 2, life: 0, max: 0.42, color: color.light, alpha: 0.55 });
+      const count = strength > 0.6 ? 3 : 2;
+      for (let i = 0; i < count; i += 1) {
+        const side = i % 2 === 0 ? -1 : 1;
+        motes.push({
+          kind: 'drop',
+          x: x,
+          y: y - 1,
+          vx: side * (26 + Math.random() * 68),
+          vy: -(48 + Math.random() * 92),
+          r: 1.1 + Math.random() * 1.5,
+          life: 0,
+          max: 0.45 + Math.random() * 0.2,
+          color: color.light,
+          alpha: 0.9
+        });
+      }
+      if (motes.length > 90) motes.splice(0, motes.length - 90);
+    }
 
-      const splashWidth = Math.max(5, a.width * (0.08 + amount * 0.018));
-      const impacts = Math.max(1, Math.min(4, amount));
-      const impactGap = impacts > 1 ? (pourMs * 0.38) / (impacts - 1) : 0;
-      const impactDelay = pourMs * 0.16;
-      const impactDuration = Math.max(280, Math.min(460, pourMs * 0.42));
+    function spawnBubble(x, y) {
+      motes.push({
+        kind: 'bubble',
+        x: x,
+        y: y,
+        vy: 18 + Math.random() * 26,
+        r: 1 + Math.random() * 1.8,
+        seed: Math.random() * TAU,
+        life: 0,
+        max: 0.7 + Math.random() * 0.5,
+        alpha: 0.55
+      });
+    }
 
-      for (let impact = 0; impact < impacts; impact++) {
-        const at = impactDelay + impact * impactGap;
-        const scaleFactor = 1 - impact * 0.055;
-        const splash = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
-        splash.setAttribute('class', 'water-pour-splash');
-        splash.setAttribute('cx', String(dx));
-        splash.setAttribute('cy', String(dy));
-        splash.setAttribute('rx', String(splashWidth * scaleFactor));
-        splash.setAttribute('ry', '2.4');
-        splash.setAttribute('fill', color.hex);
-        splash.style.animationDelay = Math.round(at) + 'ms';
-        splash.style.animationDuration = Math.round(impactDuration) + 'ms';
-        layer.appendChild(splash);
+    function streamWidth(index) {
+      const g = geom[index];
+      return g ? clamp(g.w / 62, 0.7, 1.35) : 1;
+    }
 
-        const ring = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
-        ring.setAttribute('class', 'water-pour-ring');
-        ring.setAttribute('cx', String(dx));
-        ring.setAttribute('cy', String(dy));
-        ring.setAttribute('rx', String(splashWidth * scaleFactor * 1.18));
-        ring.setAttribute('ry', '2.2');
-        ring.setAttribute('fill', 'none');
-        ring.setAttribute('stroke', color.light);
-        ring.setAttribute('stroke-width', '1.1');
-        ring.style.animationDelay = Math.round(at + 14) + 'ms';
-        ring.style.animationDuration = Math.round(impactDuration * 0.95) + 'ms';
-        layer.appendChild(ring);
+    function paintStream(now) {
+      if (!anim || anim.poured <= 0.001 || anim.poured >= 0.995) return;
+      const pose = poses[anim.from];
+      const target = geom[anim.to];
+      if (!pose || !pose.g || !target) return;
+      const g = pose.g;
+      const cos = Math.cos(pose.tilt);
+      const sin = Math.sin(pose.tilt);
+      const lipX = anim.sign * g.w / 2;
+      const startX = g.x + g.w / 2 + pose.tx + lipX * cos + g.h * sin;
+      const startY = g.y + g.h + lipX * sin - g.h * cos;
+      const layers = visualLayers(anim.to);
+      const depth = (layersTotal(layers) / CAP) * (target.h - 3);
+      const endX = target.x + target.w / 2;
+      const endY = target.y + target.h - depth;
+      const color = colorOf(anim.color);
+      const dx = endX - startX;
+      const dy = Math.max(8, endY - startY);
+      // Water leaves the lip downwards and bends once toward the glass below:
+      // a single control point is the parabola gravity actually draws. A
+      // target on a higher row is stylised as a rising arc, because a jet that
+      // folded back under itself read as a broken hose.
+      const rising = endY < startY - 2;
+      const controlX = startX + dx * (rising ? 0.5 : 0.18);
+      const controlY = rising ? Math.min(startY, endY) - 30 : startY + dy * 0.72;
+      const scale = streamWidth(anim.from);
+      const rate = Math.sin(Math.PI * clamp(anim.poured, 0, 1));
+      const half = (1.8 + 1.9 * rate) * scale;
+      const steps = 15;
+      const axis = [];
+      const left = [];
+      const right = [];
 
-        const drops = amount > 1 ? 2 : 1;
-        for (let dropIndex = 0; dropIndex < drops; dropIndex++) {
-          const direction = dropIndex % 2 === 0 ? -1 : 1;
-          const drop = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-          drop.setAttribute('class', 'water-pour-drop');
-          drop.setAttribute('cx', String(dx));
-          drop.setAttribute('cy', String(dy));
-          drop.setAttribute('r', String(1.2 + amount * 0.18 + impact * 0.06));
-          drop.setAttribute('fill', color.light);
-          drop.setAttribute('fill-opacity', '0.9');
-          const finalX = direction * (6 + impact * 2 + dropIndex * 3);
-          const apexY = -(5 + impact * 1.5 + dropIndex * 3) * 1.2;
-          drop.style.setProperty('--drop-x', finalX + 'px');
-          drop.style.setProperty('--drop-x-mid', (finalX * 0.7).toFixed(1) + 'px');
-          drop.style.setProperty('--drop-y-mid', apexY.toFixed(1) + 'px');
-          drop.style.animationDelay = Math.round(at + 14 + dropIndex * 18) + 'ms';
-          drop.style.animationDuration = Math.round(Math.max(300, impactDuration * 0.9)) + 'ms';
-          layer.appendChild(drop);
-        }
+      for (let i = 0; i <= steps; i += 1) {
+        const t = i / steps;
+        const mt = 1 - t;
+        const x = mt * mt * startX + 2 * mt * t * controlX + t * t * endX;
+        const y = mt * mt * startY + 2 * mt * t * controlY + t * t * endY;
+        axis.push([x, y]);
+        const tx = 2 * mt * (controlX - startX) + 2 * t * (endX - controlX);
+        const ty = 2 * mt * (controlY - startY) + 2 * t * (endY - controlY);
+        const length = Math.hypot(tx, ty) || 1;
+        const nx = -ty / length;
+        const ny = tx / length;
+        const width = half * (1 - t * 0.32) * (1 + 0.10 * Math.sin(t * 13 - now / 38));
+        left.push([x + nx * width, y + ny * width]);
+        right.push([x - nx * width, y - ny * width]);
       }
 
-      [
-        { className: 'water-stream-edge', stroke: color.deep, width: 3.4 + amount * 0.45, opacity: 0.42 },
-        { className: 'water-stream-core', stroke: color.hex, width: 1.8 + amount * 0.22, opacity: 0.95 }
-      ].forEach(function (stroke) {
-        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('class', stroke.className);
-        path.setAttribute('d', d);
-        path.setAttribute('pathLength', '1');
-        path.setAttribute('fill', 'none');
-        path.setAttribute('stroke', stroke.stroke);
-        path.setAttribute('stroke-width', String(stroke.width));
-        path.setAttribute('stroke-opacity', String(stroke.opacity));
-        path.setAttribute('stroke-linecap', 'round');
-        layer.appendChild(path);
+      ctx.beginPath();
+      ctx.moveTo(left[0][0], left[0][1]);
+      for (let i = 1; i < left.length; i += 1) ctx.lineTo(left[i][0], left[i][1]);
+      for (let i = right.length - 1; i >= 0; i -= 1) ctx.lineTo(right[i][0], right[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = color.hex;
+      ctx.globalAlpha = 0.95;
+      ctx.fill();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = color.light;
+      ctx.lineWidth = Math.max(0.8, half * 0.42);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(axis[0][0], axis[0][1]);
+      for (let i = 1; i < axis.length; i += 1) ctx.lineTo(axis[i][0], axis[i][1]);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      if (now >= anim.nextDrop) {
+        anim.nextDrop = now + 65;
+        spawnImpact(endX, endY, color, rate);
+        kick(anim.to, 0.22, 0);
+      }
+      if (now >= anim.nextBubble) {
+        anim.nextBubble = now + 105;
+        spawnBubble(target.x + target.w * (0.28 + Math.random() * 0.44), target.y + target.h - 4);
+      }
+    }
+
+    function paintBubbles() {
+      if (!anim) return;
+      const target = geom[anim.to];
+      if (!target) return;
+      const color = colorOf(anim.color);
+      ctx.save();
+      ctx.translate(target.x + target.w / 2, target.y + target.h);
+      glassPath(target.w, target.h, 2);
+      ctx.clip();
+      motes.forEach(function (mote) {
+        if (mote.kind !== 'bubble') return;
+        const life = mote.life / mote.max;
+        if (life > 0.85) return;
+        const x = mote.x - (target.x + target.w / 2);
+        const y = mote.y - (target.y + target.h);
+        ctx.globalAlpha = (1 - life) * 0.5;
+        ctx.strokeStyle = color.light;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(x, y, mote.r, 0, TAU);
+        ctx.stroke();
       });
-      layer.style.setProperty('--pour-ms', pourMs + 'ms');
-      document.body.appendChild(layer);
-      window.setTimeout(function () { layer.remove(); }, pourMs + 420);
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    function paintMotes() {
+      motes.forEach(function (mote) {
+        if (mote.kind === 'bubble') return;
+        const left = 1 - mote.life / mote.max;
+        if (left <= 0) return;
+        ctx.globalAlpha = left * (mote.alpha || 0.8);
+        if (mote.kind === 'ring') {
+          ctx.strokeStyle = mote.color;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.ellipse(mote.x, mote.y, mote.r, mote.r * 0.34, 0, 0, TAU);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = mote.color;
+          ctx.beginPath();
+          ctx.arc(mote.x, mote.y, mote.r * left, 0, TAU);
+          ctx.fill();
+        }
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function draw(now) {
+      if (!ctx || !boardW || !geom.length) return;
+      ctx.clearRect(0, 0, boardW, boardH);
+      const order = [];
+      for (let i = 0; i < geom.length; i += 1) {
+        if (!anim || i !== anim.from) order.push(i);
+      }
+      if (anim) order.push(anim.from);
+      order.forEach(paintTube);
+      if (anim) {
+        paintStream(now);
+        paintBubbles();
+      }
+      paintMotes();
+      paintTargets();
+      if (selected >= 0 && !anim) paintSelection();
+    }
+
+    function startPour(fromIndex, toIndex, colorIndex, amount, sourceBefore, destBefore) {
+      if (!ctx) {
+        syncFills();
+        return;
+      }
+      readPalette();
+      measure();
+      const from = geom[fromIndex];
+      const to = geom[toIndex];
+      if (ui.reduced || !from || !to) {
+        syncFills();
+        return;
+      }
+      cancelPour();
+      const sign = (to.x + to.w / 2) >= (from.x + from.w / 2) ? 1 : -1;
+      anim = {
+        from: fromIndex,
+        to: toIndex,
+        color: colorIndex,
+        amount: amount,
+        source: sourceBefore,
+        dest: destBefore,
+        sign: sign,
+        maxTilt: pourTilt(Math.max(1, sourceBefore.length - amount), from.w - 3, from.h - 3, sign),
+        elapsed: 0,
+        flow: 0.40 + amount * 0.14,
+        poured: 0,
+        tilt: 0,
+        move: 0,
+        nextDrop: 0,
+        nextBubble: 0
+      };
+      busy = true;
+      root.classList.add('is-pouring');
+      kick(fromIndex, -2.4, sign);
+      startLoop();
+    }
+
+    function stepPour(dt) {
+      if (!anim) return;
+      const delay = 0.13;
+      const tipEnd = delay + 0.22;
+      const flowEnd = tipEnd + anim.flow;
+      const end = flowEnd + 0.26;
+      anim.elapsed += dt;
+      const tip = anim.elapsed <= delay ? 0 : ease((anim.elapsed - delay) / (tipEnd - delay));
+      const back = anim.elapsed <= flowEnd ? 0 : ease((anim.elapsed - flowEnd) / (end - flowEnd));
+      anim.poured = anim.elapsed <= tipEnd ? 0 : ease((anim.elapsed - tipEnd) / anim.flow);
+      anim.tilt = anim.maxTilt * tip * (1 - back);
+      anim.move = tip * (1 - back);
+      if (anim.elapsed >= end) finishPour();
+    }
+
+    function finishPour() {
+      if (!anim) return;
+      const done = anim;
+      anim = null;
+      root.classList.remove('is-pouring');
+      busy = false;
+      kick(done.to, 3.4, 0);
+      kick(done.from, 1.6, 0);
+      render();
+      startLoop();
+    }
+
+    function cancelPour() {
+      busy = false;
+      if (!anim) return;
+      anim = null;
+      root.classList.remove('is-pouring');
+      syncFills();
+    }
+
+    function stepMotes(dt) {
+      for (let i = motes.length - 1; i >= 0; i -= 1) {
+        const mote = motes[i];
+        mote.life += dt;
+        if (mote.life >= mote.max) {
+          motes.splice(i, 1);
+          continue;
+        }
+        if (mote.kind === 'drop') {
+          mote.vy += GRAVITY * dt;
+          mote.x += mote.vx * dt;
+          mote.y += mote.vy * dt;
+        } else if (mote.kind === 'ring') {
+          mote.r += 46 * dt;
+        } else {
+          mote.y -= mote.vy * dt;
+          mote.x += Math.sin(mote.life * 7 + mote.seed) * 9 * dt;
+        }
+      }
+    }
+
+    function step(dt) {
+      let active = false;
+      if (anim) {
+        stepPour(dt);
+        active = true;
+      }
+      for (let i = 0; i < waves.length; i += 1) {
+        const wave = waves[i];
+        let energy = 0;
+        for (let j = 0; j < RIPPLE; j += 1) {
+          const left = j > 0 ? wave.eta[j - 1] : wave.eta[j];
+          const right = j < RIPPLE - 1 ? wave.eta[j + 1] : wave.eta[j];
+          const spread = (left + right - 2 * wave.eta[j]) * 52;
+          wave.vel[j] += (-118 * wave.eta[j] - 6.2 * wave.vel[j] + spread) * dt;
+        }
+        for (let j = 0; j < RIPPLE; j += 1) {
+          wave.eta[j] = clamp(wave.eta[j] + wave.vel[j] * dt, -4.5, 4.5);
+          energy = Math.max(energy, Math.abs(wave.eta[j]), Math.abs(wave.vel[j]) * 0.05);
+        }
+        if (energy > 0.02) active = true;
+      }
+      for (let i = 0; i < wobble.length; i += 1) {
+        if (wobble[i] > 0) {
+          wobble[i] = Math.max(0, wobble[i] - dt);
+          active = true;
+        }
+      }
+      if (motes.length) {
+        stepMotes(dt);
+        active = true;
+      }
+      return active;
+    }
+
+    function frame(now) {
+      raf = 0;
+      const dt = lastFrame ? Math.min(0.033, (now - lastFrame) / 1000) : 0.016;
+      lastFrame = now;
+      const active = step(dt);
+      draw(now);
+      if (active) raf = window.requestAnimationFrame(frame);
+      else lastFrame = 0;
+    }
+
+    function startLoop() {
+      if (!raf && ctx) raf = window.requestAnimationFrame(frame);
     }
 
     function chooseTube(index) {
@@ -1822,14 +2402,14 @@
           return;
         }
         selected = index;
-        render([]);
+        render();
         coachEvent('water', 'select');
         status('Now choose a tube with room on top.', 2600);
         return;
       }
       if (selected === index) {
         selected = -1;
-        render([]);
+        render();
         status('Selection cleared.', 1400);
         return;
       }
@@ -1840,61 +2420,19 @@
       }
       const sourceIndex = selected;
       const colorIndex = tubes[sourceIndex][tubes[sourceIndex].length - 1];
-      const pouredColor = colorOf(colorIndex);
-      history.push({ tubes: cloneTubes(tubes), moves: moves });
       const source = tubes[sourceIndex];
       const destination = tubes[index];
-      const destinationBefore = destination.length;
+      const sourceBefore = source.slice();
+      const destinationBefore = destination.slice();
+      history.push({ tubes: cloneTubes(tubes), moves: moves });
       destination.push.apply(destination, source.splice(source.length - amount, amount));
       moves += 1;
       selected = -1;
       solved = isSorted(tubes);
       coachEvent('water', 'pour', { moves: moves });
       saveState();
-      render([sourceIndex, index]);
-      const sourceEl = tubesEl.querySelector('[data-index="' + sourceIndex + '"]');
-      const targetEl = tubesEl.querySelector('[data-index="' + index + '"]');
-      const sourceGlass = sourceEl ? sourceEl.querySelector('.water-glass') : null;
-      const sourceGeometry = cachedTubeGeometry(sourceIndex);
-      const targetGeometry = cachedTubeGeometry(index);
-      const pourMs = amount === 1 ? 360 : Math.min(1000, 340 + amount * 170);
-      let drain = null;
-      if (sourceEl) {
-        sourceEl.style.setProperty('--pour-ms', pourMs + 'ms');
-        if (sourceGlass) {
-          const remainingTop = tubes[sourceIndex].length
-            ? colorOf(tubes[sourceIndex][tubes[sourceIndex].length - 1])
-            : null;
-          drain = document.createElement('span');
-          drain.className = 'water-drain';
-          drain.style.setProperty('--drain', pouredColor.hex);
-          drain.style.setProperty('--drain-deep', pouredColor.deep);
-          drain.style.setProperty('--poured', String(amount));
-          drain.style.setProperty('--fill', String(tubes[sourceIndex].length));
-          if (remainingTop) drain.style.setProperty('--drain-below', remainingTop.hex);
-          sourceGlass.insertBefore(drain, sourceGlass.querySelector('.water-shine'));
-        }
-        sourceEl.classList.add('is-pouring');
-      }
-      if (targetEl) {
-        targetEl.style.setProperty('--before-fill', String(destinationBefore));
-        targetEl.style.setProperty('--pour-ms', pourMs + 'ms');
-        targetEl.classList.add('is-receiving');
-      }
-      const sourceRect = sourceGeometry ? sourceGeometry.tube : null;
-      const targetRect = targetGeometry ? targetGeometry.tube : null;
-      if (sourceEl && sourceRect && targetRect) {
-        sourceEl.style.setProperty('--pour-tilt',
-          (targetRect.left + targetRect.width / 2 >= sourceRect.left + sourceRect.width / 2 ? 6 : -6) + 'deg');
-      }
-      pourStream(sourceIndex, index, pouredColor, sourceGeometry, targetGeometry, amount, pourMs);
-      busy = true;
-      window.setTimeout(function () {
-        busy = false;
-        if (sourceEl) sourceEl.classList.remove('is-pouring');
-        if (targetEl) targetEl.classList.remove('is-receiving');
-        if (drain) drain.remove();
-      }, pourMs + 50);
+      startPour(sourceIndex, index, colorIndex, amount, sourceBefore, destinationBefore);
+      render();
       if (solved) {
         if (window.MergeCoach) window.MergeCoach.complete('water');
         if (dailyActive && window.SixfoldDaily) window.SixfoldDaily.complete('water', null, dailyDate);
@@ -1917,6 +2455,7 @@
 
     function loadLevel(index, message) {
       cancelAutoNext();
+      cancelPour();
       level = ((index % LEVELS.length) + LEVELS.length) % LEVELS.length;
       tubes = cloneTubes(LEVELS[level].tubes);
       moves = 0;
@@ -1932,6 +2471,7 @@
     }
 
     function restore() {
+      cancelPour();
       const saved = load(STATE_KEY, null);
       const savedLevel = saved && Number.isInteger(saved.level) ? LEVELS[saved.level] : null;
       if (savedLevel && Array.isArray(saved.tubes) &&
@@ -1961,6 +2501,7 @@
         status('Nothing to undo yet.', 1700);
         return;
       }
+      cancelPour();
       const previous = history.pop();
       tubes = cloneTubes(previous.tubes);
       moves = previous.moves;
@@ -2045,13 +2586,19 @@
       if (current !== 'water') return;
       render();
     });
-    window.addEventListener('resize', function () {
+    // The glass outline is painted, so a contrast change has to repaint it.
+    window.addEventListener('sixfold:settings', function () {
+      if (current !== 'water') return;
       render();
-      window.requestAnimationFrame(measureTubeGeometry);
+    });
+    window.addEventListener('resize', function () {
+      if (current !== 'water') return;
+      render();
     });
 
     function startDaily(seed, dateKey) {
       if (!window.SixfoldDaily) return;
+      cancelPour();
       dailyActive = true;
       dailyDate = dateKey || '';
       const day = Number(String(dateKey).slice(-2)) || 1;
@@ -2080,12 +2627,12 @@
       title: title,
       activate: function () {
         render();
-        window.requestAnimationFrame(measureTubeGeometry);
         if (solved) scheduleAutoNext(nextBtn, nextLevel);
         else cancelAutoNext();
       },
       deactivate: function () {
         cancelAutoNext();
+        cancelPour();
         if (dailyActive) endDaily();
         else saveState();
       },
@@ -2096,519 +2643,6 @@
       },
       startDaily: startDaily,
       endDaily: endDaily
-    };
-  })();
-
-  /* ======================================================================
-     Sudoku
-     ====================================================================== */
-
-  games.sudoku = {
-    title: $('sudoku-title'),
-    activate: function () {
-      if (window.SixfoldSudoku) window.SixfoldSudoku.activate();
-    },
-    deactivate: function () {
-      if (window.SixfoldSudoku) window.SixfoldSudoku.deactivate();
-    },
-    reset: function () {
-      if (window.SixfoldSudoku) window.SixfoldSudoku.reset();
-    }
-  };
-
-  /* ======================================================================
-     Tic Tac Toe
-     ====================================================================== */
-
-  (function ticTacToe() {
-    const root = screens.ttt;
-    if (!root) return;
-    const boardEl = $('ttt-board');
-    const statusEl = $('ttt-status');
-    const resultEl = $('ttt-result');
-    const resultTitle = $('ttt-result-title');
-    const resultCopy = $('ttt-result-copy');
-    const againBtn = $('ttt-again');
-    const newBtn = $('ttt-new');
-    const difficultyEl = $('ttt-difficulty');
-    const winsEl = $('ttt-wins');
-    const drawsEl = $('ttt-draws');
-    const lossesEl = $('ttt-losses');
-    const winsLabel = $('ttt-wins-label');
-    const drawsLabel = $('ttt-draws-label');
-    const lossesLabel = $('ttt-losses-label');
-    const tagEl = $('ttt-tag');
-    const subEl = $('ttt-sub');
-    const noteEl = $('ttt-note');
-    const title = $('ttt-title');
-    const STATS_KEY = 'merge-games.ttt.stats.v2';
-    const TWO_STATS_KEY = 'merge-games.ttt.two.v2';
-    const DIFFICULTY_KEY = 'merge-games.ttt.difficulty.v2';
-    const MODE_KEY = 'merge-games.ttt.mode.v1';
-    const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
-    const AI_STYLES = {
-      easy: { note: 'Easy computer: loose and forgiving.', status: 'Loose and forgiving.' },
-      sharp: { note: 'Sharp computer: takes wins and blocks.', status: 'Takes wins and blocks.' },
-      perfect: { note: 'Perfect computer: never misses.', status: 'Never misses.' }
-    };
-    const savedStats = load(STATS_KEY, null);
-    const savedTwoStats = load(TWO_STATS_KEY, null);
-    const savedDifficulty = load(DIFFICULTY_KEY, null);
-    const savedMode = load(MODE_KEY, null);
-    let stats = {
-      wins: savedStats && Number.isInteger(savedStats.wins) ? savedStats.wins : 0,
-      draws: savedStats && Number.isInteger(savedStats.draws) ? savedStats.draws : 0,
-      losses: savedStats && Number.isInteger(savedStats.losses) ? savedStats.losses : 0
-    };
-    let twoStats = {
-      x: savedTwoStats && Number.isInteger(savedTwoStats.x) ? savedTwoStats.x : 0,
-      draws: savedTwoStats && Number.isInteger(savedTwoStats.draws) ? savedTwoStats.draws : 0,
-      o: savedTwoStats && Number.isInteger(savedTwoStats.o) ? savedTwoStats.o : 0
-    };
-    let mode = savedMode && savedMode.mode === 'two' ? 'two' : 'computer';
-    let difficulty = savedDifficulty && ['easy', 'sharp', 'perfect'].indexOf(savedDifficulty.difficulty) !== -1
-      ? savedDifficulty.difficulty : 'sharp';
-    let dailyActive = false;
-    let dailyDate = '';
-    let dailySeed = '';
-    let normalMode = mode;
-    let normalDifficulty = difficulty;
-    let aiRandom = Math.random;
-    let board = Array(9).fill('');
-    let turn = 'X';
-    let over = false;
-    let winner = '';
-    let winLine = null;
-    let thinking = false;
-    let aiTimer = 0;
-    const cells = [];
-
-    function saveStats() {
-      save(STATS_KEY, stats);
-    }
-
-    function saveDifficulty() {
-      save(DIFFICULTY_KEY, { difficulty: difficulty });
-    }
-
-    function saveTwoStats() {
-      save(TWO_STATS_KEY, twoStats);
-    }
-
-    function saveMode() {
-      save(MODE_KEY, { mode: mode });
-    }
-
-    function status(message) {
-      if (statusEl) statusEl.textContent = message;
-    }
-
-    function findWinner(state) {
-      for (let i = 0; i < LINES.length; i += 1) {
-        const [a, b, c] = LINES[i];
-        if (state[a] && state[a] === state[b] && state[a] === state[c]) {
-          return { mark: state[a], line: LINES[i] };
-        }
-      }
-      return null;
-    }
-
-    function full(state) {
-      return state.every(function (cell) { return cell !== ''; });
-    }
-
-    function render() {
-      if (!boardEl) return;
-      const shown = mode === 'two' ? twoStats : stats;
-      if (winsEl) winsEl.textContent = String(mode === 'two' ? shown.x : shown.wins);
-      if (drawsEl) drawsEl.textContent = String(shown.draws);
-      if (lossesEl) lossesEl.textContent = String(mode === 'two' ? shown.o : shown.losses);
-      if (winsLabel) winsLabel.textContent = mode === 'two' ? 'X wins' : 'Wins';
-      if (drawsLabel) drawsLabel.textContent = 'Draws';
-      if (lossesLabel) lossesLabel.textContent = mode === 'two' ? 'O wins' : 'Losses';
-      if (tagEl) tagEl.textContent = mode === 'two'
-        ? 'Two players · one phone'
-        : 'You are X · ' + difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
-      if (subEl) subEl.textContent = mode === 'two' ? 'Take turns. X starts.' : 'Beat the computer to three in a row.';
-      if (noteEl) noteEl.textContent = mode === 'two'
-        ? 'X and O take turns. Tap a level to play the computer.'
-        : AI_STYLES[difficulty].note;
-      if (difficultyEl) {
-        Array.from(difficultyEl.querySelectorAll('[data-ttt-difficulty]')).forEach(function (button) {
-          button.setAttribute('aria-pressed', mode === 'computer' && button.dataset.tttDifficulty === difficulty ? 'true' : 'false');
-          button.classList.toggle('is-inactive', mode === 'two');
-        });
-        Array.from(difficultyEl.querySelectorAll('[data-ttt-mode]')).forEach(function (button) {
-          button.setAttribute('aria-pressed', button.dataset.tttMode === mode ? 'true' : 'false');
-        });
-      }
-      cells.forEach(function (cell, index) {
-        const mark = board[index];
-        cell.textContent = mark;
-        cell.disabled = Boolean(mark) || over || thinking;
-        cell.className = 'ttt-cell' +
-          (mark === 'X' ? ' is-x' : mark === 'O' ? ' is-o' : '') +
-          (winLine && winLine.indexOf(index) !== -1 ? ' is-win' : '');
-        const row = Math.floor(index / 3) + 1;
-        const col = (index % 3) + 1;
-        cell.setAttribute('aria-label', 'Row ' + row + ', column ' + col + ', ' + (mark || 'empty'));
-      });
-      drawStrike();
-      if (resultEl) resultEl.hidden = !over;
-      if (over) {
-        if (resultTitle) {
-          resultTitle.textContent = mode === 'two'
-            ? (winner === 'X' ? 'X wins.' : winner === 'O' ? 'O wins.' : 'A draw.')
-            : (winner === 'X' ? 'You win.' : winner === 'O' ? 'Computer wins.' : 'A draw.');
-        }
-        if (resultCopy) resultCopy.textContent = winner ? 'Three in a row.' : 'Every square filled. Nothing wasted.';
-      }
-      if (statusEl) statusEl.hidden = over;
-    }
-
-    // The document calls for a strike-through line across the winning triplet.
-    // The board is a square 3 x 3 grid, so the eight lines can be drawn from the
-    // cell centres in percentage space and stay aligned at every board size.
-    function drawStrike() {
-      if (!boardEl) return;
-      const previous = boardEl.querySelector('.ttt-strike');
-      if (previous) previous.remove();
-      if (!over || !winLine) return;
-      const first = winLine[0];
-      const last = winLine[2];
-      const x1 = ((first % 3) * 2 + 1) / 6 * 100;
-      const y1 = (Math.floor(first / 3) * 2 + 1) / 6 * 100;
-      const x2 = ((last % 3) * 2 + 1) / 6 * 100;
-      const y2 = (Math.floor(last / 3) * 2 + 1) / 6 * 100;
-      const strike = document.createElement('span');
-      strike.className = 'ttt-strike';
-      strike.setAttribute('aria-hidden', 'true');
-      strike.style.left = x1 + '%';
-      strike.style.top = y1 + '%';
-      strike.style.width = Math.hypot(x2 - x1, y2 - y1) + '%';
-      strike.style.transform = 'rotate(' + (Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI) + 'deg)';
-      boardEl.appendChild(strike);
-    }
-
-    function finish(mark, line) {
-      over = true;
-      winner = mark;
-      if (window.MergeCoach) window.MergeCoach.complete('ttt');
-      if (dailyActive && mode === 'computer' && mark === 'X' && window.SixfoldDaily) {
-        window.SixfoldDaily.complete('ttt', { difficulty: difficulty }, dailyDate);
-      }
-      winLine = line;
-      if (mode === 'two') {
-        if (mark === 'X') twoStats.x += 1;
-        else if (mark === 'O') twoStats.o += 1;
-        else twoStats.draws += 1;
-        saveTwoStats();
-      } else {
-        if (mark === 'X') stats.wins += 1;
-        else if (mark === 'O') stats.losses += 1;
-        else stats.draws += 1;
-        saveStats();
-      }
-      status(mode === 'two'
-        ? (mark ? mark + ' wins this round.' : 'A draw. Every square filled.')
-        : (mark === 'X' ? 'You win. Three in a row.' : mark === 'O' ? 'Computer wins this round.' : 'A draw. Every square filled.'));
-      render();
-      const playerWin = Boolean(mark) && (mode === 'two' || mark === 'X');
-      const winCard = resultCopy && resultCopy.closest('.play-win');
-      if (playerWin) {
-        if (window.MergeHaptics) window.MergeHaptics.win();
-        if (window.MergeCelebrate) {
-          window.MergeCelebrate.win(winCard, {
-            stamp: mode === 'two' ? mark + ' WINS' : 'THREE IN A ROW'
-          });
-        }
-      } else {
-        // A draw or a loss ends the round too, and used to end it silently.
-        if (window.MergeHaptics) window.MergeHaptics.over();
-        if (window.MergeCelebrate) window.MergeCelebrate.clear(winCard);
-      }
-      if (againBtn) againBtn.focus({ preventScroll: true });
-      scheduleAutoNext(againBtn, newRound);
-    }
-
-    function finishDraw() {
-      finish('', null);
-    }
-
-    function applyMove(index, mark) {
-      if (board[index] || over) return;
-      board[index] = mark;
-      // Each square that lands gets the same short tick as a keypress in the
-      // other games. The computer's reply stays silent: it is not a move the
-      // player made.
-      if ((mark === 'X' || mode === 'two') && window.MergeHaptics && window.MergeHaptics.tap) {
-        window.MergeHaptics.tap();
-      }
-      if (mark === 'X') coachEvent('ttt', 'xmove', { index: index, moves: board.filter(Boolean).length });
-      else coachEvent('ttt', 'reply', { index: index });
-      const result = findWinner(board);
-      if (result) {
-        finish(result.mark, result.line);
-        return;
-      }
-      if (full(board)) {
-        finishDraw();
-        return;
-      }
-      turn = mark === 'X' ? 'O' : 'X';
-      thinking = false;
-      render();
-      if (mode === 'computer') {
-        if (turn === 'O') {
-          status('Computer is thinking…');
-          scheduleAI();
-        } else {
-          status('Your move. You are X.');
-        }
-      } else {
-        status(turn === 'X' ? "X's move." : "O's move.");
-      }
-    }
-
-    function randomMove(state) {
-      const empty = [];
-      state.forEach(function (mark, index) { if (!mark) empty.push(index); });
-      return empty.length ? empty[Math.floor(aiRandom() * empty.length)] : null;
-    }
-
-    function winningMove(state, mark) {
-      for (let i = 0; i < 9; i += 1) {
-        if (state[i]) continue;
-        state[i] = mark;
-        const result = findWinner(state);
-        state[i] = '';
-        if (result) return i;
-      }
-      return null;
-    }
-
-    function minimax(state, isMax, depth, alpha, beta) {
-      const result = findWinner(state);
-      if (result) return result.mark === 'O' ? 10 - depth : depth - 10;
-      if (full(state)) return 0;
-      let best = isMax ? -Infinity : Infinity;
-      for (let i = 0; i < 9; i += 1) {
-        if (state[i]) continue;
-        state[i] = isMax ? 'O' : 'X';
-        const score = minimax(state, !isMax, depth + 1, alpha, beta);
-        state[i] = '';
-        if (isMax) {
-          best = Math.max(best, score);
-          alpha = Math.max(alpha, score);
-        } else {
-          best = Math.min(best, score);
-          beta = Math.min(beta, score);
-        }
-        if (beta <= alpha) break;
-      }
-      return best;
-    }
-
-    function chooseMove() {
-      if (difficulty === 'easy') {
-        // Easy mostly plays the first square it likes. It can take a win now
-        // and then, but it does not look for a block.
-        if (aiRandom() < 0.22) {
-          const win = winningMove(board.slice(), 'O');
-          if (win !== null) return win;
-        }
-        return randomMove(board);
-      }
-      if (difficulty === 'sharp') {
-        const win = winningMove(board.slice(), 'O');
-        if (win !== null) return win;
-        const block = winningMove(board.slice(), 'X');
-        if (block !== null) return block;
-        // Sharp takes the middle or a corner, with the occasional human-like
-        // lapse onto a side so every round does not follow the same script.
-        if (aiRandom() < 0.12) return randomMove(board);
-        const strong = [];
-        if (!board[4]) strong.push(4);
-        [0, 2, 6, 8].forEach(function (index) { if (!board[index]) strong.push(index); });
-        if (strong.length) return strong[Math.floor(aiRandom() * strong.length)];
-        return randomMove(board);
-      }
-      // Perfect play can still vary: choose randomly between equally optimal
-      // moves, so the board does not follow the same script every round.
-      let bestScore = -Infinity;
-      let bestMoves = [];
-      for (let i = 0; i < 9; i += 1) {
-        if (board[i]) continue;
-        board[i] = 'O';
-        const score = minimax(board, false, 1, -Infinity, Infinity);
-        board[i] = '';
-        if (score > bestScore) {
-          bestScore = score;
-          bestMoves = [i];
-        } else if (score === bestScore) {
-          bestMoves.push(i);
-        }
-      }
-      return bestMoves.length ? bestMoves[Math.floor(aiRandom() * bestMoves.length)] : null;
-    }
-
-    function scheduleAI() {
-      if (mode !== 'computer') return;
-      window.clearTimeout(aiTimer);
-      thinking = true;
-      render();
-      aiTimer = window.setTimeout(function () {
-        if (current !== 'ttt' || over) return;
-        thinking = false;
-        const move = chooseMove();
-        if (move === null) return;
-        applyMove(move, 'O');
-      }, 320);
-    }
-
-    function newRound() {
-      cancelAutoNext();
-      window.clearTimeout(aiTimer);
-      if (dailyActive && window.SixfoldDaily) {
-        aiRandom = window.SixfoldDaily.seededRandom(dailySeed + '|round');
-      }
-      board = Array(9).fill('');
-      turn = 'X';
-      over = false;
-      winner = '';
-      winLine = null;
-      thinking = false;
-      render();
-      status(dailyActive
-        ? 'Daily Sixfold. Your move. You are X.'
-        : mode === 'two' ? "X's move." : 'Your move. You are X.');
-    }
-
-    function makeBoard() {
-      if (!boardEl) return;
-      boardEl.innerHTML = '';
-      for (let i = 0; i < 9; i += 1) {
-        const cell = document.createElement('button');
-        cell.type = 'button';
-        cell.className = 'ttt-cell';
-        cell.dataset.index = String(i);
-        cell.addEventListener('click', function () {
-          if (over || thinking || board[i]) return;
-          if (mode === 'two') applyMove(i, turn);
-          else if (turn === 'X') applyMove(i, 'X');
-        });
-        boardEl.appendChild(cell);
-        cells.push(cell);
-      }
-    }
-
-    if (difficultyEl) {
-      difficultyEl.addEventListener('click', function (event) {
-        const twoPlayer = event.target.closest('[data-ttt-mode="two"]');
-        if (twoPlayer) {
-          mode = 'two';
-          saveMode();
-          newRound();
-          status('Two players. X starts.');
-          return;
-        }
-        const button = event.target.closest('[data-ttt-difficulty]');
-        if (!button) return;
-        if (mode !== 'computer') {
-          mode = 'computer';
-          saveMode();
-        }
-        difficulty = button.dataset.tttDifficulty;
-        saveDifficulty();
-        newRound();
-        status('New round. ' + AI_STYLES[difficulty].status);
-      });
-    }
-    againBtn.addEventListener('click', newRound);
-    newBtn.addEventListener('click', newRound);
-
-    const shareBtn = $('ttt-share');
-    if (shareBtn) {
-      shareBtn.addEventListener('click', function () {
-        const level = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
-        const copy = mode === 'two'
-          ? (winner ? winner + ' won a two-player round of Tic Tac Toe on one phone.' : 'Our two-player Tic Tac Toe round ended in a draw.')
-          : winner === 'X'
-            ? 'I beat the ' + level + ' computer at Tic Tac Toe.'
-            : winner === 'O'
-              ? 'The ' + level + ' computer got me at Tic Tac Toe.'
-              : 'I drew against the ' + level + ' computer at Tic Tac Toe.';
-        const isTwo = mode === 'two';
-        const draws = isTwo ? twoStats.draws : stats.draws;
-        shareResult('Tic Tac Toe', copy, {
-          game: 'Tic Tac Toe', number: '03', kind: 'CLASSIC',
-          title: winner ? (isTwo ? winner + ' wins' : winner === 'X' ? 'You win' : 'Computer wins') : 'A draw',
-          score: isTwo ? (twoStats.x + '–' + twoStats.o) : (stats.wins + '–' + stats.losses),
-          label: isTwo ? 'X – O' : 'WINS – LOSSES',
-          meta: [isTwo ? '2 players' : level],
-          accent: shareAccent('#e3b94a')
-        });
-      });
-    }
-
-    function startDaily(seed, dateKey) {
-      if (!window.SixfoldDaily) return;
-      if (!dailyActive) {
-        normalMode = mode;
-        normalDifficulty = difficulty;
-      }
-      dailyActive = true;
-      dailyDate = dateKey || '';
-      dailySeed = seed;
-      mode = 'computer';
-      const day = Number(String(dateKey).slice(-2)) || 1;
-      difficulty = day % 3 === 0 ? 'perfect' : day % 3 === 1 ? 'sharp' : 'easy';
-      aiRandom = window.SixfoldDaily.seededRandom(seed + '|round');
-      newRound();
-      status('Daily Sixfold. Beat the seeded ' + difficulty + ' computer.');
-    }
-
-    function endDaily() {
-      if (!dailyActive) return;
-      dailyActive = false;
-      dailyDate = '';
-      aiRandom = Math.random;
-      mode = normalMode;
-      difficulty = normalDifficulty;
-      newRound();
-    }
-
-    makeBoard();
-    newRound();
-
-    games.ttt = {
-      title: title,
-      activate: function () {
-        render();
-        if (over) {
-          scheduleAutoNext(againBtn, newRound);
-        } else if (mode === 'computer' && turn === 'O') scheduleAI();
-        else cancelAutoNext();
-      },
-      deactivate: function () {
-        cancelAutoNext();
-        window.clearTimeout(aiTimer);
-        thinking = false;
-        if (dailyActive) endDaily();
-        render();
-      },
-      startDaily: startDaily,
-      endDaily: endDaily,
-      reset: function () {
-        stats = { wins: 0, draws: 0, losses: 0 };
-        twoStats = { x: 0, draws: 0, o: 0 };
-        try {
-          localStorage.removeItem(STATS_KEY);
-          localStorage.removeItem(TWO_STATS_KEY);
-        } catch (err) {}
-        newRound();
-        status('Record reset. New round.');
-      }
     };
   })();
 
