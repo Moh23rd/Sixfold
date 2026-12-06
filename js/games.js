@@ -2286,7 +2286,11 @@
         }
       }
       const scale = ctx.getTransform().a || 1;
-      const sprites = [];
+      const rects = [];
+      let left = canvas.width;
+      let top = canvas.height;
+      let right = 0;
+      let bottom = 0;
       for (let i = 0; i < geom.length; i += 1) {
         if (i === fromIndex || i === toIndex) continue;
         const g = geom[i];
@@ -2297,13 +2301,25 @@
         const width = Math.min(canvas.width, Math.ceil((g.x + g.w + margin) * scale)) - x;
         const height = Math.min(canvas.height, Math.ceil((g.y + g.h + margin) * scale)) - y;
         if (width < 4 || height < 4) continue;
-        const sprite = document.createElement('canvas');
-        sprite.width = width;
-        sprite.height = height;
-        sprite.getContext('2d').drawImage(canvas, x, y, width, height, 0, 0, width, height);
-        sprites.push({ canvas: sprite, x: x, y: y });
+        rects.push({ x: x, y: y, w: width, h: height });
+        if (x < left) left = x;
+        if (y < top) top = y;
+        if (x + width > right) right = x + width;
+        if (y + height > bottom) bottom = y + height;
       }
-      if (sprites.length) tubeSprites = sprites;
+      if (!rects.length) return;
+      /* One copy for the whole patch. Drawing each glass into its own canvas
+         pulled the live surface back once per glass, and every readback waited
+         on the renderer, so the pour began after three stalls. The copy is made
+         at device scale and each rect is blitted back at the same integer
+         pixels, so the still glasses stay bit for bit identical. */
+      const sheet = document.createElement('canvas');
+      sheet.width = right - left;
+      sheet.height = bottom - top;
+      sheet.getContext('2d').drawImage(canvas, left, top, sheet.width, sheet.height, 0, 0, sheet.width, sheet.height);
+      tubeSprites = rects.map(function (rect) {
+        return { canvas: sheet, sx: rect.x - left, sy: rect.y - top, x: rect.x, y: rect.y, w: rect.w, h: rect.h };
+      });
     }
 
     function draw(now) {
@@ -2314,7 +2330,7 @@
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         for (let i = 0; i < tubeSprites.length; i += 1) {
           const sprite = tubeSprites[i];
-          ctx.drawImage(sprite.canvas, sprite.x, sprite.y);
+          ctx.drawImage(sprite.canvas, sprite.sx, sprite.sy, sprite.w, sprite.h, sprite.x, sprite.y, sprite.w, sprite.h);
         }
         ctx.restore();
         paintTube(anim.to);
