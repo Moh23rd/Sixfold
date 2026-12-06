@@ -953,6 +953,47 @@ html[data-theme="dark"] .water-glass {
   animation: targetPulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+/* Chromium 109 rejects every declaration that mixes colours: the glass lost its
+   border and tint, and the selected and target states their ring. Paint those
+   from the flat palette on an engine without the mix; newer engines never read
+   this block. A 1px solid ring covers about the same area as the 3px 26% one. */
+@supports not (background: color-mix(in srgb, red 50%, transparent)) {
+  .water-glass {
+    border-style: solid;
+    border-width: 1.5px;
+    border-top-width: 3px;
+    border-color: rgba(59, 56, 51, 0.3);
+    background:
+      linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.02) 38%, rgba(255, 255, 255, 0.14)),
+      rgba(255, 255, 255, 0.28);
+  }
+
+  html[data-theme="dark"] .water-glass {
+    border-color: rgba(241, 234, 224, 0.3);
+    background:
+      linear-gradient(90deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.01) 38%, rgba(255, 255, 255, 0.05)),
+      rgba(255, 255, 255, 0.018);
+  }
+
+  .water-tube.is-selected .water-glass {
+    border-color: var(--t64);
+    box-shadow:
+      0 0 0 1px var(--t64),
+      0 18px 24px -18px rgba(0, 0, 0, 0.65);
+  }
+
+  .water-tube.is-target .water-glass {
+    border-color: var(--t64);
+    box-shadow:
+      0 0 0 1px var(--t64),
+      0 8px 18px -10px rgba(0, 0, 0, 0.4);
+  }
+
+  .water-tube.is-target::after {
+    box-shadow: 0 0 0 1px var(--t64);
+  }
+}
+
 .water-board.is-animating,
 .water-board.is-corking { overflow: visible; }
 
