@@ -15,6 +15,7 @@ const WHATS_NEW_ITEMS = [
   'Arrange the hub: hold a cover and drag it, and the six stay where you put them.',
   'Hub edges are properly blurred again, with a soft ramp instead of a hard band.',
   'A full-bleed Android icon, so the launcher mask no longer squashes the mark.',
+  'Water Sort: smooth GPU pours, a cork on every full tube, and all four bands on older Android WebViews.',
   'Two ways to play: the installable web app and the direct Android APK — both on 6.1.'
 ];
 

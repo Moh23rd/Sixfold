@@ -92,6 +92,7 @@
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "مستويات إكس-أو التي تردّ: السهل يسدّ، والحاد يبني تهديدين، والمثالي ينوّع حركاته الجيدة.",
     "Your badges page counts every round you play, not only the daily ones.": "صفحة الأوسمة تحسب كل جولة تلعبها، لا الجولات اليومية فقط.",
     "A full-bleed Android icon, so the launcher mask no longer squashes the mark.": "أيقونة أندرويد تملأ اللوحة، فلم يعد قناع المشغّل يسحق العلامة.",
+    "Water Sort: smooth GPU pours, a cork on every full tube, and all four bands on older Android WebViews.": "Water Sort: سكب سلس على وحدة الرسوم، وفلينة على كل أنبوب ممتلئ، والشرائط الأربعة تظهر على WebView القديمة في Android.",
     "Two ways to play: the installable web app and the direct Android APK — both on 6.1.": "طريقتان للعب: تطبيق الويب القابل للتثبيت وملف APK المباشر لأندرويد — كلاهما من الإصدار نفسه.",
     "Daily Gauntlet: play all six daily challenges in one run, leave and resume at any round, and keep one finish time.": "سباق الست اليومي: العب التحديات اليومية الستة في جولة واحدة، واخرج واستأنف من أي جولة، مع وقت إنهاء واحد.",
     "A local profile on the badges page: daily and replay counts, bests, and every finished Gauntlet — stored on this device.": "ملف شخصي محلي في صفحة الشارات: عدد المحاولات اليومية وإعادات اللعب، وأفضل النتائج، وكل سباق ست مكتمل — محفوظ على هذا الجهاز.",

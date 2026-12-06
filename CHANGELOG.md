@@ -51,6 +51,20 @@ on both the web app and the APK. No accounts, ads, tracking or server.
   Android 10/11 images, which reports a masked backdrop-filter and paints
   none of it, so a pre-31 row still proves the appearance switch.
 
+### Water Sort
+
+- **The pour and the cork run on the compositor**: the bottle's tilt, the drain,
+  the rising fill and the cork drop are `transform`/`opacity` animations, and
+  every stream, bubble and `will-change` is removed when the move ends. Reduced
+  motion applies the result in one frame.
+- **A full tube is sealed**: four matching bands get a cork that drops, flashes
+  once and stays, through a reload too.
+- **Chromium 109 paints the whole board**: the engine the API 33 image ships
+  drops declarations that mix colours, so the four bands, the glass border and
+  tint, the dark surface and the selected/target rings now fall back to the flat
+  palette behind `@supports` guards. The straight stream still tracks the rising
+  surface, and the board only opens its overflow while the pour or cork moves.
+
 ### Launcher art
 
 - **The adaptive icon is full-bleed**, so the launcher's own mask makes the

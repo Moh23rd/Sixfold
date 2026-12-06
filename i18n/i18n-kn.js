@@ -92,6 +92,7 @@
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "ಪ್ರತಿಕ್ರಿಯಿಸುವ ಟಿಕ್ ಟ್ಯಾಕ್ ಟೋ ಹಂತಗಳು: ಸುಲಭ ತಡೆಯುತ್ತದೆ, ಚುರುಕು ಫೋರ್ಕ್ ಕಟ್ಟುತ್ತದೆ, ಪರಿಪೂರ್ಣ ತನ್ನ ಉತ್ತಮ ನಡೆಗಳನ್ನು ಬದಲಿಸುತ್ತದೆ.",
     "Your badges page counts every round you play, not only the daily ones.": "ನಿಮ್ಮ ಬ್ಯಾಡ್ಜ್ ಪುಟ ನೀವು ಆಡುವ ಪ್ರತಿ ಸುತ್ತನ್ನೂ ಎಣಿಸುತ್ತದೆ, ಕೇವಲ ದೈನಂದಿನವನ್ನಲ್ಲ.",
     "A full-bleed Android icon, so the launcher mask no longer squashes the mark.": "ಪೂರ್ಣ ಪ್ಲೇಟ್ Android ಐಕಾನ್, ಲಾಂಚರ್ ಮಾಸ್ಕ್ ಇನ್ನು ಗುರುತನ್ನು ಚಪ್ಪಟೆ ಮಾಡುವುದಿಲ್ಲ.",
+    "Water Sort: smooth GPU pours, a cork on every full tube, and all four bands on older Android WebViews.": "Water Sort: GPU ನಲ್ಲಿ ನಯವಾದ ಸುರಿತ, ಪ್ರತಿ ತುಂಬಿದ ಟ್ಯೂಬ್‌ಗೆ ಕಾರ್ಕ್, ಮತ್ತು ಹಳೆಯ Android WebView ನಲ್ಲೂ ನಾಲ್ಕೂ ಪಟ್ಟಿಗಳು.",
     "Two ways to play: the installable web app and the direct Android APK — both on 6.1.": "ಆಡಲು ಎರಡು ದಾರಿಗಳು: ಇನ್‌ಸ್ಟಾಲ್ ಆಗುವ ವೆಬ್ ಆ್ಯಪ್ ಮತ್ತು ನೇರ Android APK — ಎರಡೂ ಒಂದೇ ಬಿಡುಗಡೆ.",
     "Daily Gauntlet: play all six daily challenges in one run, leave and resume at any round, and keep one finish time.": "ದೈನಂದಿನ ಗಾಂಟ್ಲೆಟ್: ಎಲ್ಲಾ ಆರು ದೈನಂದಿನ ಸವಾಲುಗಳನ್ನು ಒಂದೇ ಸುತ್ತಿನಲ್ಲಿ ಆಡಿ, ಯಾವುದೇ ಸುತ್ತಿನಲ್ಲಿ ನಿಲ್ಲಿಸಿ ಮುಂದುವರಿಸಿ, ಒಂದೇ ಮುಗಿತ ಸಮಯವನ್ನು ಇಟ್ಟುಕೊಳ್ಳಿ.",
     "A local profile on the badges page: daily and replay counts, bests, and every finished Gauntlet — stored on this device.": "ಬ್ಯಾಡ್ಜ್ ಪುಟದಲ್ಲಿ ಸ್ಥಳೀಯ ಪ್ರೊಫೈಲ್: ದೈನಂದಿನ ಆಟಗಳು ಮತ್ತು ಮರುಆಟಗಳ ಎಣಿಕೆ, ಅತ್ಯುತ್ತಮ ಅಂಕಗಳು ಮತ್ತು ಪ್ರತಿ ಮುಗಿದ ಗಾಂಟ್ಲೆಟ್ — ಈ ಸಾಧನದಲ್ಲೇ ಉಳಿಸಲಾಗುತ್ತದೆ.",

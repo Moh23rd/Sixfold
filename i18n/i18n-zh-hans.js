@@ -92,6 +92,7 @@
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "会回应的井字棋难度：简单会堵，锐利会做双杀，完美会在好棋之间变化。",
     "Your badges page counts every round you play, not only the daily ones.": "徽章页现在统计你玩的每一局，不只是每日局。",
     "A full-bleed Android icon, so the launcher mask no longer squashes the mark.": "Android 图标铺满底板，启动器裁切不再压扁标志。",
+    "Water Sort: smooth GPU pours, a cork on every full tube, and all four bands on older Android WebViews.": "Water Sort：GPU 倒水更流畅，每个满管都有软木塞，旧版 Android WebView 也能显示四条色带。",
     "Two ways to play: the installable web app and the direct Android APK — both on 6.1.": "两种玩法：可安装的网页应用和直接的 Android APK——都在 6.1。",
     "Daily Gauntlet: play all six daily challenges in one run, leave and resume at any round, and keep one finish time.": "每日六连赛：一次游玩全部六项每日挑战，可在任意一轮离开并继续，并保留一个完成时间。",
     "A local profile on the badges page: daily and replay counts, bests, and every finished Gauntlet — stored on this device.": "徽章页上的本地个人档案：每日与重玩次数、最佳成绩以及每次完成的六连赛，全部保存在本设备上。",

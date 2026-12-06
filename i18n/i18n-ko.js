@@ -92,6 +92,7 @@
     "Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.": "되받아치는 틱택토 난이도: 쉬움은 막고, 날카로움은 포크를 만들고, 완벽은 좋은 수를 바꿉니다.",
     "Your badges page counts every round you play, not only the daily ones.": "배지 페이지가 데일리뿐 아니라 모든 판을 셉니다.",
     "A full-bleed Android icon, so the launcher mask no longer squashes the mark.": "가득 찬 Android 아이콘 — 런처 마스크가 더 이상 표시를 찌그러뜨리지 않습니다.",
+    "Water Sort: smooth GPU pours, a cork on every full tube, and all four bands on older Android WebViews.": "Water Sort: GPU로 부드럽게 따르고, 가득 찬 시험관마다 코르크가 있으며, 오래된 Android WebView에서도 네 줄이 모두 보입니다.",
     "Two ways to play: the installable web app and the direct Android APK — both on 6.1.": "두 가지 방법: 설치형 웹 앱과 직접 배포하는 Android APK — 둘 다 6.1.",
     "Daily Gauntlet: play all six daily challenges in one run, leave and resume at any round, and keep one finish time.": "데일리 건틀릿: 여섯 가지 데일리 챌린지를 한 번의 도전으로 플레이하고, 어느 라운드에서든 나갔다가 이어서 하며 하나의 완료 시간을 기록합니다.",
     "A local profile on the badges page: daily and replay counts, bests, and every finished Gauntlet — stored on this device.": "배지 페이지의 로컬 프로필: 데일리와 재도전 횟수, 최고 기록, 완료한 건틀릿을 이 기기에 저장합니다.",

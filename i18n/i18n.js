@@ -111,6 +111,7 @@
     'Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.': 'Niveles de tres en raya que responden: fácil bloquea, afilado crea horquillas, perfecto varía sus buenas jugadas.',
     'Your badges page counts every round you play, not only the daily ones.': 'Tu página de insignias cuenta cada partida que juegas, no solo las diarias.',
     'A full-bleed Android icon, so the launcher mask no longer squashes the mark.': 'Un icono de Android a sangre: la máscara del lanzador ya no aplasta la marca.',
+    'Water Sort: smooth GPU pours, a cork on every full tube, and all four bands on older Android WebViews.': 'Water Sort: vertidos fluidos en la GPU, un corcho en cada tubo lleno y las cuatro franjas en las WebViews antiguas de Android.',
     'Two ways to play: the installable web app and the direct Android APK — both on 6.1.': 'Dos formas de jugar: la web instalable y el APK directo de Android — ambas en 6.1.',
     'Daily Gauntlet: play all six daily challenges in one run, leave and resume at any round, and keep one finish time.': 'Gauntlet diario: juega los seis retos diarios en una sola partida, sal y retómalo en cualquier ronda, y conserva un único tiempo final.',
     'A local profile on the badges page: daily and replay counts, bests, and every finished Gauntlet — stored on this device.': 'Un perfil local en la página de insignias: partidas diarias y repeticiones, mejores marcas y cada Gauntlet terminado, todo guardado en este dispositivo.',
