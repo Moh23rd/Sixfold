@@ -2,7 +2,9 @@
 
 ![Sixfold — six games. No filler.](og-image.png)
 
-**v6.0** · the Daily Gauntlet, a local profile and a native Android shell.
+**v6.1** · Tic Tac Toe with opponents that actually play and an Infinite mode,
+a hub you can arrange by hand, the edge blur restored as a soft ramp, and
+launcher art that fills its mask.
 
 Six calm puzzle games in one installable, offline web app. No accounts, no ads,
 no tracking — and the interface runs in twelve languages.
@@ -54,6 +56,8 @@ npm run assets:icons:check # static launcher art and its pixel snapshots
 npm run assets:manifest:check # shell content hashes
 npm run test:shell-pins   # a shell file may not change without its ?v= pin
 npm run test:shell-pins:fixture # the guard itself, against a throwaway repo
+npm run test:pre-push-hook # the hook finds its node, runs preflight's guards, or refuses
+npm run test:guard-parity # the hook, preflight and CI name the same guards
 npm run test:cache-budget # shell bytes by asset class
 npm run preflight         # every guard CI runs, in one pass
 npm run hooks:install     # run preflight automatically before every push
@@ -62,8 +66,7 @@ npm run hooks:install     # run preflight automatically before every push
 The Android shell lives in `android/`; build and distribution notes are in
 [docs/ANDROID.md](docs/ANDROID.md). Reproducible font, iOS launch image,
 launcher-art and adaptive-icon builds are in [docs/ASSETS.md](docs/ASSETS.md).
-[docs/](docs/) also holds the 6.0 roadmap and the Wordle audit and source
-manifest.
+[docs/](docs/) also holds the Wordle audit and source manifest.
 
 ## Layout
 
@@ -73,7 +76,7 @@ css/                        one stylesheet per surface: shell, hub, games, polis
 js/                         one script per game plus theme, sharing, daily, i18n glue
 i18n/, fonts/, icons/, splash/, wordle-locales/   locale catalogs and bundled assets
 sw.js                       offline shell and cache
-docs/                       platform notes, roadmap, audit material
+docs/                       platform notes and audit material
 scripts/, tests/            audits and Playwright coverage
 android/                    Capacitor Android project
 ```

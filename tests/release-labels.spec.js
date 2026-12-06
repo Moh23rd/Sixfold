@@ -40,7 +40,9 @@ test('release labels, cache epochs and the Android version agree', () => {
   expect(html, 'no internal build in hub label').not.toContain('>v' + build + '</p>');
   expect(html, 'no internal build in What’s New label').not.toContain('What’s new in ' + build);
   expect(html, 'What’s New label').toContain('What’s new in ' + release);
-  expect(html, 'What’s New storage version').toContain('data-version="' + release + '"');
+  // The note's storage key can move to the internal build when a note is
+  // corrected, while the visible heading stays on the public release label.
+  expect(html, 'What’s New storage version').toContain('data-version="' + build + '"');
   expect(html, 'manifest epoch').toContain("manifest.webmanifest') + '?v=" + build);
   expect(sw, 'internal build cache').toContain("const VERSION = 'sixfold-" + build + "';");
 

@@ -65,7 +65,11 @@
       color-scheme: light;
       --font-ui: "Sixfold Sans", ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       --page: #f6f1e8;
-      --panel: #fbf7f0;
+      /* The panel base is the app's own (#e4d9c7), not a lighter copy: the
+         tint helpers below turn the base into the palette colour, so a
+         different base landed the legal page on a paler panel than the app
+         it belongs to in Custom and Wallpaper. */
+      --panel: #e4d9c7;
       --ink: #2f2b26;
       --muted: #6b6258;
       --line: rgba(47, 43, 38, 0.14);
@@ -76,7 +80,7 @@
     html[data-theme="dark"] {
       color-scheme: dark;
       --page: #1a1918;
-      --panel: #24211d;
+      --panel: #302b25;
       --ink: #f1eae0;
       --muted: #b9aea2;
       --line: rgba(241, 234, 224, 0.16);
@@ -197,53 +201,6 @@
       background: transparent;
     }
 
-    /* The legal page has no app shell, so it carries its own edge blur. Same
-       sliced ramp as the app: content dissolves under the transparent system
-       bars without touching the first or last resting row. */
-    .edge-blur { display: none; }
-    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-      .edge-blur {
-        position: fixed;
-        top: 0;
-        right: 0;
-        left: 0;
-        z-index: 40;
-        display: block;
-        height: calc(max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) + 16px);
-        pointer-events: none;
-      }
-      .edge-blur--bottom {
-        top: auto;
-        bottom: 0;
-        height: calc(max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)) + 8px);
-        /* The ramp has to run toward the band's own edge: with the top band's
-           direction the deepest blur peaked mid-band and left the navigation
-           bar sharp. */
-        --edge-direction: to bottom;
-      }
-      .edge-blur > span {
-        position: absolute;
-        right: 0;
-        left: 0;
-        -webkit-backdrop-filter: blur(var(--edge-blur, 1px));
-        backdrop-filter: blur(var(--edge-blur, 1px));
-        -webkit-mask-image: linear-gradient(var(--edge-direction, to top), transparent 0%, #000 var(--edge-fade, 55%), #000 100%);
-        mask-image: linear-gradient(var(--edge-direction, to top), transparent 0%, #000 var(--edge-fade, 55%), #000 100%);
-        -webkit-mask-repeat: no-repeat;
-        mask-repeat: no-repeat;
-        -webkit-mask-size: 100% 100%;
-        mask-size: 100% 100%;
-      }
-      .edge-blur--top > span:nth-child(1) { bottom: 0; height: 40%; --edge-blur: 0.6px; --edge-fade: 65%; }
-      .edge-blur--top > span:nth-child(2) { bottom: 28%; height: 50%; --edge-blur: 2.2px; --edge-fade: 60%; }
-      .edge-blur--top > span:nth-child(3) { bottom: 55%; height: 45%; --edge-blur: 8px; --edge-fade: 55%; }
-      .edge-blur--bottom > span:nth-child(1) { top: 0; height: 45%; --edge-blur: 0.6px; --edge-fade: 60%; }
-      .edge-blur--bottom > span:nth-child(2) { top: 25%; height: 55%; --edge-blur: 2.2px; --edge-fade: 50%; }
-      .edge-blur--bottom > span:nth-child(3) { top: 50%; height: 50%; --edge-blur: 8px; --edge-fade: 45%; }
-    }
-    @media (prefers-reduced-transparency: reduce) {
-      .edge-blur { display: none !important; }
-    }
     footer {
       display: flex;
       flex-wrap: wrap;
@@ -257,6 +214,9 @@
     }
     html[data-motion="reduced"] { scroll-behavior: auto; }
   </style>
+  <!-- The same edge glass the app uses: this page is its own document, so it
+       links the shared stylesheet instead of carrying a second implementation. -->
+  <link rel="stylesheet" href="css/edge-glass.css?v=1.0.0" />
   <script>
     // The palette (Warm, Ocean, Forest, Berry, Dusk, Red) is a setting of its
     // own, and the app tints its page, panels and accent with it. This page is a
@@ -408,17 +368,17 @@
     <p class="lede">Sixfold is free software released under the GNU General Public License, version 3. The complete source is available on GitHub.</p>
     <div class="actions">
       <a class="primary" href="https://github.com/Moh23rd/Sixfold" target="_blank" rel="noopener"><span>View source on GitHub</span> <span class="arrow" aria-hidden="true">↗</span></a>
-      <a href="LICENSE">LICENSE</a>
+      <a href="LICENSE" data-i18n-skip>LICENSE</a>
     </div>
 
     <section aria-labelledby="dictionary-title">
       <h2 id="dictionary-title">Wordle dictionary sources</h2>
       <p class="section-note">Third-party word data and the licenses recorded by the dictionary packs.</p>
       <ul>
-        <li><a href="https://github.com/Hugo0/wordle" target="_blank" rel="noopener">Wordle Global</a> — <span>MIT code; contributed word lists may carry their own terms.</span></li>
-        <li><a href="https://github.com/rspeer/wordfreq" target="_blank" rel="noopener">wordfreq</a> — <span>Apache-2.0 code; data files are CC BY-SA 4.0.</span></li>
-        <li><a href="https://github.com/sen-ltd/wordle-jp" target="_blank" rel="noopener">Wordle JP</a> — <span>MIT.</span></li>
-        <li><a href="https://github.com/Omkar-Shetkar/wordle-kannada" target="_blank" rel="noopener">Wordle Kannada</a> — <span>MIT, Copyright (c) 2022 Hannah Park.</span></li>
+        <li><a href="https://github.com/Hugo0/wordle" target="_blank" rel="noopener" data-i18n-skip>Wordle Global</a> — <span>MIT code; contributed word lists may carry their own terms.</span></li>
+        <li><a href="https://github.com/rspeer/wordfreq" target="_blank" rel="noopener" data-i18n-skip>wordfreq</a> — <span>Apache-2.0 code; data files are CC BY-SA 4.0.</span></li>
+        <li><a href="https://github.com/sen-ltd/wordle-jp" target="_blank" rel="noopener" data-i18n-skip>Wordle JP</a> — <span>MIT.</span></li>
+        <li><a href="https://github.com/Omkar-Shetkar/wordle-kannada" target="_blank" rel="noopener" data-i18n-skip>Wordle Kannada</a> — <span>MIT, Copyright (c) 2022 Hannah Park.</span></li>
       </ul>
       <p>The dictionaries are filtered to five user-perceived characters. Answer and valid-guess pools are both filtered against the audit policy; valid lists remain larger than the answer pools.</p>
       <p>Repository modifications are GPL-3.0-only, while the source data remains under the licenses above. Reference revisions and checked-in hashes are recorded in the sources file; the original extraction revision is not recoverable from this tree.</p>
@@ -1114,14 +1074,14 @@ Public License instead of this License.  But first, please read
     <span><a href="https://github.com/Moh23rd/Sixfold" target="_blank" rel="noopener">Source code</a></span>
   </footer>
 
-  <div class="edge-blur edge-blur--top" aria-hidden="true">
+  <div class="edge-glass edge-glass--top" aria-hidden="true">
     <span></span><span></span><span></span>
   </div>
-  <div class="edge-blur edge-blur--bottom" aria-hidden="true">
+  <div class="edge-glass edge-glass--bottom" aria-hidden="true">
     <span></span><span></span><span></span>
   </div>
 
-  <script src="i18n/i18n-locale.js?v=6.0.12"></script>
+  <script src="i18n/i18n-locale.js?v=6.1.7"></script>
   <script>
     // The same catalog loader the hub uses: only the reader's language is
     // fetched, and i18n.js translates this page's copy in place.
@@ -1132,7 +1092,7 @@ Public License instead of this License.  But first, please read
       });
     })();
   </script>
-  <script src="i18n/i18n.js?v=6.0.12"></script>
+  <script src="i18n/i18n.js?v=6.1.7"></script>
   <script>
     // Load the bundled Google Sans Flex face directly; the standalone legal page
     // does not use the app's stylesheet font-loading/recovery path.
@@ -1150,7 +1110,7 @@ Public License instead of this License.  But first, please read
   </script>
   <!-- Back has to return to the hub from here, not close the app, and the bar
        icons have to follow this page's appearance. Both are the shell's job. -->
-  <script src="js/native.js?v=5.2.2"></script>
+  <script src="js/native.js?v=5.3.4"></script>
   <script>
     // Leaving this page for the hub is a return, not a launch: the app reads
     // this flag before it paints and comes back without its splash and its

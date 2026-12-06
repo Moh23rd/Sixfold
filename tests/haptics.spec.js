@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { holdCover } = require('./helpers');
+const { holdCover, waitForEntrance } = require('./helpers');
 
 // These tests stand up the Capacitor Haptics plugin the way the APK does,
 // before any page script runs. The games then go through the real
@@ -17,12 +17,14 @@ const WIN_GAIN = [130, 0, 160, 0, 190, 0, 230];
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.__pulses = [];
+    window.__pulseAt = [];
     window.__gains = [];
     window.Capacitor = window.Capacitor || {};
     window.Capacitor.Plugins = window.Capacitor.Plugins || {};
     window.Capacitor.Plugins.Haptics = {
       vibrate(options) {
         window.__pulses.push(options && options.pattern);
+        window.__pulseAt.push(performance.now());
         window.__gains.push(options && options.amplitudes);
       },
       cancel() {}
@@ -34,13 +36,23 @@ async function resetPulses(page) {
   await page.evaluate(() => { window.__pulses.length = 0; });
 }
 
+// The app drops a pulse that lands inside its own 32 ms coalescing window, so a
+// tap meant to count has to fall outside it. Wait on the recorded pulse time,
+// not on a number: a loaded machine only makes this wait longer.
+async function waitForPulseGap(page) {
+  await page.waitForFunction(() => {
+    const at = window.__pulseAt || [];
+    return !at.length || performance.now() - at[at.length - 1] >= 32;
+  });
+}
+
 async function openGame(page, game) {
   await page.goto('/');
   await page.waitForSelector('#daily');
   await page.waitForFunction(() => document.documentElement.classList.contains('home-ready'));
   await page.locator('.home-game[data-game="' + game + '"]').click();
   await page.waitForSelector('#' + game);
-  await page.waitForTimeout(300);
+  await waitForEntrance(page);
 }
 
 async function openWordle(page) {
@@ -65,18 +77,18 @@ test('Tic Tac Toe sends a pulse to the plugin on every square', async ({ page })
   // also proves the ending is not swallowed by the coalescing window.
   for (const index of [0, 3, 1, 4, 2]) {
     await page.click('.ttt-cell[data-index="' + index + '"]');
-    await page.waitForTimeout(60);
+    await waitForPulseGap(page);
   }
   expect(await page.evaluate(() => window.__pulses)).toEqual([TAP, TAP, TAP, TAP, TAP, WIN]);
   expect(await page.evaluate(() => window.__gains[5]), 'the win is shaped').toEqual(WIN_GAIN);
 
   // A full board with no line is the ending that used to arrive silently.
   await page.click('#ttt-again');
-  await page.waitForTimeout(150);
+  await expect(page.locator('#ttt-board .ttt-cell.is-x, #ttt-board .ttt-cell.is-o')).toHaveCount(0);
   await resetPulses(page);
   for (const index of [0, 1, 2, 4, 3, 5, 7, 6, 8]) {
     await page.click('.ttt-cell[data-index="' + index + '"]');
-    await page.waitForTimeout(60);
+    await waitForPulseGap(page);
   }
   expect(await page.evaluate(() => window.__pulses)).toEqual([
     TAP, TAP, TAP, TAP, TAP, TAP, TAP, TAP, TAP, OVER
@@ -100,23 +112,25 @@ test('Wordle sends a pulse to the plugin for every key and the guess', async ({ 
   });
   for (const letter of word) {
     await page.locator('#wordle-keyboard [data-key="' + letter + '"]').click();
-    await page.waitForTimeout(40);
+    await waitForPulseGap(page);
   }
+  // The merge pulse is emitted in the guess's own click handler, so the list
+  // already holds it once the click resolves.
   await page.locator('#wordle-keyboard [data-key="Enter"]').click();
-  await page.waitForTimeout(120);
 
   const pulses = await page.evaluate(() => window.__pulses);
   expect(pulses.slice(0, word.length)).toEqual(Array(word.length).fill(TAP));
   expect(pulses[word.length]).toEqual(MERGE_LOW);
 
   // Backspace is a key press too, once there is a letter to take back. The
-  // reveal owns the board for a moment after a guess, so let it finish.
-  await page.waitForTimeout(1100);
+  // reveal owns the board for a moment after a guess: the row carries
+  // `is-revealing` until the reveal ends, which is the signal to wait on.
+  await expect(page.locator('#wordle-board .wordle-tile.is-revealing')).toHaveCount(0);
   await page.locator('#wordle-keyboard [data-key="a"]').click();
   await resetPulses(page);
   // Two taps inside MIN_GAP coalesce by design, so let the "a" tick fall out of
   // the window before asserting the backspace produces one of its own.
-  await page.waitForTimeout(60);
+  await waitForPulseGap(page);
   await page.locator('#wordle-keyboard [data-key="Backspace"]').click();
   expect(await page.evaluate(() => window.__pulses)).toEqual([TAP]);
 });

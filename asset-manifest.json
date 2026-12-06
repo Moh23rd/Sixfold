@@ -2,13 +2,13 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 120860,
-      "sha256": "5e1726dd373bf9afa186bc6184cd238fe1aa31faacf7d1603e0f2a40faec09c0"
+      "bytes": 124797,
+      "sha256": "edc9f98aae75424678826ab7cd3667fddb108536bee42e1fdef4f00504576061"
     },
     {
       "path": "licenses.html",
-      "bytes": 56977,
-      "sha256": "d232c02bdd26ddb75d8051d7d27fae179b2aae4ccc351aea0b562aa17f0310e9"
+      "bytes": 55172,
+      "sha256": "d55b5ebb60625b9e3483949b8c4e56c6d6b06dda48bec0583181cc177655b565"
     },
     {
       "path": "LICENSE",
@@ -17,18 +17,18 @@
     },
     {
       "path": "css/styles.css",
-      "bytes": 52593,
-      "sha256": "4609068d18d131f60674fc0b8ec64b54e137dc6aefd9ebec002f53b725a070e6"
+      "bytes": 54932,
+      "sha256": "c117d28ca1a1969026578841560d274fb6b6bccadd8367379d0ed07b1a099068"
     },
     {
       "path": "js/theme.js",
-      "bytes": 59992,
-      "sha256": "ffcce0a7fee8d5a6dbcc12347570147cb4fcd452cf284f60a5630122a6e10fec"
+      "bytes": 62680,
+      "sha256": "c3b45e9135aae21d6af2fae2b13a3bc144fec753d70342acbb16c61e8dc079e9"
     },
     {
       "path": "js/game.js",
-      "bytes": 47021,
-      "sha256": "6f5f15a4015ab4fb0b2dff87befc605a702a2c5c81c0e0ce9ae23c1f2d0fa62d"
+      "bytes": 44712,
+      "sha256": "c8db2b1958a5f1582c4df73bd12f1d18ce078aadf19d1dc3d3c6236bec1a2b55"
     },
     {
       "path": "js/haptics.js",
@@ -47,8 +47,8 @@
     },
     {
       "path": "js/sharecard.js",
-      "bytes": 21863,
-      "sha256": "1b743aa1649dc2e62386ba865fe813a018db156654f04eb1fe41891504f6e95e"
+      "bytes": 30157,
+      "sha256": "b1c974c72b687220e3436f5a17d0e0bebc58ed89a2853f479def6e58b6d12395"
     },
     {
       "path": "js/install.js",
@@ -57,33 +57,33 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 112450,
-      "sha256": "eaeeb1d34fdfab99bad4debf035a0e42d398e06ccf81713dc87dbb9ec6ec3fea"
+      "bytes": 119699,
+      "sha256": "811415bcc1ff71289b88f96d381d198d8248c0b94d9a015c1632522791059361"
     },
     {
       "path": "css/home.css",
-      "bytes": 33234,
-      "sha256": "f375348456b2088f379833ff93518c907f940d1aad292a88d823c3f4b5665a07"
+      "bytes": 42170,
+      "sha256": "19630a7948c1f2c5589b69a6599019021527a6d71cc1b603a21d0cf45fdadb1c"
     },
     {
       "path": "css/polish.css",
-      "bytes": 48255,
-      "sha256": "6fd00a1f06815122ed3eb30d4624112005d45fb2bb186873e00fff01736c67a0"
+      "bytes": 48758,
+      "sha256": "90fd80f3b68b223be29abe65a77dbb72b892da3a6ae6e2335e3e0177504c5078"
     },
     {
       "path": "css/sudoku.css",
-      "bytes": 22868,
-      "sha256": "8e062a49bf890f560cc7e89de4ce678c0a20d089df7b170457c47670a1dcba08"
+      "bytes": 23122,
+      "sha256": "339317a5f1f01c7d41242d4f71f5bedb2b2b38434f3f269f097a20c45ed9fab6"
     },
     {
       "path": "css/v5.css",
-      "bytes": 69723,
-      "sha256": "edb78ec75ad176fdcc2805e6f4fa3813a49a77893890d6cb0082b2cdf8be38c3"
+      "bytes": 69891,
+      "sha256": "d48ba5f0c9691920cfefb9b6af3f4a24f8cd236b83b7db6940afff9e3c0749a3"
     },
     {
-      "path": "css/progressive-blur.css",
-      "bytes": 7593,
-      "sha256": "73d1646c492e384a044f953274b6ff28f87890a722e327d0a3e68479dbd19c9a"
+      "path": "css/edge-glass.css",
+      "bytes": 15676,
+      "sha256": "195c5fc53ca720ba723c1f0e14019f76be22dde9a0a02560d047edab428f0c0f"
     },
     {
       "path": "js/settings.js",
@@ -92,13 +92,13 @@
     },
     {
       "path": "js/sudoku.js",
-      "bytes": 48907,
-      "sha256": "f15b93509d657e9d6cccc9d79f63b9e13335e16668b32276a743b3c42c24aa04"
+      "bytes": 49571,
+      "sha256": "d6481a5470df830d3bec44e557cf29fbf797c4d9d62c1da288e35d909b24236d"
     },
     {
       "path": "js/games.js",
-      "bytes": 174054,
-      "sha256": "5bac24125454798d971a156d1ec043f8777e9cf4150f7ed047bfa670bbbe1643"
+      "bytes": 212455,
+      "sha256": "b83cb323f5e3458492045be9f15ebbac52a3d0a916b28429b04d35bfa09864a0"
     },
     {
       "path": "js/daily.js",
@@ -107,13 +107,13 @@
     },
     {
       "path": "js/profile.js",
-      "bytes": 8767,
-      "sha256": "9f6b4810a5f426a343b3d5a28431d211426cda99ca16687a48d8f2cfca46a3b6"
+      "bytes": 9415,
+      "sha256": "745fdfc6ec329e840f1516de1ae1a0b62d0accfefa55aecc68f06b8e576e340a"
     },
     {
       "path": "js/badges.js",
-      "bytes": 8196,
-      "sha256": "95332c2d618de24fec02f8a1b4984053aa86295a9552d9dba8a86bf7936a7b47"
+      "bytes": 8280,
+      "sha256": "1cfb85e9374a1e68f1e6dc755d0dc26d9a09e3918d27ed9b5952300b46d8e5a2"
     },
     {
       "path": "js/gauntlet.js",
@@ -127,23 +127,23 @@
     },
     {
       "path": "i18n/i18n-locale.js",
-      "bytes": 2943,
-      "sha256": "df935da0a2a0f9740a89dd47782218a647f767f869ec2e2cdf8e300137685175"
+      "bytes": 2942,
+      "sha256": "f7d2e6b3fbee9fc3d7652cc47d302889adf32b2b1d62a25c63ed8ae2b0478827"
     },
     {
       "path": "i18n/i18n.js",
-      "bytes": 73080,
-      "sha256": "bdc31f55c6687a63f465c47966687fdaa59e025876c8c185df9c975c939f01fd"
+      "bytes": 74810,
+      "sha256": "d9d341b08b9fac928905ce989965187ae188003815c3dec1866c0792be35f518"
     },
     {
       "path": "js/native.js",
-      "bytes": 13502,
-      "sha256": "b63c87fa619a87315ee8f229c39ba2086f4be35a34f39953fe1c2f947eeb9682"
+      "bytes": 16923,
+      "sha256": "19d2290ec89c3eae80a95b2a9445786522ed791996b4915968eb8b3896a07724"
     },
     {
       "path": "js/wordle-loader.js",
       "bytes": 4740,
-      "sha256": "d3f0e56c558df6a395b9e1305bb0bc4d575788c03ace7cba1d4b4f6f32b5961c"
+      "sha256": "dcea0d0c98346b7a7cfd02780155af2ff60a7ad89e67a451ab57d0c6e568f10e"
     },
     {
       "path": "js/wordle-words.js",
@@ -157,23 +157,23 @@
     },
     {
       "path": "js/wordle.js",
-      "bytes": 27350,
-      "sha256": "2e73b3f1e023b561e24e302b1bf03087015ad6d0adc5f51aaf1877578c026af6"
+      "bytes": 27751,
+      "sha256": "3adf3fb3600f0377206ab5bd36eaf385615b40f592c8c0cdc0c92cbe76abf87e"
     },
     {
       "path": "icons/icon-180.png",
-      "bytes": 10602,
-      "sha256": "fbd8f672290931cda6204c9a4c7ec13879842cc576b94038917ac8174c15b83c"
+      "bytes": 5230,
+      "sha256": "5a380d1937ffc4c1af2b41f11363b517cdf918a72fdbdaca144eb348da62207e"
     },
     {
       "path": "icons/icon-192.png",
-      "bytes": 16316,
-      "sha256": "2f84a2523054982f9cf55d457c34aa78c8ccfd863afd0b88d7cccee340a29aa1"
+      "bytes": 11904,
+      "sha256": "c28603310b697ea1d824c961741f3aae435763a9ce00279a5b6855b5c938b7a5"
     },
     {
       "path": "icons/mark-456.webp",
-      "bytes": 19056,
-      "sha256": "6d9aac546d3fb5294a2500fa938c595bdc27699491dda59189187af57b4fa643"
+      "bytes": 10260,
+      "sha256": "c847dbb1950dc60cc3d1265ad2a1987c4b4256794c365ed6ffeea39d51dc2d9a"
     },
     {
       "path": "fonts/google-sans-flex.woff2",
