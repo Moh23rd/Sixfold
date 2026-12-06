@@ -42,6 +42,27 @@
 
   function watch(registration) {
     if (!registration) return;
+    // Browsers throttle their own update checks, so an installed app can keep
+    // the previous shell long after a deploy. Ask explicitly on the launch,
+    // whenever the app returns to the foreground, and while it stays open.
+    if (registration.update) {
+      let checking = false;
+      let lastCheck = 0;
+      const check = function () {
+        if (checking || document.visibilityState !== 'visible') return;
+        if (lastCheck && Date.now() - lastCheck < 5 * 60 * 1000) return;
+        checking = true;
+        lastCheck = Date.now();
+        registration.update().catch(function () {}).then(function () {
+          checking = false;
+        });
+      };
+      check();
+      window.setInterval(check, 30 * 60 * 1000);
+      document.addEventListener('visibilitychange', check);
+      window.addEventListener('focus', check);
+      window.addEventListener('online', check);
+    }
     if (registration.waiting) show(registration.waiting);
     registration.addEventListener('updatefound', function () {
       const worker = registration.installing;

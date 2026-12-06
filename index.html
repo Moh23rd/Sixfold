@@ -1597,7 +1597,7 @@
   <script src="js/profile.js?v=1.0.0"></script>
   <script src="js/badges.js?v=1.1.1"></script>
   <script src="js/gauntlet.js?v=1.0.3"></script>
-  <script src="js/update.js?v=5.1.0"></script>
+  <script src="js/update.js?v=5.1.1"></script>
   <script src="i18n/i18n-locale.js?v=6.0.12"></script>
   <script>
     // Only the active language pack is on the first-visit critical path. Every
@@ -1723,26 +1723,6 @@
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('sw.js').then(function (registration) {
           try { window.dispatchEvent(new CustomEvent('sixfold:sw', { detail: registration })); } catch (err) {}
-          // The browser throttles its own update checks, so an installed app can
-          // keep the previous shell long after a deploy. Ask explicitly on the
-          // launch, whenever the app returns to the foreground, and while it
-          // stays open.
-          var checking = false;
-          var lastCheck = 0;
-          function checkForUpdate() {
-            if (checking || document.visibilityState !== 'visible') return;
-            if (lastCheck && Date.now() - lastCheck < 5 * 60 * 1000) return;
-            checking = true;
-            lastCheck = Date.now();
-            registration.update().catch(function () {}).then(function () {
-              checking = false;
-            });
-          }
-          checkForUpdate();
-          window.setInterval(checkForUpdate, 30 * 60 * 1000);
-          document.addEventListener('visibilitychange', checkForUpdate);
-          window.addEventListener('focus', checkForUpdate);
-          window.addEventListener('online', checkForUpdate);
         }).catch(function () {});
       });
     }

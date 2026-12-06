@@ -106,7 +106,7 @@ const SHELL = [
   './js/profile.js?v=' + PROFILE_CODE,
   './js/badges.js?v=' + BADGES_CODE,
   './js/gauntlet.js?v=' + GAUNTLET_CODE,
-  './js/update.js?v=5.1.0',
+  './js/update.js?v=5.1.1',
   // Locale catalogs are not in the install shell. The page loads only the
   // active catalog; i18n.js warms that catalog after the worker controls it.
   './i18n/i18n-locale.js?v=' + I18N_CODE,

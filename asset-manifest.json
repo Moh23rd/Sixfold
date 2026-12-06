@@ -2,8 +2,8 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 121861,
-      "sha256": "58e96685803af4f020e56f79a2ad82f72cfe1d7e6287ffa8a08cce5a4639c6f2"
+      "bytes": 120860,
+      "sha256": "bf8a02a59c5e9a6fbfe02a0f30a4036a0ae05845382ab50ae0e56e3b1c6ac63a"
     },
     {
       "path": "licenses.html",
@@ -122,8 +122,8 @@
     },
     {
       "path": "js/update.js",
-      "bytes": 2402,
-      "sha256": "b828ea2ec215f813ea34cb7cf64ce3ac47af5d5fde192f2be49a907291f97f72"
+      "bytes": 3299,
+      "sha256": "7e251698b12a841a91bbabf2d882b984bd265e1d6cbe0ec4795e27b66cda59e6"
     },
     {
       "path": "i18n/i18n-locale.js",
