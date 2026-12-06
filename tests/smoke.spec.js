@@ -757,3 +757,66 @@ test('Fruit Merge stops its frame loop after a moving game over', async ({ page 
 
   await expect.poll(() => page.evaluate(() => window.__sixfoldFruitTest.state().running)).toBe(false);
 });
+
+test.describe('service worker shell update', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  // A throwaway copy of the shell under the served, gitignored test-results/
+  // gives the test its own scope, so the real sw.js can replace a worker at the
+  // same script URL without touching the checkout or starting a second server.
+  test('a page controlled by an older shell reloads onto the new worker', async ({ page }) => {
+    const root = path.join(__dirname, '..');
+    const dir = path.join(root, 'test-results', 'sw-update-shell');
+    const worker = path.join(dir, 'sw.js');
+    const entries = ['index.html', 'licenses.html', 'LICENSE', 'css', 'js', 'i18n', 'icons', 'fonts'];
+
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    for (const entry of entries) {
+      const source = path.join(root, entry);
+      const target = path.join(dir, entry);
+      if (fs.statSync(source).isDirectory()) fs.cpSync(source, target, { recursive: true });
+      else fs.copyFileSync(source, target);
+    }
+    fs.writeFileSync(worker, [
+      "const VERSION = 'sixfold-6.1.0';",
+      "self.addEventListener('install', (event) => {",
+      '  event.waitUntil(caches.open(VERSION)',
+      "    .then((cache) => cache.put('./old-shell.txt', new Response('old shell')))",
+      '    .then(() => self.skipWaiting()));',
+      '});',
+      "self.addEventListener('activate', (event) => {",
+      '  event.waitUntil(self.clients.claim());',
+      '});'
+    ].join('\n'));
+
+    try {
+      await page.goto('/test-results/sw-update-shell/');
+      await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller);
+      expect(await page.evaluate(() => caches.keys())).toContain('sixfold-6.1.0');
+
+      // Same script URL, new bytes: the update every installed app takes.
+      fs.copyFileSync(path.join(root, 'sw.js'), worker);
+      // The overwrite can land inside the same Last-Modified second; move the
+      // mtime forward so the update fetch cannot be answered with a 304.
+      const later = new Date(Date.now() + 2000);
+      fs.utimesSync(worker, later, later);
+
+      await page.evaluate(() => {
+        window.__oldShellOnScreen = true;
+        navigator.serviceWorker.getRegistration().then((registration) => registration.update());
+      });
+
+      // The replacement worker navigates the controlled page, so the marker
+      // from the old document is gone only if the shell actually reloaded.
+      await page.waitForFunction(() => !window.__oldShellOnScreen, null, { timeout: 20000 });
+      await expect.poll(() => page.evaluate(() =>
+        caches.keys().then((keys) => keys.filter((key) => key.startsWith('sixfold-')))
+      )).toEqual(['sixfold-6.0.0']);
+      expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+      await expect(page.locator('#hub')).toBeVisible();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
