@@ -9,17 +9,14 @@ const {
 } = require('./helpers');
 
 const WHATS_NEW_ITEMS = [
-  'Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.',
-  'Tic Tac Toe levels that answer back: easy blocks, sharp builds forks, perfect varies its good moves.',
-  'Your badges page counts every round you play, not only the daily ones.',
-  'Arrange the hub: hold a cover and drag it, and the six stay where you put them.',
-  'Hub edges are properly blurred again, with a soft ramp instead of a hard band.',
-  'A full-bleed Android icon, so the launcher mask no longer squashes the mark.',
-  'Water Sort: smooth GPU pours, a cork on every full tube, and all four bands on older Android WebViews.',
-  'Two ways to play: the installable web app and the direct Android APK — both on 6.1.'
+  'One colour from your wallpaper: the palette now stays on that hue, with no stray purple or red.',
+  'Games and the first launch open cleanly, without flashing the screen behind them.',
+  'Every numbered cover tile opens its game; press and hold one for the hidden seventh.',
+  'A softer feel: smoother light and dark changes, refined haptics, and a calmer What’s New card.',
+  'Two ways to play: the installable web app and the direct Android APK — both on 6.0.'
 ];
 
-test.describe('What’s New 6.1', () => {
+test.describe('What’s New 6.0', () => {
   for (const locale of LOCALES) {
     test(LANGUAGE_NAMES[locale] + ' translations and 320px layout', async ({ page }) => {
       await page.addInitScript(({ locale }) => {
@@ -38,12 +35,12 @@ test.describe('What’s New 6.1', () => {
       const heading = (await panel.locator('.whats-new-label').textContent()).trim();
       const expectedHeading = await page.evaluate(() => {
         const i18n = window.SixfoldI18n;
-        return i18n.number(i18n.t('What’s new in 6.1'));
+        return i18n.number(i18n.t('What’s new in 6.0'));
       });
       expect(heading).toBe(expectedHeading);
 
       if (locale !== 'en') {
-        expect(heading, locale + ' heading').not.toBe('What’s new in 6.1');
+        expect(heading, locale + ' heading').not.toBe('What’s new in 6.0');
         expected.forEach((text, index) => {
           expect(text, locale + ' item ' + (index + 1)).not.toBe(WHATS_NEW_ITEMS[index]);
         });
@@ -75,21 +72,6 @@ test.describe('What’s New 6.1', () => {
   }
 });
 
-test('a dismissal saved under the beta key still shows the corrected note', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 720 });
-  await page.addInitScript(() => {
-    localStorage.setItem('sixfold.whats-new.dismissed', '6.1');
-  });
-  await page.goto('/');
-  const panel = page.locator('#whats-new');
-  await expect(panel).toBeVisible();
-  await expect(panel).toHaveAttribute('data-version', '6.1.0');
-  await panel.locator('.whats-new-details summary').click();
-  await expect(panel.locator('.whats-new-list')).toContainText(
-    'Arrange the hub: hold a cover and drag it, and the six stay where you put them.'
-  );
-});
-
 test('dismissing the card fades it in place before hiding it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
@@ -107,39 +89,21 @@ test('dismissing the card fades it in place before hiding it', async ({ page }) 
   });
   expect(before.height).toBeGreaterThan(20);
 
-  // Tap, sample and place the exit in one task: the 160 ms fade is shorter than
-  // a loaded protocol round-trip, and waiting a fixed few milliseconds for the
-  // first painted frame is not something a busy machine promises either. The
-  // exit is read as an animation and seeked to its middle, so the mid-flight
-  // opacity comes from the style the card is painted with rather than from how
-  // long this machine took to get there.
-  const exit = await page.evaluate(() => {
-    const element = document.getElementById('whats-new');
+  // Tap and sample in the same task: the 200 ms exit is shorter than a loaded
+  // protocol round-trip, which would make this measurement a race.
+  const during = await page.evaluate(() => {
     document.getElementById('whats-new-close').click();
+    const element = document.getElementById('whats-new');
     const rect = element.getBoundingClientRect();
     const style = getComputedStyle(element);
-    const during = {
+    return {
       leaving: element.classList.contains('is-leaving'),
       hidden: element.hidden,
       height: rect.height,
       top: rect.top,
       transition: style.transitionProperty
     };
-    const fade = element.getAnimations()
-      .find((animation) => animation.transitionProperty === 'opacity');
-    let mid = null;
-    if (fade) {
-      fade.pause();
-      fade.currentTime = 80;
-      mid = {
-        duration: fade.effect.getTiming().duration,
-        opacity: Number(getComputedStyle(element).opacity)
-      };
-      fade.play();
-    }
-    return { during, mid };
   });
-  const { during } = exit;
   expect(during.leaving, 'the card enters its exit state').toBe(true);
   expect(during.hidden, 'the card stays mounted while it fades').toBe(false);
   expect(during.top, 'the card does not detach from its place').toBeCloseTo(before.top, 0);
@@ -150,10 +114,8 @@ test('dismissing the card fades it in place before hiding it', async ({ page }) 
   expect(during.transition).not.toContain('margin');
   await expect(page.locator('.whats-new-ghost')).toHaveCount(0);
 
-  expect(exit.mid, 'the exit runs as an opacity fade').not.toBeNull();
-  expect(exit.mid.duration, 'the exit fade is the 160 ms one').toBe(160);
-  expect(exit.mid.opacity, 'mid-exit the card is part faded, not cut').toBeGreaterThan(0.2);
-  expect(exit.mid.opacity, 'mid-exit the card is part faded, not cut').toBeLessThan(0.95);
+  await page.waitForTimeout(80);
+  expect(await panel.evaluate((element) => Number(getComputedStyle(element).opacity))).toBeLessThan(1);
   await expect(panel).toBeHidden({ timeout: 1500 });
   await expect.poll(() => page.evaluate(() => {
     const hero = document.querySelector('.home-hero');

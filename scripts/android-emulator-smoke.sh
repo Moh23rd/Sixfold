@@ -32,10 +32,6 @@
 # scripts/lib/emulator-retry-selftest.sh, so the first assertion is removed
 # from the screen and must be repeated successfully; CI runs it on the API 34
 # row, on that row's own boot, and the row fails if the branch was not taken.
-# SMOKE_BACK_SELFTEST=1 adds an assertion pass after the one that decides the
-# row, whose adb wrapper swallows the real KEYCODE_BACK. That pass must fail with
-# the input-path message; scripts/test-back-press-selftest.sh (npm run
-# test:back-press-selftest) runs a workstation this way.
 # SMOKE_IMAGE_TAG picks the system image variant. The default is the AOSP
 # `default` image (no Play services), which is what the full-suite CI rows run;
 # `google_apis` is still used where the newer Google WebView is the engine a
@@ -53,8 +49,6 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=lib/emulator-retry-selftest.sh
 . "$HERE/lib/emulator-retry-selftest.sh"
-# shellcheck source=lib/back-press-selftest.sh
-. "$HERE/lib/back-press-selftest.sh"
 
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 if [ -z "$SDK" ]; then
@@ -167,36 +161,7 @@ first_launch_counts() { # <logfile> <extended regex>
 [ -x "$ADB" ] || die "platform-tools are missing from $SDK"
 [ -x "$SDKMANAGER" ] || die "sdkmanager is missing (install cmdline-tools)"
 [ -x "$AVDMANAGER" ] || die "avdmanager is missing (install cmdline-tools)"
-# The assertion installs whatever APK is on disk. A row that installs a build
-# from before the change under test decides the wrong code, which is how a
-# missing log line here once looked like a working app, so build first and then
-# refuse to install anything this build did not write.
-command -v npm >/dev/null 2>&1 || die "npm is missing; this row builds the debug APK before it installs it"
-note "building the debug APK from the current sources"
-# Remove the last package first. Gradle skips a task whose input snapshot it has
-# already seen, and an edit that only touches a comment compiles to the same
-# bytes, so the packaging task legitimately leaves the previous APK in place —
-# older than the source that was edited, and refused by the comparison below
-# even though the installed code is exactly the code under test. Deleting it
-# makes whatever ends up on disk this build's own output, so that comparison
-# only fires when a source moved *while* the build was running, which is the
-# staleness it can still judge.
-rm -f "$APK"
-build_log=$(mktemp)
-if ! npm run --silent native:apk:debug >"$build_log" 2>&1; then
-  tail -n 20 "$build_log"
-  rm -f "$build_log"
-  die "the debug APK build failed (npm run native:apk:debug); this row will not install an older build"
-fi
-rm -f "$build_log"
-[ -f "$APK" ] || die "the build produced no $APK"
-# Sources only: `native/www` and the app's assets are regenerated copies, so their
-# mtimes move on every build and would flag a fresh APK as stale.
-stale=$(find js index.html licenses.html sw.js android/app/src/main/java android/app/src/main/AndroidManifest.xml \
-  android/variables.gradle android/app/build.gradle capacitor.config.json package.json \
-  -type f -newer "$APK" -print -quit 2>/dev/null)
-[ -z "$stale" ] || die "$APK is older than $stale, which changed while the row was building it; this row will not install a build that missed an edit"
-note "the debug APK is this build's output, and no source moved while it ran"
+[ -f "$APK" ] || die "$APK has not been built (run npm run native:apk:debug)"
 
 # The self-test answers the assertion's own adb calls, so it owns SMOKE_ADB.
 # Prepare it before the boot: the wrapper has to be in place for the first
@@ -208,20 +173,6 @@ if [ "${SMOKE_RETRY_SELF_TEST:-0}" = 1 ]; then
   RETRY_WORK="$OUT/retry-selftest"
   retry_selftest_prepare "$RETRY_WORK" "$SDK/platform-tools/adb"
   ADB="${SMOKE_ADB:?}"
-fi
-
-# The back-press self-test owns a wrapper of its own, and it may not stack on the
-# retry wrapper: the sabotaged pass would arm the fake removal at its first pixel
-# sample and exit 4 long before the legal page, so the retry's repeat would never
-# reach the step under test. Each wrapper therefore answers for one pass and
-# passes everything else through to the real adb. BACK_ADB is handed to that pass
-# alone; SMOKE_ADB is never exported for the row itself.
-BACK_WORK=""
-BACK_ADB=""
-if [ "${SMOKE_BACK_SELFTEST:-0}" = 1 ]; then
-  BACK_WORK="$OUT/back-selftest"
-  back_selftest_prepare "$BACK_WORK" "$SDK/platform-tools/adb"
-  BACK_ADB="$BACK_WORK/adb"
 fi
 
 # The guest and the assertions together want roughly 3 GiB. A host that is
@@ -398,7 +349,6 @@ boot_emulator() {
   # Every attempt starts with no removal on record, so verification judges the
   # attempt that decides the row instead of a boot that was lost mid-retry.
   if [ -n "$RETRY_WORK" ]; then retry_selftest_reset "$RETRY_WORK"; fi
-  if [ -n "$BACK_WORK" ]; then back_selftest_reset "$BACK_WORK"; fi
   # EMULATOR_GPU exists because the renderer is host-dependent: emulator 37's
   # SwiftShader GLES path segfaults in its RenderThread when `screencap` reads
   # the composited window, while ANGLE over SwiftShader Vulkan survives the same
@@ -473,18 +423,6 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
     # The assertion still proves the app came up and painted; it does not need
     # the platform's debug dialog on top.
     adb_run shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
-    # The AOSP system images ship a WebView built with PartitionAlloc's
-    # unretained-dangling-pointer check set to abort. That check is a build-time
-    # diagnostic: the Play Store engine never aborts on it, and the app cannot
-    # reach the pointer it names. It killed the browser process on the Arabic
-    # reload of the API 36 row (Chromium 133), which then looked exactly like
-    # "the app never came back on en". Turn it off for this guest only, through
-    # the WebView command line the engine reads at process start because this
-    # APK is debuggable; the Google APIs rows keep the production engine and are
-    # left alone.
-    if [ "$IMAGE_TAG" = "default" ]; then
-      adb_run shell "printf '%s\\n' --disable-features=PartitionAllocUnretainedDanglingPtr > /data/local/tmp/webview-command-line; chmod 644 /data/local/tmp/webview-command-line" >/dev/null 2>&1 || true
-    fi
     # A screen that dims or sleeps between the install and the first sample
     # makes every pixel check read a black window.
     adb_run shell svc power stayon true >/dev/null 2>&1
@@ -513,7 +451,7 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
     adb_run shell log -t "$MARK_TAG" "the launch under test begins"
     status=0
     : > "$FAILURE_LOG"
-    SMOKE_BACK_SELFTEST=0 SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || status=$?
+    SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || status=$?
     # The platform can remove a foreground app when a provider it connects to
     # dies (the API 34 image did this with the GMS fonts provider) or under
     # memory pressure. The assertion reports that as status 4 because the pixels
@@ -531,37 +469,7 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
       adb_run shell log -t "$MARK_TAG" "the launch under test begins"
       status=0
       : > "$FAILURE_LOG"
-      SMOKE_BACK_SELFTEST=0 SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || status=$?
-    fi
-    # The back-press self-test runs last, after the pass that decides the row, and
-    # only on a row that passed. Its pass has the press withheld, so it cannot add
-    # a way for the row's own run to fail, and the pass that judges the row stays
-    # the boot's usual one instead of the third on an emulator that has been
-    # driving the app for minutes (a dropped key at the legal page is the flake
-    # this job has always had). A green sabotaged pass is the loosening, so it
-    # fails the row; a red from any other check is reported as a self-test
-    # failure, because it proves nothing about the back press.
-    if [ -n "$BACK_WORK" ] && [ "$status" -eq 0 ]; then
-      back_try=0
-      while :; do
-        back_try=$((back_try + 1))
-        back_selftest_reset "$BACK_WORK"
-        : > "$FAILURE_LOG"
-        back_status=0
-        SMOKE_BACK_SELFTEST=1 SMOKE_ADB="$BACK_ADB" SMOKE_FAILURE_DIR="$OUT" \
-          node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || back_status=$?
-        # A platform removal is the host's, not the proof's: repeat the
-        # sabotaged pass once, then report the removal the way every other check
-        # does instead of calling the self-test red.
-        if [ "$back_status" -eq 4 ] && [ "$back_try" -lt 2 ]; then
-          note "the platform removed the app during the back-press self-test (status 4); repeating the sabotaged pass"
-          continue
-        fi
-        break
-      done
-      if [ "$back_status" -eq 4 ]; then exit 4; fi
-      back_selftest_require_red "$BACK_WORK" "$back_status" "$FAILURE_LOG" || exit 1
-      note "the system back press was swallowed and the sabotaged pass failed with the input-path message"
+      SMOKE_FAILURE_DIR="$OUT" node scripts/assert-android-shell.mjs 2>&1 | tee -a "$FAILURE_LOG" || status=$?
     fi
     # Exit 13 is Node's own "the event loop drained with a top-level await
     # pending". The assertion bounds every wait and reports an app failure as
@@ -664,13 +572,6 @@ while [ "$attempt" -lt "$ATTEMPTS" ]; do
     # The retry self-test is a property of this whole attempt: the removal was
     # armed, the assertion classified it as exit 4, and the repeat passed. A
     # green row that skipped the branch is the failure this catches.
-    if [ -n "$BACK_WORK" ]; then
-      : > "$FAILURE_LOG"
-      if ! back_selftest_verify "$BACK_WORK" 2>&1 | tee -a "$FAILURE_LOG"; then
-        exit 1
-      fi
-      back_selftest_report "$BACK_WORK"
-    fi
     if [ -n "$RETRY_WORK" ]; then
       : > "$FAILURE_LOG"
       if ! retry_selftest_verify "$RETRY_WORK" 0 2>&1 | tee -a "$FAILURE_LOG"; then

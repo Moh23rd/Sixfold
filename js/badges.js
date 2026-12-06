@@ -79,10 +79,9 @@
     const name = document.createElement('strong');
     name.textContent = tr(GAME_LABELS[entry.game]);
     const played = document.createElement('span');
-    // A credited round, a replay of it and a standalone round are all plays.
-    // The daily store keeps only the credit and the replay of it, so the
-    // profile adds the standalone rounds it has observed.
-    played.textContent = tr('Played') + ' ' + number(entry.done + entry.replays + (entry.plays || 0));
+    // A credited round and a replay are both plays. The daily store keeps only
+    // the credit, so the profile adds the replays it has observed.
+    played.textContent = tr('Played') + ' ' + number(entry.done + entry.replays);
     copy.appendChild(name);
     copy.appendChild(played);
     item.appendChild(copy);

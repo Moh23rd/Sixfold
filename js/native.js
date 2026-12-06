@@ -8,10 +8,7 @@
   if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return;
 
   document.documentElement.classList.add('is-native');
-  /* The runtime fills this object after it is created, so keep the live one: a
-     stand-in created here would never receive the plugins, and every call below
-     would find nothing. */
-  var plugins = cap.Plugins || (cap.Plugins = {});
+  var plugins = cap.Plugins || {};
 
   function ignoreRejection(value) {
     if (value && typeof value.catch === 'function') value.catch(function () {});
@@ -26,13 +23,11 @@
     try { window.dispatchEvent(new Event('merge:splash-hidden')); } catch (err) {}
   }
 
-  // Hold the OS splash until the page has painted. Hiding it on `load`
-  // uncovered the page's flat native boot surface for however long the WebView
-  // took to paint, which read as a blank flash between the launch screen and
-  // the hub. The page paints underneath the splash and marks home-ready when
-  // the hub (or the first-run guide) is ready. In the shell the page's own
-  // launch layer is a flat surface with no composition, so this splash is the
-  // only branded launch screen and the page never repeats it.
+  // Hold the OS splash until the page has finished its own hand-off. Hiding it
+  // on `load` uncovered the page's flat native boot surface for however long
+  // the WebView took to paint, which read as a blank flash between the launch
+  // screen and the hub. The page now paints underneath the splash and
+  // js/index marks home-ready when the hub (or the first-run guide) is ready.
   function hideSplash() {
     var splash = plugins.SplashScreen;
     if (!splash || !splash.hide) { splashHandoff(); return; }
@@ -47,29 +42,11 @@
       if (hidden) return;
       hidden = true;
       window.__sixfoldSplashHiddenAt = performance.now();
-      // The page's flat cover is still up when this runs: it is what hides the
-      // WebView's first frames behind the splash exit. Record that, and record
-      // whether the composition was drawn again — the two together are what a
-      // single launch means.
-      var bootLayer = document.getElementById('boot-splash');
-      var bootShown = false;
-      var compositionShown = false;
+      window.__sixfoldBootAtHide = Boolean(document.getElementById('boot-splash'));
       try {
-        bootShown = Boolean(bootLayer) && getComputedStyle(bootLayer).display !== 'none';
-        var stage = bootLayer && bootLayer.querySelector('.boot-stage');
-        compositionShown = Boolean(stage) && stage.getClientRects().length > 0;
-      } catch (err) {
-        bootShown = Boolean(bootLayer);
-      }
-      window.__sixfoldBootAtHide = bootShown;
-      window.__sixfoldBootCompositionAtHide = compositionShown;
-      try {
-        // The single exit: the picture dissolves onto a hub that has already
-        // painted, without a second screen waiting behind it. The launch
-        // splash's fade is launchFadeOutDuration in capacitor.config.json; a
-        // fadeOutDuration here is ignored for it and only earns the plugin's
-        // "doesn't work on initial splash screen" warning.
-        ignoreRejection(splash.hide());
+        // Let the launch picture dissolve while the first hub frames reach the
+        // compositor; an instant cut can expose a bare surface on a cold start.
+        ignoreRejection(splash.hide({ fadeOutDuration: 450 }));
       } catch (err) {}
       // The plugin resolves the moment it starts the platform's exit, and there
       // is no callback for the exit finishing, so the hand-off starts here.
@@ -88,13 +65,6 @@
     function requestPaint() {
       if (paintAsked) return;
       paintAsked = true;
-      // Style the bars before the paint request, not after the splash hides.
-      // SystemBars repaints the window background from the theme's
-      // windowBackground as part of the call, and doing that once the splash
-      // was already going put the launch colour on screen for the frames the
-      // hand-off needed to composite the page. Here the splash still covers
-      // it, and resurface() puts the page colour back before the exit starts.
-      syncBars();
       window.__sixfoldPaintRequestedAt = performance.now();
       var paint = plugins.LaunchPaint;
       if (!paint || !paint.request) return;
@@ -267,28 +237,19 @@
     try { sessionStorage.setItem('sixfold.returning', '1'); } catch (err) {}
   }
 
-  function back(info) {
+  function back() {
     if (pageHandledBack()) return;
-    /* Capacitor reports whether the WebView has an entry to go back to, and that
-       list is the one history.back() walks. It can be empty while the page's own
-       history.length still counts entries, and back() then walks nowhere: the
-       reader pressed back on the legal page and stayed there, with the return
-       marker written and no document change. Go to the hub directly when the
-       flag says there is nowhere to walk. */
-    var canGoBack = info && typeof info.canGoBack === 'boolean'
-      ? info.canGoBack
-      : window.history.length > 1;
     // The legal page is a document of its own, so back returns to the hub
     // through history instead of leaving the app from a page the reader only
     // opened to read.
     if (document.documentElement.hasAttribute('data-page')) {
       markReturning();
-      if (canGoBack) history.back();
+      if (window.history.length > 1) history.back();
       else location.replace('./');
       return;
     }
     if (location.hash && location.hash !== '#hub') {
-      if (canGoBack) history.back();
+      if (window.history.length > 1) history.back();
       else location.hash = '#hub';
       return;
     }
@@ -298,20 +259,10 @@
     }
   }
 
-  /* The activity owns system back in the APK and calls this global, rather than
-     going through the App plugin's `backButton` event. Capacitor's bridge
-     clears every plugin's listeners on each page start (`BridgeWebViewClient.
-     onPageStarted` -> `Bridge.reset()` -> `removeAllListeners()`), so a listener
-     registered here was wiped by the next navigation; the plugin's back handler
-     then found no listener, `canGoBack` false, and swallowed the key with
-     nothing notified and nothing navigated. The page's own handler is what the
-     activity calls, so no bridge reset can take it away. */
   function wireBack() {
-    if (window.SixfoldBack === back && window.__sixfoldBackWired) return true;
-    window.SixfoldBack = back;
-    // The APK check waits for this before it sends the system back key.
-    window.__sixfoldBackWired = true;
-    return true;
+    var app = plugins.App;
+    if (!app || !app.addListener) return;
+    try { ignoreRejection(app.addListener('backButton', back)); } catch (err) {}
   }
 
   // The legal page's own "Back to Sixfold" link leaves by navigation, not by the
@@ -368,20 +319,10 @@
   window.addEventListener('load', function () {
     pageReady = true;
     hideSplash();
+    syncBars();
     consumeLaunchAction();
   });
   window.addEventListener('merge:appearance', syncBars);
-  /* The runtime can populate the plugin map after this script runs, and a
-     document whose back listener never registers has a dead system back key.
-     Look again for a moment rather than giving up on the first attempt. */
-  if (!wireBack()) {
-    var wireTries = 0;
-    var retryWireBack = function () {
-      wireTries += 1;
-      if (wireBack() || wireTries > 40) return;
-      window.setTimeout(retryWireBack, 50);
-    };
-    retryWireBack();
-  }
+  wireBack();
   wireLegalLink();
 })();
