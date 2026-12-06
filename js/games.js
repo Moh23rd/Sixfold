@@ -1683,6 +1683,7 @@
     let motes = [];
     let raf = 0;
     let lastFrame = 0;
+    let tubeSprites = null;
 
     if (canvas && boardEl) {
       canvas.className = 'water-canvas';
@@ -1694,12 +1695,17 @@
     function readPalette() {
       const doc = document.documentElement;
       const css = window.getComputedStyle(doc);
-      ui = {
+      const next = {
         ink: css.getPropertyValue('--ink').trim() || '#3b3833',
         dark: doc.dataset.theme === 'dark',
         contrast: doc.dataset.contrast === 'high',
         reduced: doc.dataset.motion === 'reduced'
       };
+      if (next.ink !== ui.ink || next.dark !== ui.dark ||
+          next.contrast !== ui.contrast || next.reduced !== ui.reduced) {
+        tubeSprites = null;
+      }
+      ui = next;
     }
 
     function measure() {
@@ -1709,17 +1715,27 @@
       const next = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.round(box.width * next);
       const height = Math.round(box.height * next);
-      if (canvas.width !== width || canvas.height !== height) {
+      const sizeChanged = canvas.width !== width || canvas.height !== height;
+      if (sizeChanged) {
         canvas.width = width;
         canvas.height = height;
       }
       boardW = box.width;
       boardH = box.height;
       ctx.setTransform(next, 0, 0, next, 0, 0);
+      const previous = geom;
       geom = tubeViews.map(function (view) {
         const rect = view.glass.getBoundingClientRect();
         return { x: rect.left - box.left, y: rect.top - box.top, w: rect.width, h: rect.height };
       });
+      let moved = sizeChanged || previous.length !== geom.length;
+      for (let i = 0; !moved && i < geom.length; i += 1) {
+        const a = previous[i];
+        const b = geom[i];
+        moved = Math.abs(a.x - b.x) > 0.5 || Math.abs(a.y - b.y) > 0.5 ||
+          Math.abs(a.w - b.w) > 0.5 || Math.abs(a.h - b.h) > 0.5;
+      }
+      if (moved) tubeSprites = null;
       return geom.length > 0 && geom[0].h > 4;
     }
 
@@ -2250,9 +2266,64 @@
       ctx.globalAlpha = 1;
     }
 
+    /* Only the source and target glasses change during a pour. The other
+       glasses keep exactly the pixels they had when the move started, so the
+       frame is a copy of those pixels plus the two live glasses and the
+       stream. Copying at device scale and blitting the same rect keeps the
+       untouched glasses bit for bit identical. */
+    function captureTubeSprites(fromIndex, toIndex) {
+      tubeSprites = null;
+      if (!ctx || !canvas || motes.length) return;
+      for (let i = 0; i < wobble.length; i += 1) {
+        if (wobble[i] > 0) return;
+      }
+      for (let i = 0; i < waves.length; i += 1) {
+        if (i === fromIndex || i === toIndex) continue;
+        const wave = waves[i];
+        if (!wave) continue;
+        for (let j = 0; j < wave.eta.length; j += 1) {
+          if (Math.abs(wave.eta[j]) > 0.01 || Math.abs(wave.vel[j]) > 0.01) return;
+        }
+      }
+      const scale = ctx.getTransform().a || 1;
+      const sprites = [];
+      for (let i = 0; i < geom.length; i += 1) {
+        if (i === fromIndex || i === toIndex) continue;
+        const g = geom[i];
+        if (!g || g.w < 4 || g.h < 4) continue;
+        const margin = 8;
+        const x = Math.max(0, Math.floor((g.x - margin) * scale));
+        const y = Math.max(0, Math.floor((g.y - margin) * scale));
+        const width = Math.min(canvas.width, Math.ceil((g.x + g.w + margin) * scale)) - x;
+        const height = Math.min(canvas.height, Math.ceil((g.y + g.h + margin) * scale)) - y;
+        if (width < 4 || height < 4) continue;
+        const sprite = document.createElement('canvas');
+        sprite.width = width;
+        sprite.height = height;
+        sprite.getContext('2d').drawImage(canvas, x, y, width, height, 0, 0, width, height);
+        sprites.push({ canvas: sprite, x: x, y: y });
+      }
+      if (sprites.length) tubeSprites = sprites;
+    }
+
     function draw(now) {
       if (!ctx || !boardW || !geom.length) return;
       ctx.clearRect(0, 0, boardW, boardH);
+      if (anim && tubeSprites) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        for (let i = 0; i < tubeSprites.length; i += 1) {
+          const sprite = tubeSprites[i];
+          ctx.drawImage(sprite.canvas, sprite.x, sprite.y);
+        }
+        ctx.restore();
+        paintTube(anim.to);
+        paintTube(anim.from);
+        paintStream(now);
+        paintBubbles();
+        paintMotes();
+        return;
+      }
       const order = [];
       for (let i = 0; i < geom.length; i += 1) {
         if (!anim || i !== anim.from) order.push(i);
@@ -2282,6 +2353,8 @@
         return;
       }
       cancelPour();
+      draw(window.performance.now());
+      captureTubeSprites(fromIndex, toIndex);
       const fromX = from.x + from.w / 2;
       const toX = to.x + to.w / 2;
       // Tip toward the target; when both tubes share a column, tip toward the
@@ -2325,6 +2398,7 @@
       if (!anim) return;
       const done = anim;
       anim = null;
+      tubeSprites = null;
       root.classList.remove('is-pouring');
       busy = false;
       kick(done.to, 3.4, 0);
@@ -2335,6 +2409,7 @@
 
     function cancelPour() {
       busy = false;
+      tubeSprites = null;
       if (!anim) return;
       anim = null;
       root.classList.remove('is-pouring');
