@@ -3396,6 +3396,146 @@ try {
     200
   );
 
+  // Water Sort is why the 6.1 fallback exists. The API 30 and 33 WebViews
+  // reject every color-mix declaration, so the glass border and tint, the
+  // liquid ramps and the selected/target rings only paint through the
+  // @supports fallback. Open the game, reset it to level 1 through its own
+  // reset sheet so the empty tubes give the selection real targets, and read
+  // back what the screen paints: a dropped fallback leaves no border, no
+  // background image or no ring.
+  const openedWater = await evaluate(
+    '(() => { const card = document.querySelector(\'.home-game[data-game="water"]\');' +
+      " if (!card) return 'the hub has no Water Sort card'; card.click(); return ''; })()"
+  );
+  if (openedWater) fail(openedWater);
+  await until(
+    'the Water Sort screen and its tubes',
+    () =>
+      evaluate(
+        "(() => { if (document.body.dataset.screen !== 'water') return null;" +
+          " const screen = document.getElementById('water');" +
+          ' if (!screen || screen.hidden) return null;' +
+          ' return document.querySelectorAll("#water-tubes .water-tube").length >= 4 ? true : null; })()'
+      ),
+    20000,
+    250
+  );
+  const waterReset = await evaluate(
+    "(() => { const button = document.querySelector('#water .play-reset');" +
+      " if (!button) return 'Water Sort has no reset control'; button.click(); return ''; })()"
+  );
+  if (waterReset) fail(waterReset);
+  await until(
+    'the Water Sort reset sheet',
+    () =>
+      evaluate(
+        "(() => { const sheet = document.getElementById('reset-sheet');" +
+          ' return sheet && !sheet.hidden ? true : null; })()'
+      ),
+    10000,
+    150
+  );
+  const waterResetConfirm = await evaluate(
+    "(() => { const button = document.getElementById('reset-confirm');" +
+      " if (!button) return 'the reset sheet has no confirm button'; button.click(); return ''; })()"
+  );
+  if (waterResetConfirm) fail(waterResetConfirm);
+  const water = await until(
+    'a fresh Water Sort level with its bands laid out',
+    () =>
+      evaluate(
+        "(() => { const sheet = document.getElementById('reset-sheet');" +
+          ' if (sheet && !sheet.hidden) return null;' +
+          " const level = document.getElementById('water-level');" +
+          " if (!level || level.textContent.trim() !== '1') return null;" +
+          ' const tubes = document.querySelectorAll("#water-tubes .water-tube");' +
+          ' const bands = document.querySelectorAll("#water-tubes .water-seg");' +
+          ' if (tubes.length < 4 || bands.length < 8) return null;' +
+          ' return { tubes: tubes.length, bands: bands.length }; })()'
+      ),
+    20000,
+    200
+  );
+  const waterPaint = await evaluate(
+    "(() => { const flat = !(window.CSS && CSS.supports && CSS.supports('background', 'color-mix(in srgb, red 50%, transparent)'));" +
+      " const tube = document.querySelector('#water-tubes .water-tube');" +
+      " const glass = tube && tube.querySelector('.water-glass');" +
+      " if (!glass) return { problem: 'the first Water Sort tube has no glass' };" +
+      ' const style = getComputedStyle(glass);' +
+      " const alpha = function (colour) { if (colour === 'transparent') return 0;" +
+      "   const open = colour.indexOf('('); if (open === -1) return 1;" +
+      "   const parts = colour.slice(open + 1, -1).split(',');" +
+      '   return parts.length > 3 ? parseFloat(parts[3]) : 1; };' +
+      ' const bands = [].slice.call(document.querySelectorAll("#water-tubes .water-seg"));' +
+      ' const dropped = bands.filter(function (band) {' +
+      '   const bandStyle = getComputedStyle(band);' +
+      "   return bandStyle.backgroundImage.indexOf('linear-gradient') === -1; }).length;" +
+      ' tube.click();' +
+      ' return { flat: flat, borderStyle: style.borderTopStyle,' +
+      '   borderTop: parseFloat(style.borderTopWidth), borderSide: parseFloat(style.borderLeftWidth),' +
+      '   borderColour: style.borderTopColor, borderAlpha: alpha(style.borderTopColor),' +
+      '   tint: style.backgroundColor, background: style.backgroundImage,' +
+      "   bands: bands.length, dropped: dropped, problem: '' }; })()"
+  );
+  if (waterPaint.problem) fail(waterPaint.problem);
+  if (
+    waterPaint.borderStyle !== 'solid' ||
+    !(waterPaint.borderTop > 0) ||
+    !(waterPaint.borderSide > 0) ||
+    !(waterPaint.borderAlpha > 0)
+  ) {
+    fail(
+      `the Water Sort glass paints no border (${waterPaint.borderStyle}` +
+        ` ${waterPaint.borderTop}/${waterPaint.borderSide}px, ${waterPaint.borderColour})`
+    );
+  }
+  if (waterPaint.background.indexOf('linear-gradient') === -1 || waterPaint.tint === 'rgba(0, 0, 0, 0)') {
+    fail(`the Water Sort glass paints no tint (${waterPaint.tint}, ${waterPaint.background})`);
+  }
+  if (waterPaint.dropped) {
+    fail(
+      `${waterPaint.dropped} of ${waterPaint.bands} Water Sort bands have no liquid ramp` +
+        ' (background-image was dropped)'
+    );
+  }
+  if (waterPaint.flat && waterPaint.borderAlpha < 0.25) {
+    fail(
+      'the flat-palette fallback did not paint the Water Sort glass:' +
+        ` border alpha ${waterPaint.borderAlpha} (${waterPaint.borderColour})`
+    );
+  }
+  const waterRing = await until(
+    'the selected Water Sort tube and its pour targets',
+    () =>
+      evaluate(
+        "(() => { const selected = document.querySelectorAll('#water-tubes .water-tube.is-selected');" +
+          ' if (selected.length !== 1) return null;' +
+          " const ring = getComputedStyle(selected[0].querySelector('.water-glass')).boxShadow;" +
+          " const targets = [].slice.call(document.querySelectorAll('#water-tubes .water-tube.is-target'));" +
+          ' if (!targets.length) return null;' +
+          " const dot = getComputedStyle(targets[0], '::after');" +
+          ' return { ring: ring, targets: targets.length, dot: dot.boxShadow,' +
+          "   pressed: selected[0].getAttribute('aria-pressed') }; })()"
+      ),
+    10000,
+    200
+  );
+  const ringWidth = waterPaint.flat ? 1 : 3;
+  if (waterRing.ring.indexOf(`0px 0px 0px ${ringWidth}px`) === -1 || waterRing.ring.indexOf('inset') !== -1) {
+    fail(`the selected Water Sort tube has no ${ringWidth}px ring: ${waterRing.ring}`);
+  }
+  const targetWidth = waterPaint.flat ? 1 : 4;
+  if (waterRing.dot.indexOf(`0px 0px 0px ${targetWidth}px`) === -1) {
+    fail(`the Water Sort targets have no ${targetWidth}px dot ring: ${waterRing.dot}`);
+  }
+  if (waterRing.pressed !== 'true') fail('the selected Water Sort tube is not pressed for assistive tech');
+  log(
+    `Water Sort paints from the ${waterPaint.flat ? 'flat fallback' : 'color-mix path'}:` +
+      ` ${waterPaint.borderTop}/${waterPaint.borderSide}px glass border, ${water.bands} bands,` +
+      ` ${waterRing.targets} target ring(s)`
+  );
+  await backToHub('after the Water Sort check');
+
   // Long-press shortcuts. The cold cases force-stop first, so the action is
   // delivered before the page exists; consuming it before the page's own
   // initRoute used to open a card that initRoute then replaced with the hub.
