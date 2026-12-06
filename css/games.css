@@ -880,9 +880,22 @@ html[data-theme="dark"] .water-glass {
     linear-gradient(90deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.02) 30% 70%, rgba(0, 0, 0, 0.16)),
     linear-gradient(to top,
       var(--liquid-below, var(--liquid)) 0,
-      color-mix(in srgb, var(--liquid-below, var(--liquid)) 58%, var(--liquid)) 3px,
       var(--liquid) 8px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+/* Chromium 109 (API 33's WebView) drops a gradient that mixes colours, which
+   left every band above the bottom one unpainted. The plain ramp above is the
+   fallback; the mix only softens the seam where the engine supports it. */
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  .water-seg {
+    background:
+      linear-gradient(90deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.02) 30% 70%, rgba(0, 0, 0, 0.16)),
+      linear-gradient(to top,
+        var(--liquid-below, var(--liquid)) 0,
+        color-mix(in srgb, var(--liquid-below, var(--liquid)) 58%, var(--liquid)) 3px,
+        var(--liquid) 8px);
+  }
 }
 
 .water-seg:first-child {
