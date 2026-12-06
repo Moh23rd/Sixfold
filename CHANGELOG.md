@@ -2,7 +2,7 @@
 
 > Public release label: **v6.1**.
 
-## v6.1 — 5 December 2026
+## v6.1 — 6 December 2026
 
 Internal build: **6.1.0**
 
