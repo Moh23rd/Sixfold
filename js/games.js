@@ -2518,10 +2518,6 @@
       let bubbles = null;
       let returnAnim = null;
 
-      function later(fn, ms) {
-        return window.setTimeout(fn, ms);
-      }
-
       sourceEl.style.setProperty('--source-scale', String(sourceScale));
       sourceEl.style.setProperty('--drain-ms', drainMs + 'ms');
       sourceEl.style.setProperty('--pour-delay', delay + 'ms');
@@ -2553,7 +2549,6 @@
       ], { duration: totalMove, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' });
 
       function finish() {
-        if (!busy) return;
         busy = false;
         if (sourceAnim) sourceAnim.cancel();
         if (returnAnim) returnAnim.cancel();
@@ -2570,15 +2565,14 @@
         targetEl.style.removeProperty('--drain-ms');
         targetEl.style.removeProperty('--pour-delay');
         if (board) board.classList.remove('is-animating');
-        render([sourceIndex, index], true);
-        syncCorks();
+        render([sourceIndex, index]);
       }
 
-      later(function () {
+      window.setTimeout(function () {
         stream = createStream(targetGlass, destinationBefore, tubes[index].length, pouredColor, drainMs);
       }, delay);
 
-      later(function () {
+      window.setTimeout(function () {
         if (stream) {
           stream.animation.cancel();
           stream.element.remove();
@@ -2598,7 +2592,7 @@
           { transform: travel + ' rotate(80deg)' },
           { transform: 'translate3d(0, 0, 0) rotate(0deg)' }
         ], { duration: returnMs, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'both' });
-        later(finish, Math.max(returnMs, 350) + 20);
+        window.setTimeout(finish, Math.max(returnMs, 350) + 20);
       }, delay + drainMs);
     }
 
@@ -2652,7 +2646,6 @@
       if (calm) {
         busy = false;
         render();
-        syncCorks();
       } else {
         startPour(sourceIndex, index, sourceGeometry, targetGeometry, pouredColor,
           sourceBefore, amount, destinationBefore, drainMs);
