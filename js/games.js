@@ -1670,6 +1670,7 @@
     const RIPPLE = 9;
     const TAU = Math.PI * 2;
     const GRAVITY = 900;
+    const LIP_GAP = 5;
     let ui = {};
     let geom = [];
     let poses = [];
@@ -1819,19 +1820,20 @@
       return (low + high) / 2;
     }
 
-    /* Tip a glass until its free surface reaches the lip, which is what a real
-       pour does. A nearly empty glass has to lean much further than a full one;
-       the angle is taken from the fill left when the pour finishes, so the
-       stream still starts at the liquid for the whole move. */
-    function pourTilt(total, width, height, sign) {
+    /* The angle at which a glass holding `total` units spills over its lip: a
+       full glass gives at 50 degrees, the last units need it almost on its
+       side. The pour recomputes this from the live fill, so the glass starts
+       shallow and turns as it drains instead of snapping straight to the angle
+       for its final fill. 88 is the stop; past it the mouth faces the floor
+       and the glass reads as dropped rather than poured. */
+    function pourAngle(total, width, height) {
       const half = width / 2;
-      for (let degrees = 50; degrees <= 125; degrees += 1) {
+      for (let degrees = 50; degrees <= 88; degrees += 1) {
         const radians = degrees * Math.PI / 180;
-        const tilt = sign * radians;
-        const base = surfaceDepth(total, width, height, tilt);
-        if (half * Math.sin(radians) + (base - height) * Math.cos(radians) > 0) return tilt;
+        const base = surfaceDepth(total, width, height, radians);
+        if (half * Math.sin(radians) + (base - height) * Math.cos(radians) > 0) return radians;
       }
-      return sign * 125 * Math.PI / 180;
+      return 88 * Math.PI / 180;
     }
 
     function glassPath(width, height, inset) {
@@ -1984,33 +1986,50 @@
 
     function poseFor(index) {
       const g = geom[index];
-      const pose = { tilt: 0, tx: 0, shake: 0, g: g };
+      const pose = { tilt: 0, tx: 0, ty: 0, shake: 0, g: g };
       if (!g) return pose;
       if (wobble[index] > 0) {
         const left = wobble[index] / 0.34;
         pose.shake = Math.sin(wobble[index] * 88) * 4.5 * left;
       }
-      if (!anim || (index !== anim.from && index !== anim.to)) return pose;
+      if (!anim || index !== anim.from) return pose;
+      const target = geom[anim.to];
+      if (!target) return pose;
 
-      if (index === anim.from) {
-        pose.tilt = anim.tilt;
-        // The glass tips over its own base and leans a little toward the
-        // target. Moving it all the way over the target buried the glass it
-        // was pouring into; the stream is what bridges the gap.
-        const target = geom[anim.to];
-        if (target) {
-          const nudge = (target.x + target.w / 2) - (g.x + g.w / 2);
-          let shift = clamp(nudge * 0.16, -13, 13);
-          // A 148px glass at its pour angle reaches ~140px to the side. Slide
-          // the pivot back inside the board instead of clipping the glass.
-          const reach = g.w / 2 * Math.abs(Math.cos(anim.maxTilt)) + g.h * Math.abs(Math.sin(anim.maxTilt)) + 2;
-          const baseX = g.x + g.w / 2;
-          const wanted = baseX + shift;
-          if (wanted < reach) shift += reach - wanted;
-          else if (wanted > boardW - reach) shift -= wanted - (boardW - reach);
-          pose.tx = shift * anim.move;
-        }
-      }
+      /* A pour is not a glass tipping where it stands: the glass is carried
+         over the target and held with its lip just above the target's mouth,
+         so the stream can only fall. Its body swings back over its own row as
+         it drains, which is why the mouth ends up out of the way of the glass
+         it is filling. */
+      const fill = Math.max(0.3, anim.source.length - anim.amount * anim.poured);
+      const tilt = anim.sign * pourAngle(fill, g.w - 3, g.h - 3);
+      const cos = Math.cos(tilt);
+      const sin = Math.sin(tilt);
+      const hw = g.w / 2;
+      const lipX = anim.sign * (hw - 1);
+      let px = target.x + target.w / 2 - anim.sign * target.w * 0.14 - (lipX * cos + g.h * sin);
+      let py = target.y - LIP_GAP - (lipX * sin - g.h * cos);
+
+      // The mouth can sit closer to the tray's edge than a 148px glass is
+      // long. Shift the pose only as far as the canvas needs; the lip moves
+      // with it, so the stream leans in from the side. The canvas carries the
+      // headroom above the tray the lifted glass needs.
+      const x1 = hw * cos + g.h * sin;
+      const y1 = hw * sin - g.h * cos;
+      const x2 = -hw * cos + g.h * sin;
+      const y2 = -hw * sin - g.h * cos;
+      const x3 = hw * cos;
+      const x4 = -hw * cos;
+      const minX = Math.min(x1, x2, x3, x4);
+      const maxX = Math.max(x1, x2, x3, x4);
+      const minY = Math.min(y1, y2, hw * sin, -hw * sin);
+      if (px + minX < 2) px = 2 - minX;
+      else if (px + maxX > boardW - 2) px = boardW - 2 - maxX;
+      if (py + minY < 2) py = 2 - minY;
+
+      pose.tx = (px - (g.x + hw)) * anim.carry;
+      pose.ty = (py - (g.y + g.h)) * anim.carry;
+      pose.tilt = tilt * anim.carry;
       return pose;
     }
 
@@ -2020,7 +2039,7 @@
       poses[index] = pose;
       if (!g || g.w < 4 || g.h < 4) return;
       ctx.save();
-      ctx.translate(g.x + g.w / 2 + pose.tx + pose.shake, g.y + g.h);
+      ctx.translate(g.x + g.w / 2 + pose.tx + pose.shake, g.y + g.h + pose.ty);
       ctx.rotate(pose.tilt);
       paintGlass(g.w, g.h);
       paintLiquid(g.w, g.h, visualLayers(index), waves[index], pose.tilt);
@@ -2116,9 +2135,9 @@
       const g = pose.g;
       const cos = Math.cos(pose.tilt);
       const sin = Math.sin(pose.tilt);
-      const lipX = anim.sign * g.w / 2;
+      const lipX = anim.sign * (g.w / 2 - 1);
       const startX = g.x + g.w / 2 + pose.tx + lipX * cos + g.h * sin;
-      const startY = g.y + g.h + lipX * sin - g.h * cos;
+      const startY = g.y + g.h + pose.ty + lipX * sin - g.h * cos;
       const layers = visualLayers(anim.to);
       const depth = (layersTotal(layers) / CAP) * (target.h - 3);
       const endX = target.x + target.w / 2;
@@ -2126,13 +2145,10 @@
       const color = colorOf(anim.color);
       const dx = endX - startX;
       const dy = Math.max(8, endY - startY);
-      // Water leaves the lip downwards and bends once toward the glass below:
-      // a single control point is the parabola gravity actually draws. A
-      // target on a higher row is stylised as a rising arc, because a jet that
-      // folded back under itself read as a broken hose.
-      const rising = endY < startY - 2;
-      const controlX = startX + dx * (rising ? 0.5 : 0.18);
-      const controlY = rising ? Math.min(startY, endY) - 30 : startY + dy * 0.72;
+      // The lip is held above the target, so the stream only ever falls: one
+      // control point is the parabola gravity actually draws.
+      const controlX = startX + dx * 0.2;
+      const controlY = startY + dy * 0.72;
       const scale = streamWidth(anim.from);
       const rate = Math.sin(Math.PI * clamp(anim.poured, 0, 1));
       const half = (1.8 + 1.9 * rate) * scale;
@@ -2266,7 +2282,11 @@
         return;
       }
       cancelPour();
-      const sign = (to.x + to.w / 2) >= (from.x + from.w / 2) ? 1 : -1;
+      const fromX = from.x + from.w / 2;
+      const toX = to.x + to.w / 2;
+      // Tip toward the target; when both tubes share a column, tip toward the
+      // middle of the tray so the glass's body still has room to hang.
+      const sign = toX > fromX ? 1 : toX < fromX ? -1 : (fromX < boardW / 2 ? -1 : 1);
       anim = {
         from: fromIndex,
         to: toIndex,
@@ -2275,12 +2295,10 @@
         source: sourceBefore,
         dest: destBefore,
         sign: sign,
-        maxTilt: pourTilt(Math.max(1, sourceBefore.length - amount), from.w - 3, from.h - 3, sign),
         elapsed: 0,
-        flow: 0.40 + amount * 0.14,
+        flow: 0.40 + amount * 0.12,
         poured: 0,
-        tilt: 0,
-        move: 0,
+        carry: 0,
         nextDrop: 0,
         nextBubble: 0
       };
@@ -2292,16 +2310,14 @@
 
     function stepPour(dt) {
       if (!anim) return;
-      const delay = 0.13;
-      const tipEnd = delay + 0.22;
+      const delay = 0.08;
+      const tipEnd = 0.34;
       const flowEnd = tipEnd + anim.flow;
       const end = flowEnd + 0.26;
       anim.elapsed += dt;
-      const tip = anim.elapsed <= delay ? 0 : ease((anim.elapsed - delay) / (tipEnd - delay));
       const back = anim.elapsed <= flowEnd ? 0 : ease((anim.elapsed - flowEnd) / (end - flowEnd));
       anim.poured = anim.elapsed <= tipEnd ? 0 : ease((anim.elapsed - tipEnd) / anim.flow);
-      anim.tilt = anim.maxTilt * tip * (1 - back);
-      anim.move = tip * (1 - back);
+      anim.carry = (anim.elapsed <= delay ? 0 : ease((anim.elapsed - delay) / (tipEnd - delay))) * (1 - back);
       if (anim.elapsed >= end) finishPour();
     }
 
@@ -2643,6 +2659,519 @@
       },
       startDaily: startDaily,
       endDaily: endDaily
+    };
+  })();
+
+  /* ======================================================================
+     Sudoku
+     ====================================================================== */
+
+  games.sudoku = {
+    title: $('sudoku-title'),
+    activate: function () {
+      if (window.SixfoldSudoku) window.SixfoldSudoku.activate();
+    },
+    deactivate: function () {
+      if (window.SixfoldSudoku) window.SixfoldSudoku.deactivate();
+    },
+    reset: function () {
+      if (window.SixfoldSudoku) window.SixfoldSudoku.reset();
+    }
+  };
+
+  /* ======================================================================
+     Tic Tac Toe
+     ====================================================================== */
+
+  (function ticTacToe() {
+    const root = screens.ttt;
+    if (!root) return;
+    const boardEl = $('ttt-board');
+    const statusEl = $('ttt-status');
+    const resultEl = $('ttt-result');
+    const resultTitle = $('ttt-result-title');
+    const resultCopy = $('ttt-result-copy');
+    const againBtn = $('ttt-again');
+    const newBtn = $('ttt-new');
+    const difficultyEl = $('ttt-difficulty');
+    const winsEl = $('ttt-wins');
+    const drawsEl = $('ttt-draws');
+    const lossesEl = $('ttt-losses');
+    const winsLabel = $('ttt-wins-label');
+    const drawsLabel = $('ttt-draws-label');
+    const lossesLabel = $('ttt-losses-label');
+    const tagEl = $('ttt-tag');
+    const subEl = $('ttt-sub');
+    const noteEl = $('ttt-note');
+    const title = $('ttt-title');
+    const STATS_KEY = 'merge-games.ttt.stats.v2';
+    const TWO_STATS_KEY = 'merge-games.ttt.two.v2';
+    const DIFFICULTY_KEY = 'merge-games.ttt.difficulty.v2';
+    const MODE_KEY = 'merge-games.ttt.mode.v1';
+    const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+    const AI_STYLES = {
+      easy: { note: 'Easy computer: loose and forgiving.', status: 'Loose and forgiving.' },
+      sharp: { note: 'Sharp computer: takes wins and blocks.', status: 'Takes wins and blocks.' },
+      perfect: { note: 'Perfect computer: never misses.', status: 'Never misses.' }
+    };
+    const savedStats = load(STATS_KEY, null);
+    const savedTwoStats = load(TWO_STATS_KEY, null);
+    const savedDifficulty = load(DIFFICULTY_KEY, null);
+    const savedMode = load(MODE_KEY, null);
+    let stats = {
+      wins: savedStats && Number.isInteger(savedStats.wins) ? savedStats.wins : 0,
+      draws: savedStats && Number.isInteger(savedStats.draws) ? savedStats.draws : 0,
+      losses: savedStats && Number.isInteger(savedStats.losses) ? savedStats.losses : 0
+    };
+    let twoStats = {
+      x: savedTwoStats && Number.isInteger(savedTwoStats.x) ? savedTwoStats.x : 0,
+      draws: savedTwoStats && Number.isInteger(savedTwoStats.draws) ? savedTwoStats.draws : 0,
+      o: savedTwoStats && Number.isInteger(savedTwoStats.o) ? savedTwoStats.o : 0
+    };
+    let mode = savedMode && savedMode.mode === 'two' ? 'two' : 'computer';
+    let difficulty = savedDifficulty && ['easy', 'sharp', 'perfect'].indexOf(savedDifficulty.difficulty) !== -1
+      ? savedDifficulty.difficulty : 'sharp';
+    let dailyActive = false;
+    let dailyDate = '';
+    let dailySeed = '';
+    let normalMode = mode;
+    let normalDifficulty = difficulty;
+    let aiRandom = Math.random;
+    let board = Array(9).fill('');
+    let turn = 'X';
+    let over = false;
+    let winner = '';
+    let winLine = null;
+    let thinking = false;
+    let aiTimer = 0;
+    const cells = [];
+
+    function saveStats() {
+      save(STATS_KEY, stats);
+    }
+
+    function saveDifficulty() {
+      save(DIFFICULTY_KEY, { difficulty: difficulty });
+    }
+
+    function saveTwoStats() {
+      save(TWO_STATS_KEY, twoStats);
+    }
+
+    function saveMode() {
+      save(MODE_KEY, { mode: mode });
+    }
+
+    function status(message) {
+      if (statusEl) statusEl.textContent = message;
+    }
+
+    function findWinner(state) {
+      for (let i = 0; i < LINES.length; i += 1) {
+        const [a, b, c] = LINES[i];
+        if (state[a] && state[a] === state[b] && state[a] === state[c]) {
+          return { mark: state[a], line: LINES[i] };
+        }
+      }
+      return null;
+    }
+
+    function full(state) {
+      return state.every(function (cell) { return cell !== ''; });
+    }
+
+    function render() {
+      if (!boardEl) return;
+      const shown = mode === 'two' ? twoStats : stats;
+      if (winsEl) winsEl.textContent = String(mode === 'two' ? shown.x : shown.wins);
+      if (drawsEl) drawsEl.textContent = String(shown.draws);
+      if (lossesEl) lossesEl.textContent = String(mode === 'two' ? shown.o : shown.losses);
+      if (winsLabel) winsLabel.textContent = mode === 'two' ? 'X wins' : 'Wins';
+      if (drawsLabel) drawsLabel.textContent = 'Draws';
+      if (lossesLabel) lossesLabel.textContent = mode === 'two' ? 'O wins' : 'Losses';
+      if (tagEl) tagEl.textContent = mode === 'two'
+        ? 'Two players · one phone'
+        : 'You are X · ' + difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+      if (subEl) subEl.textContent = mode === 'two' ? 'Take turns. X starts.' : 'Beat the computer to three in a row.';
+      if (noteEl) noteEl.textContent = mode === 'two'
+        ? 'X and O take turns. Tap a level to play the computer.'
+        : AI_STYLES[difficulty].note;
+      if (difficultyEl) {
+        Array.from(difficultyEl.querySelectorAll('[data-ttt-difficulty]')).forEach(function (button) {
+          button.setAttribute('aria-pressed', mode === 'computer' && button.dataset.tttDifficulty === difficulty ? 'true' : 'false');
+          button.classList.toggle('is-inactive', mode === 'two');
+        });
+        Array.from(difficultyEl.querySelectorAll('[data-ttt-mode]')).forEach(function (button) {
+          button.setAttribute('aria-pressed', button.dataset.tttMode === mode ? 'true' : 'false');
+        });
+      }
+      cells.forEach(function (cell, index) {
+        const mark = board[index];
+        cell.textContent = mark;
+        cell.disabled = Boolean(mark) || over || thinking;
+        cell.className = 'ttt-cell' +
+          (mark === 'X' ? ' is-x' : mark === 'O' ? ' is-o' : '') +
+          (winLine && winLine.indexOf(index) !== -1 ? ' is-win' : '');
+        const row = Math.floor(index / 3) + 1;
+        const col = (index % 3) + 1;
+        cell.setAttribute('aria-label', 'Row ' + row + ', column ' + col + ', ' + (mark || 'empty'));
+      });
+      drawStrike();
+      if (resultEl) resultEl.hidden = !over;
+      if (over) {
+        if (resultTitle) {
+          resultTitle.textContent = mode === 'two'
+            ? (winner === 'X' ? 'X wins.' : winner === 'O' ? 'O wins.' : 'A draw.')
+            : (winner === 'X' ? 'You win.' : winner === 'O' ? 'Computer wins.' : 'A draw.');
+        }
+        if (resultCopy) resultCopy.textContent = winner ? 'Three in a row.' : 'Every square filled. Nothing wasted.';
+      }
+      if (statusEl) statusEl.hidden = over;
+    }
+
+    // The document calls for a strike-through line across the winning triplet.
+    // The board is a square 3 x 3 grid, so the eight lines can be drawn from the
+    // cell centres in percentage space and stay aligned at every board size.
+    function drawStrike() {
+      if (!boardEl) return;
+      const previous = boardEl.querySelector('.ttt-strike');
+      if (previous) previous.remove();
+      if (!over || !winLine) return;
+      const first = winLine[0];
+      const last = winLine[2];
+      const x1 = ((first % 3) * 2 + 1) / 6 * 100;
+      const y1 = (Math.floor(first / 3) * 2 + 1) / 6 * 100;
+      const x2 = ((last % 3) * 2 + 1) / 6 * 100;
+      const y2 = (Math.floor(last / 3) * 2 + 1) / 6 * 100;
+      const strike = document.createElement('span');
+      strike.className = 'ttt-strike';
+      strike.setAttribute('aria-hidden', 'true');
+      strike.style.left = x1 + '%';
+      strike.style.top = y1 + '%';
+      strike.style.width = Math.hypot(x2 - x1, y2 - y1) + '%';
+      strike.style.transform = 'rotate(' + (Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI) + 'deg)';
+      boardEl.appendChild(strike);
+    }
+
+    function finish(mark, line) {
+      over = true;
+      winner = mark;
+      if (window.MergeCoach) window.MergeCoach.complete('ttt');
+      if (dailyActive && mode === 'computer' && mark === 'X' && window.SixfoldDaily) {
+        window.SixfoldDaily.complete('ttt', { difficulty: difficulty }, dailyDate);
+      }
+      winLine = line;
+      if (mode === 'two') {
+        if (mark === 'X') twoStats.x += 1;
+        else if (mark === 'O') twoStats.o += 1;
+        else twoStats.draws += 1;
+        saveTwoStats();
+      } else {
+        if (mark === 'X') stats.wins += 1;
+        else if (mark === 'O') stats.losses += 1;
+        else stats.draws += 1;
+        saveStats();
+      }
+      status(mode === 'two'
+        ? (mark ? mark + ' wins this round.' : 'A draw. Every square filled.')
+        : (mark === 'X' ? 'You win. Three in a row.' : mark === 'O' ? 'Computer wins this round.' : 'A draw. Every square filled.'));
+      render();
+      const playerWin = Boolean(mark) && (mode === 'two' || mark === 'X');
+      const winCard = resultCopy && resultCopy.closest('.play-win');
+      if (playerWin) {
+        if (window.MergeHaptics) window.MergeHaptics.win();
+        if (window.MergeCelebrate) {
+          window.MergeCelebrate.win(winCard, {
+            stamp: mode === 'two' ? mark + ' WINS' : 'THREE IN A ROW'
+          });
+        }
+      } else {
+        // A draw or a loss ends the round too, and used to end it silently.
+        if (window.MergeHaptics) window.MergeHaptics.over();
+        if (window.MergeCelebrate) window.MergeCelebrate.clear(winCard);
+      }
+      if (againBtn) againBtn.focus({ preventScroll: true });
+      scheduleAutoNext(againBtn, newRound);
+    }
+
+    function finishDraw() {
+      finish('', null);
+    }
+
+    function applyMove(index, mark) {
+      if (board[index] || over) return;
+      board[index] = mark;
+      // Each square that lands gets the same short tick as a keypress in the
+      // other games. The computer's reply stays silent: it is not a move the
+      // player made.
+      if ((mark === 'X' || mode === 'two') && window.MergeHaptics && window.MergeHaptics.tap) {
+        window.MergeHaptics.tap();
+      }
+      if (mark === 'X') coachEvent('ttt', 'xmove', { index: index, moves: board.filter(Boolean).length });
+      else coachEvent('ttt', 'reply', { index: index });
+      const result = findWinner(board);
+      if (result) {
+        finish(result.mark, result.line);
+        return;
+      }
+      if (full(board)) {
+        finishDraw();
+        return;
+      }
+      turn = mark === 'X' ? 'O' : 'X';
+      thinking = false;
+      render();
+      if (mode === 'computer') {
+        if (turn === 'O') {
+          status('Computer is thinking…');
+          scheduleAI();
+        } else {
+          status('Your move. You are X.');
+        }
+      } else {
+        status(turn === 'X' ? "X's move." : "O's move.");
+      }
+    }
+
+    function randomMove(state) {
+      const empty = [];
+      state.forEach(function (mark, index) { if (!mark) empty.push(index); });
+      return empty.length ? empty[Math.floor(aiRandom() * empty.length)] : null;
+    }
+
+    function winningMove(state, mark) {
+      for (let i = 0; i < 9; i += 1) {
+        if (state[i]) continue;
+        state[i] = mark;
+        const result = findWinner(state);
+        state[i] = '';
+        if (result) return i;
+      }
+      return null;
+    }
+
+    function minimax(state, isMax, depth, alpha, beta) {
+      const result = findWinner(state);
+      if (result) return result.mark === 'O' ? 10 - depth : depth - 10;
+      if (full(state)) return 0;
+      let best = isMax ? -Infinity : Infinity;
+      for (let i = 0; i < 9; i += 1) {
+        if (state[i]) continue;
+        state[i] = isMax ? 'O' : 'X';
+        const score = minimax(state, !isMax, depth + 1, alpha, beta);
+        state[i] = '';
+        if (isMax) {
+          best = Math.max(best, score);
+          alpha = Math.max(alpha, score);
+        } else {
+          best = Math.min(best, score);
+          beta = Math.min(beta, score);
+        }
+        if (beta <= alpha) break;
+      }
+      return best;
+    }
+
+    function chooseMove() {
+      if (difficulty === 'easy') {
+        // Easy mostly plays the first square it likes. It can take a win now
+        // and then, but it does not look for a block.
+        if (aiRandom() < 0.22) {
+          const win = winningMove(board.slice(), 'O');
+          if (win !== null) return win;
+        }
+        return randomMove(board);
+      }
+      if (difficulty === 'sharp') {
+        const win = winningMove(board.slice(), 'O');
+        if (win !== null) return win;
+        const block = winningMove(board.slice(), 'X');
+        if (block !== null) return block;
+        // Sharp takes the middle or a corner, with the occasional human-like
+        // lapse onto a side so every round does not follow the same script.
+        if (aiRandom() < 0.12) return randomMove(board);
+        const strong = [];
+        if (!board[4]) strong.push(4);
+        [0, 2, 6, 8].forEach(function (index) { if (!board[index]) strong.push(index); });
+        if (strong.length) return strong[Math.floor(aiRandom() * strong.length)];
+        return randomMove(board);
+      }
+      // Perfect play can still vary: choose randomly between equally optimal
+      // moves, so the board does not follow the same script every round.
+      let bestScore = -Infinity;
+      let bestMoves = [];
+      for (let i = 0; i < 9; i += 1) {
+        if (board[i]) continue;
+        board[i] = 'O';
+        const score = minimax(board, false, 1, -Infinity, Infinity);
+        board[i] = '';
+        if (score > bestScore) {
+          bestScore = score;
+          bestMoves = [i];
+        } else if (score === bestScore) {
+          bestMoves.push(i);
+        }
+      }
+      return bestMoves.length ? bestMoves[Math.floor(aiRandom() * bestMoves.length)] : null;
+    }
+
+    function scheduleAI() {
+      if (mode !== 'computer') return;
+      window.clearTimeout(aiTimer);
+      thinking = true;
+      render();
+      aiTimer = window.setTimeout(function () {
+        if (current !== 'ttt' || over) return;
+        thinking = false;
+        const move = chooseMove();
+        if (move === null) return;
+        applyMove(move, 'O');
+      }, 320);
+    }
+
+    function newRound() {
+      cancelAutoNext();
+      window.clearTimeout(aiTimer);
+      if (dailyActive && window.SixfoldDaily) {
+        aiRandom = window.SixfoldDaily.seededRandom(dailySeed + '|round');
+      }
+      board = Array(9).fill('');
+      turn = 'X';
+      over = false;
+      winner = '';
+      winLine = null;
+      thinking = false;
+      render();
+      status(dailyActive
+        ? 'Daily Sixfold. Your move. You are X.'
+        : mode === 'two' ? "X's move." : 'Your move. You are X.');
+    }
+
+    function makeBoard() {
+      if (!boardEl) return;
+      boardEl.innerHTML = '';
+      for (let i = 0; i < 9; i += 1) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'ttt-cell';
+        cell.dataset.index = String(i);
+        cell.addEventListener('click', function () {
+          if (over || thinking || board[i]) return;
+          if (mode === 'two') applyMove(i, turn);
+          else if (turn === 'X') applyMove(i, 'X');
+        });
+        boardEl.appendChild(cell);
+        cells.push(cell);
+      }
+    }
+
+    if (difficultyEl) {
+      difficultyEl.addEventListener('click', function (event) {
+        const twoPlayer = event.target.closest('[data-ttt-mode="two"]');
+        if (twoPlayer) {
+          mode = 'two';
+          saveMode();
+          newRound();
+          status('Two players. X starts.');
+          return;
+        }
+        const button = event.target.closest('[data-ttt-difficulty]');
+        if (!button) return;
+        if (mode !== 'computer') {
+          mode = 'computer';
+          saveMode();
+        }
+        difficulty = button.dataset.tttDifficulty;
+        saveDifficulty();
+        newRound();
+        status('New round. ' + AI_STYLES[difficulty].status);
+      });
+    }
+    againBtn.addEventListener('click', newRound);
+    newBtn.addEventListener('click', newRound);
+
+    const shareBtn = $('ttt-share');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', function () {
+        const level = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+        const copy = mode === 'two'
+          ? (winner ? winner + ' won a two-player round of Tic Tac Toe on one phone.' : 'Our two-player Tic Tac Toe round ended in a draw.')
+          : winner === 'X'
+            ? 'I beat the ' + level + ' computer at Tic Tac Toe.'
+            : winner === 'O'
+              ? 'The ' + level + ' computer got me at Tic Tac Toe.'
+              : 'I drew against the ' + level + ' computer at Tic Tac Toe.';
+        const isTwo = mode === 'two';
+        const draws = isTwo ? twoStats.draws : stats.draws;
+        shareResult('Tic Tac Toe', copy, {
+          game: 'Tic Tac Toe', number: '03', kind: 'CLASSIC',
+          title: winner ? (isTwo ? winner + ' wins' : winner === 'X' ? 'You win' : 'Computer wins') : 'A draw',
+          score: isTwo ? (twoStats.x + '–' + twoStats.o) : (stats.wins + '–' + stats.losses),
+          label: isTwo ? 'X – O' : 'WINS – LOSSES',
+          meta: [isTwo ? '2 players' : level],
+          accent: shareAccent('#e3b94a')
+        });
+      });
+    }
+
+    function startDaily(seed, dateKey) {
+      if (!window.SixfoldDaily) return;
+      if (!dailyActive) {
+        normalMode = mode;
+        normalDifficulty = difficulty;
+      }
+      dailyActive = true;
+      dailyDate = dateKey || '';
+      dailySeed = seed;
+      mode = 'computer';
+      const day = Number(String(dateKey).slice(-2)) || 1;
+      difficulty = day % 3 === 0 ? 'perfect' : day % 3 === 1 ? 'sharp' : 'easy';
+      aiRandom = window.SixfoldDaily.seededRandom(seed + '|round');
+      newRound();
+      status('Daily Sixfold. Beat the seeded ' + difficulty + ' computer.');
+    }
+
+    function endDaily() {
+      if (!dailyActive) return;
+      dailyActive = false;
+      dailyDate = '';
+      aiRandom = Math.random;
+      mode = normalMode;
+      difficulty = normalDifficulty;
+      newRound();
+    }
+
+    makeBoard();
+    newRound();
+
+    games.ttt = {
+      title: title,
+      activate: function () {
+        render();
+        if (over) {
+          scheduleAutoNext(againBtn, newRound);
+        } else if (mode === 'computer' && turn === 'O') scheduleAI();
+        else cancelAutoNext();
+      },
+      deactivate: function () {
+        cancelAutoNext();
+        window.clearTimeout(aiTimer);
+        thinking = false;
+        if (dailyActive) endDaily();
+        render();
+      },
+      startDaily: startDaily,
+      endDaily: endDaily,
+      reset: function () {
+        stats = { wins: 0, draws: 0, losses: 0 };
+        twoStats = { x: 0, draws: 0, o: 0 };
+        try {
+          localStorage.removeItem(STATS_KEY);
+          localStorage.removeItem(TWO_STATS_KEY);
+        } catch (err) {}
+        newRound();
+        status('Record reset. New round.');
+      }
     };
   })();
 
