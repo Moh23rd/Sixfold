@@ -105,6 +105,10 @@ const ALLOWED = new Map([
   ],
   ['js/theme.js:inert', "guarded by `'inert' in background`; the property is a no-op where it is missing"],
   [
+    'sw.js:matchAll',
+    'this is the Service Worker Clients API (`clients.matchAll`, Chromium 42), not String.prototype.matchAll; the worker only runs in browsers, where the Clients API predates the floor'
+  ],
+  [
     'js/sudoku.js:inert',
     "only elements that pass `'inert' in el` are stored, so the release writes touch the same guarded set"
   ],

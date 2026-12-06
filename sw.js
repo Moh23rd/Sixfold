@@ -106,7 +106,7 @@ const SHELL = [
   './js/profile.js?v=' + PROFILE_CODE,
   './js/badges.js?v=' + BADGES_CODE,
   './js/gauntlet.js?v=' + GAUNTLET_CODE,
-  './js/update.js?v=5.1.0',
+  './js/update.js?v=5.1.1',
   // Locale catalogs are not in the install shell. The page loads only the
   // active catalog; i18n.js warms that catalog after the worker controls it.
   './i18n/i18n-locale.js?v=' + I18N_CODE,
@@ -132,6 +132,10 @@ const SHELL = [
 
 let shellKeyCache = null;
 let activeLocaleKeyCache = null;
+// True when this worker is replacing an active shell. The pages that worker
+// controls are still running the previous version's pins, so activation has to
+// move them onto the shell this install just cached.
+let replacedShell = false;
 
 function shellKeys() {
   if (!shellKeyCache) {
@@ -293,6 +297,8 @@ async function pruneStaleAssets(localeArg) {
 }
 
 self.addEventListener('install', (event) => {
+  // Capture this before skipWaiting() makes the new worker the active one.
+  replacedShell = Boolean(self.registration.active);
   event.waitUntil(
     (async () => {
       await caches.delete(STAGING);
@@ -353,6 +359,24 @@ self.addEventListener('activate', (event) => {
         console.warn('Sixfold: stale cache prune failed', err);
       }))
       .then(() => self.clients.claim())
+      .then(() => {
+        // skipWaiting() hands this worker the pages the previous one controlled,
+        // but their documents and lazy imports still carry the previous pins,
+        // and the prune above just removed the cache that held them. Move every
+        // open window onto the shell this install wrote. A first install has no
+        // previous shell, so it leaves the page it was opened by alone.
+        if (!replacedShell) return undefined;
+        return self.clients.matchAll({ type: 'window' }).then((clients) => {
+          clients.forEach((client) => {
+            if (typeof client.navigate !== 'function') return;
+            try {
+              // Fire and forget: awaiting a navigation would hold this event
+              // open while the page waits for the worker to finish activating.
+              client.navigate(client.url).catch(() => {});
+            } catch (err) {}
+          });
+        });
+      })
   );
 });
 
