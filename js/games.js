@@ -166,18 +166,136 @@
     try { dismissed = localStorage.getItem(KEY); } catch (err) {}
     if (dismissed === version) return;
     panel.hidden = false;
+
     const details = panel.querySelector('.whats-new-details');
+    const list = panel.querySelector('.whats-new-list');
+    let belowFrom = 0;
+    let measured = false;
+    let gliding = 0;
+    let opening = false;
+
+    /* The note is translated as whole sentences at boot, so its words are only
+       split when it first opens. One span per word with a real space between
+       them keeps the sentence, its wrapping and its textContent intact, and
+       gives every word on every line its own place in the stagger. */
+    function splitWords() {
+      if (!list || list.dataset.words === '1') return;
+      Array.prototype.forEach.call(list.children, function (item, itemIndex) {
+        const text = item.textContent.replace(/\s+/g, ' ').trim();
+        if (!text) return;
+        // The sentence is already translated; keep the i18n observer from
+        // looking up each isolated word as if it were its own string.
+        item.setAttribute('data-i18n-skip', '');
+        const words = text.split(' ');
+        item.textContent = '';
+        words.forEach(function (word, wordIndex) {
+          const span = document.createElement('span');
+          span.className = 'wn-word';
+          span.textContent = word;
+          span.style.setProperty('--d', (itemIndex * 30 + Math.min(wordIndex, 10) * 7) + 'ms');
+          item.appendChild(span);
+          if (wordIndex < words.length - 1) item.appendChild(document.createTextNode(' '));
+        });
+      });
+      list.dataset.words = '1';
+    }
+
+    /* Only the siblings that are on screen need the glide; promoting every
+       section below the fold would cost layers for motion nobody can see. */
+    function visibleFollowing() {
+      const visible = [];
+      let node = panel.nextElementSibling;
+      while (node) {
+        const rect = node.getBoundingClientRect();
+        if (rect.top < window.innerHeight && rect.bottom > 0) visible.push(node);
+        node = node.nextElementSibling;
+      }
+      return visible;
+    }
+
+    /* The note sits above the hub, so its extra height moves every section
+       below it. Measuring the first sibling before the state change lets that
+       content start where it was and glide into place, instead of the page
+       jumping while the list unfolds. */
+    function glideBelow(fromTop) {
+      if (!fromTop || reducedMotion()) return;
+      const first = panel.nextElementSibling;
+      if (!first) return;
+      const shift = first.getBoundingClientRect().top - fromTop;
+      if (!shift) return;
+      const following = visibleFollowing();
+      if (!following.length) return;
+      gliding += 1;
+      const token = gliding;
+      following.forEach(function (el) {
+        el.style.transition = 'none';
+        el.style.transform = 'translateY(' + (-shift) + 'px)';
+        el.style.willChange = 'transform';
+      });
+      // Commit the from-position before the release transition is armed.
+      void first.offsetHeight;
+      window.requestAnimationFrame(function () {
+        following.forEach(function (el) {
+          el.style.transition = 'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+          el.style.transform = 'translateY(0)';
+        });
+      });
+      window.setTimeout(function () {
+        if (token !== gliding) return;
+        following.forEach(function (el) {
+          el.style.transition = '';
+          el.style.transform = '';
+          el.style.willChange = '';
+        });
+      }, 240);
+    }
+
+    // Move the one-time split off the tap once the translation pass is done: a
+    // fresh visit then opens as smoothly as a second opening. If the reader
+    // gets there first, armOpen() still splits on demand.
+    (function primeWords() {
+      if (document.readyState !== 'complete') {
+        window.addEventListener('load', primeWords, { once: true });
+        return;
+      }
+      if ('requestIdleCallback' in window) window.requestIdleCallback(splitWords);
+      else window.setTimeout(splitWords, 0);
+    })();
+
+    function armOpen() {
+      splitWords();
+      details.classList.remove('is-opening');
+      // Re-adding the class restarts the reveal on a second opening.
+      void details.offsetWidth;
+      details.classList.add('is-opening');
+      opening = true;
+    }
+
     if (details) {
-      // The list has its own stagger. Keying it only to [open] let the first
-      // opening animate and every later open appear as a plain cut; the class
-      // is re-armed on each toggle so the note keeps its little reveal.
+      // The summary's click listeners run before its default toggle, so the
+      // reveal is armed while the list is still hidden: the first painted
+      // frame is already the start of the stagger. Arming it from `toggle`
+      // instead painted the full list once and then faded it in.
+      details.addEventListener('click', function (event) {
+        if (!event.target.closest || !event.target.closest('summary')) return;
+        const first = panel.nextElementSibling;
+        belowFrom = first ? first.getBoundingClientRect().top : 0;
+        measured = true;
+        if (!details.open) armOpen();
+      });
       details.addEventListener('toggle', function () {
-        details.classList.remove('is-opening');
-        if (!details.open) return;
-        void details.offsetWidth;
-        details.classList.add('is-opening');
+        const fromTop = measured ? belowFrom : 0;
+        measured = false;
+        if (details.open) {
+          if (!opening) armOpen();
+        } else {
+          details.classList.remove('is-opening');
+          opening = false;
+        }
+        glideBelow(fromTop);
       });
     }
+
     const close = $('whats-new-close');
     if (close) close.addEventListener('click', function () {
       // Record the dismissal first: a reader who taps and immediately leaves
@@ -206,19 +324,16 @@
         // same amount with a transform and then released, so the collapse is a
         // compositor glide instead of an instant jump. The card is already
         // faded out, so nothing overlaps while the content moves.
-        let node = panel.nextElementSibling;
-        while (node) {
-          following.push(node);
-          node = node.nextElementSibling;
-        }
-        const first = following[0];
-        const before = first ? first.getBoundingClientRect().top : 0;
+        const anchor = panel.nextElementSibling;
+        const before = anchor ? anchor.getBoundingClientRect().top : 0;
         panel.hidden = true;
         panel.classList.remove('is-leaving');
         panel.removeAttribute('aria-hidden');
         panel.style.willChange = '';
-        if (!first || reducedMotion()) return;
-        const shift = before - first.getBoundingClientRect().top;
+        if (!anchor || reducedMotion()) return;
+        following = visibleFollowing();
+        if (!following.length) return;
+        const shift = before - anchor.getBoundingClientRect().top;
         if (!(shift > 0)) return;
         following.forEach(function (el) {
           el.style.transition = 'none';
@@ -226,7 +341,7 @@
           el.style.willChange = 'transform';
         });
         // Commit the from-position before starting the release transition.
-        void first.offsetHeight;
+        void anchor.offsetHeight;
         window.requestAnimationFrame(function () {
           following.forEach(function (el) {
             el.style.transition = 'transform 180ms cubic-bezier(0.4, 0, 1, 1)';
@@ -3305,19 +3420,22 @@
     const SCORES = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66];
 
     /* The canonical eleven-fruit chain. Radii rise with the rank so the
-       physics naturally makes larger fruit take more space. */
+       physics naturally makes larger fruit take more space. The tones are
+       sampled from the fruit themselves instead of one shared ramp: cherry
+       and strawberry split into crimson and vermilion, grapes keep their
+       bloom, and the melon is a cantaloupe rather than another green ball. */
     const FRUITS = [
-      { name: 'Cherry', value: 2, color: '#ca4b55', light: '#f0918d', deep: '#872a35', r: 13 },
-      { name: 'Strawberry', value: 4, color: '#d9565c', light: '#f4a09b', deep: '#962a38', r: 16 },
-      { name: 'Grapes', value: 8, color: '#8e63b2', light: '#cba7e1', deep: '#5c397a', r: 20 },
-      { name: 'Dekopon', value: 16, color: '#e58a35', light: '#f5be69', deep: '#a55418', r: 24 },
-      { name: 'Persimmon', value: 32, color: '#e07b2c', light: '#f5ad5b', deep: '#a54b13', r: 29 },
-      { name: 'Apple', value: 64, color: '#c64d43', light: '#ee8e78', deep: '#842c2d', r: 34 },
-      { name: 'Pear', value: 128, color: '#9cac47', light: '#d4de87', deep: '#627326', r: 40 },
-      { name: 'Peach', value: 256, color: '#e58c80', light: '#f7bdae', deep: '#a65350', r: 46 },
-      { name: 'Pineapple', value: 512, color: '#d6a62d', light: '#f1d064', deep: '#966b1c', r: 52 },
-      { name: 'Melon', value: 1024, color: '#8fae5b', light: '#d0e19f', deep: '#5a7533', r: 58 },
-      { name: 'Watermelon', value: 2048, color: '#408454', light: '#7db78b', deep: '#215b38', r: 65 }
+      { name: 'Cherry', value: 2, color: '#a8122b', light: '#e35a63', deep: '#4d0714', r: 13 },
+      { name: 'Strawberry', value: 4, color: '#bf2434', light: '#f06a5f', deep: '#5c0c17', r: 16 },
+      { name: 'Grapes', value: 8, color: '#5f3472', light: '#a97cc1', deep: '#2e1739', r: 20 },
+      { name: 'Dekopon', value: 16, color: '#dd7a1e', light: '#f8b949', deep: '#8c3c07', r: 24 },
+      { name: 'Persimmon', value: 32, color: '#d65f17', light: '#f2a04c', deep: '#7d3305', r: 29 },
+      { name: 'Apple', value: 64, color: '#b02a29', light: '#e87a60', deep: '#5c1012', r: 34 },
+      { name: 'Pear', value: 128, color: '#a1ac3b', light: '#d6dd7b', deep: '#5b6621', r: 40 },
+      { name: 'Peach', value: 256, color: '#df8670', light: '#f8c4a9', deep: '#9a4738', r: 46 },
+      { name: 'Pineapple', value: 512, color: '#c78c1c', light: '#e9c456', deep: '#7a510c', r: 52 },
+      { name: 'Melon', value: 1024, color: '#ad9757', light: '#dbca95', deep: '#6a5b30', r: 58 },
+      { name: 'Watermelon', value: 2048, color: '#2e6c3a', light: '#719f72', deep: '#12331f', r: 65 }
     ];
 
     // Number Merge keeps the same physics and chain, but every piece is a
@@ -3901,48 +4019,678 @@
       ctx.restore();
     }
 
-    function drawLeaf(x, y, r, flip) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(flip ? 0.55 : -0.55);
+    /* ---------- fruit paint ----------
+       A sprite is painted once per size and then drawn as an image, so the art
+       can afford real modeling: a light side, a shadow that wraps the lower
+       right, bounce along the rim and one small specular catch. Each fruit
+       owns its silhouette and its skin sits inside that clip, so a strawberry
+       seed or a watermelon stripe follows the fruit rather than a bounding
+       circle. */
+
+    // A deterministic scatter keeps every rebuild of a sprite identical to the
+    // one the reader saw before a resize.
+    function scatter(seed) {
+      let state = seed % 2147483647;
+      if (state <= 0) state += 2147483646;
+      return function () {
+        state = (state * 16807) % 2147483647;
+        return (state - 1) / 2147483646;
+      };
+    }
+
+    function fruitBody(tier, r) {
       ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.34, r * 0.13, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#5d8d4f';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.16)';
-      ctx.lineWidth = 0.8;
+      if (tier === 1) {
+        // Strawberry: broad shoulders, a soft waist and a pointed tip.
+        ctx.moveTo(0, r * 0.97);
+        ctx.bezierCurveTo(-r * 0.48, r * 0.78, -r * 0.9, r * 0.36, -r * 0.88, -r * 0.08);
+        ctx.bezierCurveTo(-r * 0.86, -r * 0.54, -r * 0.42, -r * 0.8, 0, -r * 0.78);
+        ctx.bezierCurveTo(r * 0.42, -r * 0.8, r * 0.86, -r * 0.54, r * 0.88, -r * 0.08);
+        ctx.bezierCurveTo(r * 0.9, r * 0.36, r * 0.48, r * 0.78, 0, r * 0.97);
+      } else if (tier === 3) {
+        // Dekopon: a wide mandarin with the small neck that names it.
+        ctx.ellipse(0, r * 0.03, r * 0.96, r * 0.9, 0, 0, Math.PI * 2);
+      } else if (tier === 4) {
+        // Persimmon: squat, with a broad shoulder under the calyx.
+        ctx.ellipse(0, r * 0.04, r * 0.94, r * 0.82, 0, 0, Math.PI * 2);
+      } else if (tier === 5) {
+        // Apple: two shoulders around the stem well, narrowing at the base.
+        ctx.moveTo(0, -r * 0.5);
+        ctx.bezierCurveTo(r * 0.3, -r * 0.88, r * 0.82, -r * 0.7, r * 0.88, -r * 0.12);
+        ctx.bezierCurveTo(r * 0.94, r * 0.46, r * 0.5, r * 0.9, 0, r * 0.9);
+        ctx.bezierCurveTo(-r * 0.5, r * 0.9, -r * 0.94, r * 0.46, -r * 0.88, -r * 0.12);
+        ctx.bezierCurveTo(-r * 0.82, -r * 0.7, -r * 0.3, -r * 0.88, 0, -r * 0.5);
+      } else if (tier === 6) {
+        // Pear: a narrow neck over a wide, low body.
+        ctx.moveTo(0, r * 0.96);
+        ctx.bezierCurveTo(-r * 0.6, r * 0.94, -r * 0.9, r * 0.5, -r * 0.74, r * 0.06);
+        ctx.bezierCurveTo(-r * 0.62, -r * 0.26, -r * 0.36, -r * 0.42, -r * 0.3, -r * 0.72);
+        ctx.bezierCurveTo(-r * 0.26, -r * 0.96, r * 0.26, -r * 0.96, r * 0.3, -r * 0.72);
+        ctx.bezierCurveTo(r * 0.36, -r * 0.42, r * 0.62, -r * 0.26, r * 0.74, r * 0.06);
+        ctx.bezierCurveTo(r * 0.9, r * 0.5, r * 0.6, r * 0.94, 0, r * 0.96);
+      } else if (tier === 7) {
+        // Peach: a rounded heart, a little broader than it is tall.
+        ctx.moveTo(0, -r * 0.84);
+        ctx.bezierCurveTo(r * 0.5, -r * 0.9, r * 0.9, -r * 0.42, r * 0.88, r * 0.1);
+        ctx.bezierCurveTo(r * 0.86, r * 0.68, r * 0.42, r * 0.94, 0, r * 0.94);
+        ctx.bezierCurveTo(-r * 0.42, r * 0.94, -r * 0.86, r * 0.68, -r * 0.88, r * 0.1);
+        ctx.bezierCurveTo(-r * 0.9, -r * 0.42, -r * 0.5, -r * 0.9, 0, -r * 0.84);
+      } else if (tier === 8) {
+        // Pineapple: a tall barrel, a little fuller below the crown.
+        ctx.ellipse(0, r * 0.1, r * 0.76, r * 0.9, 0, 0, Math.PI * 2);
+      } else {
+        // Melon and watermelon are the true spheres of the chain.
+        ctx.arc(0, 0, r * 0.98, 0, Math.PI * 2);
+      }
+      ctx.closePath();
+    }
+
+    function paintStem(path, width) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(79, 55, 26, 0.95)';
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      path();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(184, 146, 88, 0.5)';
+      ctx.lineWidth = Math.max(0.5, width * 0.34);
       ctx.stroke();
       ctx.restore();
     }
 
-    function drawFace(r, tier) {
-      if (r < 16) return;
-      const eye = Math.max(1.2, r * 0.052);
-      const eyeY = -r * 0.08;
-      const eyeX = r * 0.22;
-      ctx.fillStyle = 'rgba(47, 35, 28, 0.72)';
+    function paintLeaf(x, y, size, angle, colors) {
+      const tones = colors || ['#94b56e', '#628b46', '#3c602c'];
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      const sheen = ctx.createLinearGradient(0, 0, size, 0);
+      sheen.addColorStop(0, tones[0]);
+      sheen.addColorStop(0.55, tones[1]);
+      sheen.addColorStop(1, tones[2]);
       ctx.beginPath();
-      ctx.arc(-eyeX, eyeY, eye, 0, Math.PI * 2);
-      ctx.arc(eyeX, eyeY, eye, 0, Math.PI * 2);
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(size * 0.44, -size * 0.43, size, -size * 0.05);
+      ctx.quadraticCurveTo(size * 0.42, size * 0.37, 0, 0);
+      ctx.fillStyle = sheen;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(47, 35, 28, 0.55)';
-      ctx.lineWidth = Math.max(1, r * 0.035);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, r * 0.13, r * 0.1, 0.2, Math.PI - 0.2);
+      ctx.strokeStyle = 'rgba(39, 62, 27, 0.34)';
+      ctx.lineWidth = Math.max(0.6, size * 0.03);
       ctx.stroke();
-      if (tier >= 8) {
-        ctx.fillStyle = 'rgba(255, 214, 190, 0.45)';
-        ctx.beginPath();
-        ctx.ellipse(-r * 0.33, r * 0.2, r * 0.1, r * 0.045, 0, 0, Math.PI * 2);
-        ctx.ellipse(r * 0.33, r * 0.2, r * 0.1, r * 0.045, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.beginPath();
+      ctx.moveTo(size * 0.07, -size * 0.02);
+      ctx.quadraticCurveTo(size * 0.5, -size * 0.06, size * 0.94, -size * 0.04);
+      ctx.strokeStyle = 'rgba(232, 248, 204, 0.38)';
+      ctx.lineWidth = Math.max(0.45, size * 0.022);
+      ctx.stroke();
+      ctx.restore();
     }
 
-    /* A numbered tile: light face, a ring in the chain colour and dark ink.
-       Keeping the ink dark on a pale face holds contrast on every tier and in
-       both themes, unlike white digits on amber or lime. */
+    function paintContact(r) {
+      const width = 0.86;
+      ctx.save();
+      ctx.translate(0, r * 0.9);
+      ctx.scale(1, 0.3);
+      const shade = ctx.createRadialGradient(0, 0, r * 0.06, 0, 0, r * width);
+      shade.addColorStop(0, 'rgba(48, 31, 14, 0.3)');
+      shade.addColorStop(0.55, 'rgba(48, 31, 14, 0.13)');
+      shade.addColorStop(1, 'rgba(48, 31, 14, 0)');
+      ctx.beginPath();
+      ctx.arc(0, 0, r * width, 0, Math.PI * 2);
+      ctx.fillStyle = shade;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function bodyPaint(def, r) {
+      const body = ctx.createLinearGradient(-r * 0.72, -r * 0.92, r * 0.86, r * 0.96);
+      body.addColorStop(0, def.light);
+      body.addColorStop(0.38, def.color);
+      body.addColorStop(1, def.deep);
+      return body;
+    }
+
+    // Assumes the body path is current. The falloff, bounce and two highlights
+    // are what turn a flat silhouette into a volume; all of it is painted once.
+    function paintVolume(r) {
+      ctx.save();
+      ctx.clip();
+
+      const falloff = ctx.createLinearGradient(-r * 0.3, -r * 0.5, r * 0.92, r * 0.98);
+      falloff.addColorStop(0, 'rgba(36, 15, 6, 0)');
+      falloff.addColorStop(0.48, 'rgba(36, 15, 6, 0.08)');
+      falloff.addColorStop(1, 'rgba(36, 15, 6, 0.4)');
+      ctx.fillStyle = falloff;
+      ctx.fillRect(-r * 1.6, -r * 1.6, r * 3.2, r * 3.2);
+
+      const bounce = ctx.createLinearGradient(r * 0.05, r * 0.1, r * 0.95, r * 0.98);
+      bounce.addColorStop(0, 'rgba(255, 244, 216, 0)');
+      bounce.addColorStop(0.62, 'rgba(255, 244, 216, 0.04)');
+      bounce.addColorStop(1, 'rgba(255, 244, 216, 0.34)');
+      ctx.fillStyle = bounce;
+      ctx.fillRect(-r * 1.6, -r * 1.6, r * 3.2, r * 3.2);
+
+      const soft = ctx.createRadialGradient(-r * 0.36, -r * 0.44, r * 0.04, -r * 0.3, -r * 0.38, r * 0.72);
+      soft.addColorStop(0, 'rgba(255, 253, 242, 0.5)');
+      soft.addColorStop(0.36, 'rgba(255, 253, 242, 0.13)');
+      soft.addColorStop(1, 'rgba(255, 253, 242, 0)');
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.38, -r * 0.46, r * 0.42, r * 0.3, -0.55, 0, Math.PI * 2);
+      ctx.fillStyle = soft;
+      ctx.fill();
+
+      const catchLight = ctx.createRadialGradient(-r * 0.52, -r * 0.56, 0, -r * 0.52, -r * 0.56, r * 0.13);
+      catchLight.addColorStop(0, 'rgba(255, 255, 250, 0.9)');
+      catchLight.addColorStop(0.55, 'rgba(255, 255, 250, 0.34)');
+      catchLight.addColorStop(1, 'rgba(255, 255, 250, 0)');
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.52, -r * 0.56, r * 0.11, r * 0.065, -0.6, 0, Math.PI * 2);
+      ctx.fillStyle = catchLight;
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function paintBody(def, r, tier) {
+      fruitBody(tier, r);
+      ctx.fillStyle = bodyPaint(def, r);
+      ctx.fill();
+      paintVolume(r);
+      fruitBody(tier, r);
+      ctx.strokeStyle = 'rgba(49, 27, 10, 0.16)';
+      ctx.lineWidth = Math.max(0.7, r * 0.016);
+      ctx.stroke();
+    }
+
+    function clippedTo(tier, r, paint) {
+      ctx.save();
+      fruitBody(tier, r);
+      ctx.clip();
+      paint();
+      ctx.restore();
+    }
+
+    function paintCherries(def, r) {
+      const left = { x: -r * 0.4, y: r * 0.26, size: r * 0.54 };
+      const right = { x: r * 0.44, y: r * 0.2, size: r * 0.48 };
+
+      function contact(cx, cy, size) {
+        ctx.save();
+        ctx.translate(cx, cy + size * 0.92);
+        ctx.scale(1, 0.3);
+        const shade = ctx.createRadialGradient(0, 0, size * 0.05, 0, 0, size * 0.9);
+        shade.addColorStop(0, 'rgba(48, 31, 14, 0.24)');
+        shade.addColorStop(1, 'rgba(48, 31, 14, 0)');
+        ctx.beginPath();
+        ctx.arc(0, 0, size * 0.9, 0, Math.PI * 2);
+        ctx.fillStyle = shade;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function cherry(cx, cy, size) {
+        const body = ctx.createRadialGradient(cx - size * 0.36, cy - size * 0.42, size * 0.05, cx, cy, size * 1.02);
+        body.addColorStop(0, def.light);
+        body.addColorStop(0.46, def.color);
+        body.addColorStop(1, def.deep);
+        ctx.beginPath();
+        ctx.arc(cx, cy, size, 0, Math.PI * 2);
+        ctx.fillStyle = body;
+        ctx.fill();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, size, 0, Math.PI * 2);
+        ctx.clip();
+        const falloff = ctx.createLinearGradient(cx - size * 0.4, cy - size * 0.4, cx + size * 0.9, cy + size * 0.9);
+        falloff.addColorStop(0, 'rgba(36, 15, 6, 0)');
+        falloff.addColorStop(0.55, 'rgba(36, 15, 6, 0.08)');
+        falloff.addColorStop(1, 'rgba(36, 15, 6, 0.38)');
+        ctx.fillStyle = falloff;
+        ctx.fillRect(cx - size * 1.2, cy - size * 1.2, size * 2.4, size * 2.4);
+
+        const bounce = ctx.createLinearGradient(cx, cy, cx + size * 0.95, cy + size * 0.95);
+        bounce.addColorStop(0, 'rgba(255, 244, 216, 0)');
+        bounce.addColorStop(0.62, 'rgba(255, 244, 216, 0.05)');
+        bounce.addColorStop(1, 'rgba(255, 244, 216, 0.3)');
+        ctx.fillStyle = bounce;
+        ctx.fillRect(cx - size * 1.2, cy - size * 1.2, size * 2.4, size * 2.4);
+
+        const gloss = ctx.createRadialGradient(cx - size * 0.38, cy - size * 0.44, 0, cx - size * 0.38, cy - size * 0.44, size * 0.4);
+        gloss.addColorStop(0, 'rgba(255, 255, 248, 0.85)');
+        gloss.addColorStop(0.4, 'rgba(255, 255, 248, 0.16)');
+        gloss.addColorStop(1, 'rgba(255, 255, 248, 0)');
+        ctx.beginPath();
+        ctx.ellipse(cx - size * 0.38, cy - size * 0.44, size * 0.22, size * 0.15, -0.55, 0, Math.PI * 2);
+        ctx.fillStyle = gloss;
+        ctx.fill();
+        ctx.restore();
+
+        // The stem well sits in a shallow dimple at the top of the fruit.
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - size * 0.72, size * 0.26, size * 0.1, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(62, 8, 17, 0.32)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(49, 27, 10, 0.18)';
+        ctx.lineWidth = Math.max(0.6, size * 0.03);
+        ctx.beginPath();
+        ctx.arc(cx, cy, size, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      contact(left.x, left.y, left.size);
+      contact(right.x, right.y, right.size);
+
+      paintStem(function () {
+        ctx.moveTo(left.x, left.y - left.size * 0.66);
+        ctx.quadraticCurveTo(left.x + r * 0.24, -r * 0.92, r * 0.14, -r * 1.02);
+      }, Math.max(1.2, r * 0.068));
+      paintStem(function () {
+        ctx.moveTo(right.x, right.y - right.size * 0.66);
+        ctx.quadraticCurveTo(right.x - r * 0.02, -r * 0.88, r * 0.14, -r * 1.02);
+      }, Math.max(1.1, r * 0.06));
+      paintLeaf(r * 0.16, -r * 1.02, r * 0.46, -0.5);
+
+      cherry(right.x, right.y, right.size);
+      cherry(left.x, left.y, left.size);
+    }
+
+    function paintStrawberrySkin(r) {
+      clippedTo(1, r, function () {
+        const rows = [-0.56, -0.34, -0.12, 0.1, 0.32, 0.54, 0.74];
+        rows.forEach(function (row, rowIndex) {
+          const count = rowIndex < 2 ? 3 : 4;
+          for (let i = 0; i < count; i += 1) {
+            const spread = 1.42 - Math.abs(row) * 0.5;
+            const x = ((i + 0.5) / count - 0.5) * r * spread + (rowIndex % 2 ? r * 0.05 : 0);
+            const y = row * r;
+            ctx.beginPath();
+            ctx.ellipse(x, y, r * 0.048, r * 0.07, 0.14, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(89, 11, 20, 0.35)';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(x, y - r * 0.012, r * 0.032, r * 0.05, 0.14, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 232, 178, 0.9)';
+            ctx.fill();
+          }
+        });
+      });
+
+      // The calyx is the leafy star at the shoulder, with a short stem nub.
+      for (let i = 0; i < 6; i += 1) {
+        paintLeaf(0, -r * 0.74, r * 0.44, (i / 6) * Math.PI * 2 - Math.PI / 2, ['#8eae62', '#5d7f3d', '#39552a']);
+      }
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.76, r * 0.1, 0, Math.PI * 2);
+      ctx.fillStyle = '#4a6b34';
+      ctx.fill();
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.82);
+        ctx.quadraticCurveTo(r * 0.03, -r * 1.0, r * 0.14, -r * 1.02);
+      }, Math.max(1, r * 0.055));
+    }
+
+    function paintGrapes(def, r) {
+      ctx.save();
+      ctx.translate(0, r * 0.02);
+      ctx.scale(1, 0.3);
+      const contact = ctx.createRadialGradient(0, r * 0.95, r * 0.1, 0, r * 0.95, r * 0.95);
+      contact.addColorStop(0, 'rgba(48, 31, 14, 0.26)');
+      contact.addColorStop(1, 'rgba(48, 31, 14, 0)');
+      ctx.beginPath();
+      ctx.arc(0, r * 0.95, r * 0.95, 0, Math.PI * 2);
+      ctx.fillStyle = contact;
+      ctx.fill();
+      ctx.restore();
+
+      // A dark mass behind the bunch closes the gaps without changing its
+      // silhouette; the grapes then read as one cluster, not loose beads.
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.06, r * 0.66, r * 0.76, 0, 0, Math.PI * 2);
+      ctx.fillStyle = def.deep;
+      ctx.fill();
+
+      const grapes = [
+        [-0.24, -0.58], [0.2, -0.56],
+        [-0.46, -0.32], [-0.02, -0.32], [0.44, -0.3],
+        [-0.54, -0.02], [-0.18, -0.02], [0.18, -0.02], [0.52, 0.02],
+        [-0.4, 0.28], [-0.04, 0.3], [0.34, 0.28],
+        [-0.2, 0.56], [0.16, 0.56],
+        [0, 0.8]
+      ];
+      grapes.forEach(function (grape, index) {
+        const gx = grape[0] * r;
+        const gy = grape[1] * r;
+        const gr = r * (0.235 + (index % 3) * 0.008);
+        const body = ctx.createRadialGradient(gx - gr * 0.4, gy - gr * 0.44, gr * 0.05, gx, gy, gr * 1.02);
+        body.addColorStop(0, def.light);
+        body.addColorStop(0.5, def.color);
+        body.addColorStop(1, def.deep);
+        ctx.beginPath();
+        ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+        ctx.fillStyle = body;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(44, 20, 58, 0.2)';
+        ctx.lineWidth = Math.max(0.5, r * 0.012);
+        ctx.stroke();
+
+        const gloss = ctx.createRadialGradient(gx - gr * 0.36, gy - gr * 0.4, 0, gx - gr * 0.36, gy - gr * 0.4, gr * 0.34);
+        gloss.addColorStop(0, 'rgba(255, 250, 255, 0.72)');
+        gloss.addColorStop(0.45, 'rgba(255, 250, 255, 0.12)');
+        gloss.addColorStop(1, 'rgba(255, 250, 255, 0)');
+        ctx.beginPath();
+        ctx.ellipse(gx - gr * 0.36, gy - gr * 0.42, gr * 0.18, gr * 0.11, -0.6, 0, Math.PI * 2);
+        ctx.fillStyle = gloss;
+        ctx.fill();
+      });
+
+      // A faint bloom, like the dust on a just-picked bunch.
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.12, -r * 0.12, r * 0.62, r * 0.6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(226, 218, 236, 0.07)';
+      ctx.fill();
+
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.52);
+        ctx.quadraticCurveTo(r * 0.06, -r * 0.94, r * 0.3, -r * 0.96);
+      }, Math.max(1.4, r * 0.06));
+      paintLeaf(r * 0.32, -r * 0.94, r * 0.5, -0.3);
+    }
+
+    function paintCitrusSkin(r) {
+      clippedTo(3, r, function () {
+        const rand = scatter(37);
+        for (let i = 0; i < 84; i += 1) {
+          const angle = rand() * Math.PI * 2;
+          const distance = Math.sqrt(rand()) * r * 0.9;
+          const x = Math.cos(angle) * distance;
+          const y = Math.sin(angle) * distance * 0.92;
+          ctx.beginPath();
+          ctx.arc(x, y, r * (0.011 + rand() * 0.015), 0, Math.PI * 2);
+          ctx.fillStyle = rand() > 0.42 ? 'rgba(137, 60, 7, 0.18)' : 'rgba(255, 231, 170, 0.2)';
+          ctx.fill();
+        }
+      });
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.84, r * 0.2, r * 0.07, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(116, 62, 15, 0.55)';
+      ctx.fill();
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.86);
+        ctx.quadraticCurveTo(-r * 0.04, -r * 1.02, r * 0.16, -r * 1.04);
+      }, Math.max(1, r * 0.045));
+      paintLeaf(r * 0.18, -r * 1.03, r * 0.52, -0.25);
+    }
+
+    function paintPersimmonSkin(r) {
+      clippedTo(4, r, function () {
+        ctx.strokeStyle = 'rgba(108, 40, 6, 0.16)';
+        ctx.lineWidth = Math.max(0.7, r * 0.02);
+        for (let i = -1.5; i <= 1.5; i += 1) {
+          ctx.beginPath();
+          ctx.moveTo(i * r * 0.34, -r * 0.62);
+          ctx.quadraticCurveTo(i * r * 0.46, r * 0.05, i * r * 0.3, r * 0.7);
+          ctx.stroke();
+        }
+      });
+      // Four broad sepals and the stem sit in the fruit's flat crown.
+      for (let i = 0; i < 4; i += 1) {
+        paintLeaf(0, -r * 0.64, r * 0.52, -Math.PI / 2 + (i - 1.5) * 0.84, ['#a3a45f', '#767a3e', '#4c5026']);
+      }
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.66, r * 0.13, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(74, 78, 38, 0.9)';
+      ctx.fill();
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.72);
+        ctx.quadraticCurveTo(-r * 0.04, -r * 0.94, r * 0.1, -r * 0.98);
+      }, Math.max(1.2, r * 0.05));
+    }
+
+    function paintAppleSkin(r) {
+      clippedTo(5, r, function () {
+        const well = ctx.createRadialGradient(0, -r * 0.56, 0, 0, -r * 0.5, r * 0.34);
+        well.addColorStop(0, 'rgba(74, 12, 12, 0.42)');
+        well.addColorStop(1, 'rgba(74, 12, 12, 0)');
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.54, r * 0.3, r * 0.16, 0, 0, Math.PI * 2);
+        ctx.fillStyle = well;
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(122, 24, 24, 0.2)';
+        ctx.lineWidth = Math.max(0.7, r * 0.018);
+        for (let i = -2; i <= 2; i += 1) {
+          ctx.beginPath();
+          ctx.moveTo(i * r * 0.26, -r * 0.5);
+          ctx.quadraticCurveTo(i * r * 0.42, r * 0.06, i * r * 0.24, r * 0.62);
+          ctx.stroke();
+        }
+        const rand = scatter(19);
+        for (let i = 0; i < 26; i += 1) {
+          const angle = rand() * Math.PI * 2;
+          const distance = Math.sqrt(rand()) * r * 0.82;
+          ctx.beginPath();
+          ctx.arc(Math.cos(angle) * distance, Math.sin(angle) * distance, r * 0.012, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 222, 186, 0.34)';
+          ctx.fill();
+        }
+      });
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.56);
+        ctx.quadraticCurveTo(-r * 0.04, -r * 0.9, r * 0.14, -r * 0.98);
+      }, Math.max(1.3, r * 0.05));
+      paintLeaf(r * 0.1, -r * 0.92, r * 0.5, -0.42);
+    }
+
+    function paintPearSkin(r) {
+      clippedTo(6, r, function () {
+        const rand = scatter(23);
+        for (let i = 0; i < 58; i += 1) {
+          const angle = rand() * Math.PI * 2;
+          const distance = Math.sqrt(rand()) * r * 0.86;
+          const x = Math.cos(angle) * distance * 0.9;
+          const y = Math.sin(angle) * distance;
+          ctx.beginPath();
+          ctx.arc(x, y, r * (0.012 + rand() * 0.018), 0, Math.PI * 2);
+          ctx.fillStyle = rand() > 0.5 ? 'rgba(95, 104, 32, 0.3)' : 'rgba(240, 241, 174, 0.3)';
+          ctx.fill();
+        }
+        // A soft russet blush on the sun side.
+        const blush = ctx.createRadialGradient(-r * 0.34, -r * 0.2, r * 0.04, -r * 0.3, -r * 0.15, r * 0.6);
+        blush.addColorStop(0, 'rgba(180, 132, 48, 0.14)');
+        blush.addColorStop(1, 'rgba(180, 132, 48, 0)');
+        ctx.fillStyle = blush;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+      });
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.9);
+        ctx.quadraticCurveTo(-r * 0.04, -r * 1.04, r * 0.1, -r * 1.06);
+      }, Math.max(1.2, r * 0.045));
+      paintLeaf(r * 0.06, -r * 0.98, r * 0.46, -0.55);
+    }
+
+    function paintPeachSkin(r) {
+      clippedTo(7, r, function () {
+        // The cleft is a soft valley, darkest just off the centre line.
+        ctx.strokeStyle = 'rgba(126, 45, 34, 0.3)';
+        ctx.lineWidth = Math.max(1, r * 0.026);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.04, -r * 0.74);
+        ctx.bezierCurveTo(r * 0.12, -r * 0.2, r * 0.02, r * 0.4, -r * 0.06, r * 0.8);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 220, 200, 0.22)';
+        ctx.lineWidth = Math.max(0.6, r * 0.014);
+        ctx.beginPath();
+        ctx.moveTo(r * 0.02, -r * 0.72);
+        ctx.bezierCurveTo(r * 0.18, -r * 0.18, r * 0.08, r * 0.42, 0, r * 0.78);
+        ctx.stroke();
+
+        // Peach skin is matte; a light dusting kills the last plastic sheen.
+        ctx.fillStyle = 'rgba(255, 229, 210, 0.1)';
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        const rand = scatter(29);
+        for (let i = 0; i < 40; i += 1) {
+          const angle = rand() * Math.PI * 2;
+          const distance = Math.sqrt(rand()) * r * 0.8;
+          ctx.beginPath();
+          ctx.arc(Math.cos(angle) * distance, Math.sin(angle) * distance, r * 0.011, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 236, 218, 0.28)';
+          ctx.fill();
+        }
+      });
+      paintLeaf(-r * 0.06, -r * 0.8, r * 0.5, -0.9);
+    }
+
+    function paintPineappleSkin(r) {
+      clippedTo(8, r, function () {
+        ctx.strokeStyle = 'rgba(103, 65, 9, 0.34)';
+        ctx.lineWidth = Math.max(0.7, r * 0.016);
+        for (let i = -3; i <= 3; i += 1) {
+          ctx.beginPath();
+          ctx.moveTo(i * r * 0.34 - r * 0.9, -r * 0.95);
+          ctx.quadraticCurveTo(i * r * 0.28, 0, i * r * 0.34 + r * 0.9, r * 1.0);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(i * r * 0.34 + r * 0.9, -r * 0.95);
+          ctx.quadraticCurveTo(i * r * 0.28, 0, i * r * 0.34 - r * 0.9, r * 1.0);
+          ctx.stroke();
+        }
+        // Each diamond carries a small dry eye, which is what makes the
+        // rind read as a pineapple rather than a textured ball.
+        for (let row = -3; row <= 3; row += 1) {
+          for (let col = -2; col <= 2; col += 1) {
+            const x = col * r * 0.34 + (row % 2 ? r * 0.17 : 0);
+            const y = row * r * 0.3 + r * 0.06;
+            if (Math.abs(x) > r * 0.62) continue;
+            ctx.beginPath();
+            ctx.moveTo(x, y - r * 0.05);
+            ctx.lineTo(x + r * 0.05, y + r * 0.04);
+            ctx.lineTo(x, y + r * 0.07);
+            ctx.lineTo(x - r * 0.05, y + r * 0.04);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(103, 63, 8, 0.5)';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x - r * 0.01, y - r * 0.005, r * 0.014, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(240, 208, 122, 0.55)';
+            ctx.fill();
+          }
+        }
+      });
+
+      // The crown is a fan of stiff, pointed leaves.
+      for (let i = 0; i < 9; i += 1) {
+        const angle = -Math.PI / 2 + (i - 4) * 0.24;
+        const size = r * (i === 4 ? 0.56 : 0.46 - Math.abs(i - 4) * 0.02);
+        paintLeaf(0, -r * 0.72, size, angle, ['#8fb163', '#5b813c', '#345524']);
+      }
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.76, r * 0.26, r * 0.1, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(96, 68, 20, 0.55)';
+      ctx.fill();
+    }
+
+    function paintMelonSkin(r) {
+      clippedTo(9, r, function () {
+        const rand = scatter(41);
+        // Cantaloupe netting is a web of short raised cords. Many small arcs
+        // at mixed angles read as a rind; a few long curves read as string
+        // wrapped around a ball, which is the wrong fruit.
+        for (let i = 0; i < 36; i += 1) {
+          const angle = rand() * Math.PI * 2;
+          const distance = Math.sqrt(rand()) * r * 0.84;
+          const cx = Math.cos(angle) * distance;
+          const cy = Math.sin(angle) * distance * 0.94;
+          const length = r * (0.16 + rand() * 0.22);
+          const tilt = rand() * Math.PI;
+          const bow = (rand() - 0.5) * length * 0.6;
+          const x1 = cx - Math.cos(tilt) * length * 0.5;
+          const y1 = cy - Math.sin(tilt) * length * 0.5;
+          const x2 = cx + Math.cos(tilt) * length * 0.5;
+          const y2 = cy + Math.sin(tilt) * length * 0.5;
+          const mx = cx - Math.sin(tilt) * bow;
+          const my = cy + Math.cos(tilt) * bow;
+
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.quadraticCurveTo(mx, my, x2, y2);
+          ctx.strokeStyle = 'rgba(80, 66, 28, 0.26)';
+          ctx.lineWidth = Math.max(1.4, r * 0.028);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x1 - r * 0.008, y1 - r * 0.008);
+          ctx.quadraticCurveTo(mx - r * 0.008, my - r * 0.008, x2 - r * 0.008, y2 - r * 0.008);
+          ctx.strokeStyle = 'rgba(240, 230, 194, 0.55)';
+          ctx.lineWidth = Math.max(0.7, r * 0.013);
+          ctx.stroke();
+        }
+
+        // A handful of cords cross the whole face so the web connects.
+        for (let i = 0; i < 5; i += 1) {
+          const y = (rand() - 0.5) * r * 1.3;
+          const bow = (rand() - 0.5) * r * 0.4;
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.92, y);
+          ctx.quadraticCurveTo(0, y + bow, r * 0.92, y + bow * 0.2);
+          ctx.strokeStyle = 'rgba(80, 66, 28, 0.22)';
+          ctx.lineWidth = Math.max(1.2, r * 0.024);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.9, y - r * 0.01);
+          ctx.quadraticCurveTo(0, y + bow - r * 0.01, r * 0.9, y + bow * 0.2 - r * 0.01);
+          ctx.strokeStyle = 'rgba(240, 230, 194, 0.46)';
+          ctx.lineWidth = Math.max(0.6, r * 0.011);
+          ctx.stroke();
+        }
+
+        const field = ctx.createRadialGradient(0, r * 0.48, r * 0.05, 0, r * 0.4, r * 0.6);
+        field.addColorStop(0, 'rgba(226, 206, 128, 0.3)');
+        field.addColorStop(1, 'rgba(226, 206, 128, 0)');
+        ctx.fillStyle = field;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+      });
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.92, r * 0.16, r * 0.06, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(96, 78, 30, 0.55)';
+      ctx.fill();
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.94);
+        ctx.quadraticCurveTo(-r * 0.02, -r * 1.04, r * 0.12, -r * 1.05);
+      }, Math.max(1, r * 0.04));
+    }
+
+    function paintWatermelonSkin(r) {
+      clippedTo(10, r, function () {
+        const stripes = [-3, -2, -1, 0, 1, 2, 3];
+        stripes.forEach(function (band, index) {
+          const base = band * r * 0.27;
+          ctx.beginPath();
+          ctx.moveTo(base * 0.55, -r * 1.02);
+          ctx.bezierCurveTo(base + r * 0.16, -r * 0.35, base - r * 0.16, r * 0.35, base * 0.55, r * 1.02);
+          ctx.lineWidth = r * (index % 2 ? 0.13 : 0.17);
+          ctx.strokeStyle = 'rgba(9, 45, 24, 0.7)';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(base * 0.55 + r * 0.03, -r * 0.98);
+          ctx.bezierCurveTo(base + r * 0.19, -r * 0.35, base - r * 0.13, r * 0.35, base * 0.55 + r * 0.03, r * 0.98);
+          ctx.lineWidth = Math.max(0.7, r * 0.018);
+          ctx.strokeStyle = 'rgba(150, 190, 130, 0.22)';
+          ctx.stroke();
+        });
+        const field = ctx.createRadialGradient(r * 0.16, r * 0.5, r * 0.05, r * 0.16, r * 0.46, r * 0.5);
+        field.addColorStop(0, 'rgba(226, 210, 128, 0.28)');
+        field.addColorStop(1, 'rgba(226, 210, 128, 0)');
+        ctx.fillStyle = field;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+      });
+      paintStem(function () {
+        ctx.moveTo(0.02 * r, -r * 0.94);
+        ctx.bezierCurveTo(-r * 0.12, -r * 1.14, r * 0.3, -r * 1.3, r * 0.34, -r * 1.1);
+      }, Math.max(1.3, r * 0.045));
+      paintLeaf(r * 0.3, -r * 1.08, r * 0.4, -0.2);
+    }
+
     function paintNumber(fruit) {
       const def = FRUITS[fruit.tier];
       const r = fruit.r;
@@ -3979,245 +4727,30 @@
     function paintFruit(fruit) {
       const def = FRUITS[fruit.tier];
       const r = fruit.r;
+      const tier = fruit.tier;
       ctx.save();
       ctx.translate(fruit.x, fruit.y);
       ctx.rotate(fruit.angle || 0);
 
-      ctx.beginPath();
-      ctx.ellipse(0, r * 0.86, r * 0.78, r * 0.16, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(60, 42, 24, 0.12)';
-      ctx.fill();
-
-      const gradient = ctx.createRadialGradient(-r * 0.38, -r * 0.44, r * 0.08, 0, 0, r * 1.08);
-      gradient.addColorStop(0, def.light);
-      gradient.addColorStop(0.56, def.color);
-      gradient.addColorStop(1, def.deep);
-
-      ctx.beginPath();
-      if (fruit.tier === 1) {
-        ctx.moveTo(0, -r * 0.92);
-        ctx.bezierCurveTo(r * 0.92, -r * 0.8, r * 0.86, r * 0.63, 0, r * 0.88);
-        ctx.bezierCurveTo(-r * 0.86, r * 0.63, -r * 0.92, -r * 0.8, 0, -r * 0.92);
-      } else if (fruit.tier === 5) {
-        ctx.moveTo(0, -r * 0.94);
-        ctx.bezierCurveTo(r * 0.76, -r * 0.8, r * 0.98, -r * 0.02, r * 0.78, r * 0.45);
-        ctx.bezierCurveTo(r * 0.58, r * 0.93, -r * 0.58, r * 0.93, -r * 0.78, r * 0.45);
-        ctx.bezierCurveTo(-r * 0.98, -r * 0.02, -r * 0.76, -r * 0.8, 0, -r * 0.94);
-      } else if (fruit.tier === 6) {
-        ctx.moveTo(0, -r * 0.68);
-        ctx.bezierCurveTo(r * 0.42, -r * 0.98, r * 0.92, -r * 0.58, r * 0.82, r * 0.27);
-        ctx.bezierCurveTo(r * 0.72, r * 0.88, -r * 0.72, r * 0.88, -r * 0.82, r * 0.27);
-        ctx.bezierCurveTo(-r * 0.92, -r * 0.58, -r * 0.42, -r * 0.98, 0, -r * 0.68);
-      } else if (fruit.tier === 8) {
-        ctx.ellipse(0, 0, r * 0.78, r * 0.98, 0, 0, Math.PI * 2);
+      // Cherry and grapes are clusters, so they build themselves from several
+      // volumes; every other tier is one silhouette with its own skin.
+      if (tier === 0) {
+        paintCherries(def, r);
+      } else if (tier === 2) {
+        paintGrapes(def, r);
       } else {
-        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        paintContact(r);
+        paintBody(def, r, tier);
+        if (tier === 1) paintStrawberrySkin(r);
+        else if (tier === 3) paintCitrusSkin(r);
+        else if (tier === 4) paintPersimmonSkin(r);
+        else if (tier === 5) paintAppleSkin(r);
+        else if (tier === 6) paintPearSkin(r);
+        else if (tier === 7) paintPeachSkin(r);
+        else if (tier === 8) paintPineappleSkin(r);
+        else if (tier === 9) paintMelonSkin(r);
+        else if (tier === 10) paintWatermelonSkin(r);
       }
-      if (fruit.tier !== 2) {
-        ctx.fillStyle = gradient;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(57, 39, 24, 0.18)';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-      } else {
-        // A dark, opaque body behind the individual grapes closes the little
-        // transparent gaps between them without changing the bunch silhouette.
-        ctx.beginPath();
-        ctx.ellipse(0, r * 0.02, r * 0.72, r * 0.78, 0, 0, Math.PI * 2);
-        ctx.fillStyle = def.deep;
-        ctx.fill();
-      }
-
-      if (fruit.tier === 1) {
-        ctx.fillStyle = 'rgba(255, 235, 190, 0.7)';
-        for (let i = 0; i < 7; i += 1) {
-          const angle = (Math.PI * 2 * i) / 7 + 0.3;
-          ctx.beginPath();
-          ctx.ellipse(Math.cos(angle) * r * 0.38, Math.sin(angle) * r * 0.3 + r * 0.08, r * 0.035, r * 0.075, angle, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.fillStyle = '#4f7e3d';
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.5, -r * 0.72);
-        ctx.lineTo(-r * 0.12, -r * 0.94);
-        ctx.lineTo(0, -r * 0.7);
-        ctx.lineTo(r * 0.16, -r * 0.97);
-        ctx.lineTo(r * 0.54, -r * 0.72);
-        ctx.lineTo(r * 0.18, -r * 0.56);
-        ctx.lineTo(0, -r * 0.75);
-        ctx.lineTo(-r * 0.18, -r * 0.56);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      if (fruit.tier === 2) {
-        // A compact bunch: overlapping shaded grapes instead of one purple ball.
-        const grapes = [
-          [-0.30, -0.38], [0.02, -0.46], [0.32, -0.36],
-          [-0.46, -0.12], [-0.14, -0.14], [0.20, -0.12], [0.45, -0.08],
-          [-0.32, 0.20], [0.02, 0.24], [0.34, 0.18],
-          [-0.10, 0.46]
-        ];
-        grapes.forEach(function (grape, i) {
-          const gx = grape[0] * r;
-          const gy = grape[1] * r;
-          const gr = r * (0.225 + (i % 3) * 0.012);
-          const gg = ctx.createRadialGradient(gx - gr * 0.35, gy - gr * 0.42, gr * 0.08, gx, gy, gr);
-          gg.addColorStop(0, def.light);
-          gg.addColorStop(0.62, def.color);
-          gg.addColorStop(1, def.deep);
-          ctx.beginPath();
-          ctx.arc(gx, gy, gr, 0, Math.PI * 2);
-          ctx.fillStyle = gg;
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(53, 30, 72, 0.2)';
-          ctx.lineWidth = 0.8;
-          ctx.stroke();
-        });
-        ctx.strokeStyle = '#5c7d3c';
-        ctx.lineWidth = Math.max(1.2, r * 0.06);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 0.55);
-        ctx.quadraticCurveTo(r * 0.08, -r * 0.92, r * 0.28, -r * 0.86);
-        ctx.stroke();
-        drawLeaf(r * 0.46, -r * 0.78, r, true);
-      }
-
-      if (fruit.tier === 3 || fruit.tier === 4) {
-        ctx.strokeStyle = 'rgba(80, 48, 17, 0.2)';
-        ctx.lineWidth = 1;
-        for (let i = -1; i <= 1; i += 1) {
-          ctx.beginPath();
-          ctx.moveTo(0, -r * 0.82);
-          ctx.quadraticCurveTo(i * r * 0.24, 0, 0, r * 0.84);
-          ctx.stroke();
-        }
-        drawLeaf(r * 0.55, -r * 0.78, r, true);
-      }
-
-      if (fruit.tier === 7) {
-        ctx.strokeStyle = 'rgba(130, 56, 54, 0.24)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 0.82);
-        ctx.quadraticCurveTo(r * 0.25, 0, 0, r * 0.82);
-        ctx.stroke();
-        drawLeaf(-r * 0.55, -r * 0.78, r, false);
-      }
-
-      if (fruit.tier === 9) {
-        ctx.strokeStyle = 'rgba(63, 104, 35, 0.3)';
-        ctx.lineWidth = 1.5;
-        for (let i = -2; i <= 2; i += 1) {
-          ctx.beginPath();
-          ctx.moveTo(i * r * 0.28, -r * 0.75);
-          ctx.quadraticCurveTo(i * r * 0.42, 0, i * r * 0.28, r * 0.75);
-          ctx.stroke();
-        }
-        drawLeaf(r * 0.5, -r * 0.78, r, true);
-      }
-
-      if (fruit.tier === 10) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 0.99, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.strokeStyle = 'rgba(18, 61, 33, 0.58)';
-        ctx.lineWidth = r * 0.055;
-        for (let i = -2; i <= 2; i += 1) {
-          ctx.beginPath();
-          ctx.arc(i * r * 0.34, 0, r * 0.95, -0.65, 0.65);
-          ctx.stroke();
-        }
-        ctx.restore();
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 0.985, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(18, 61, 33, 0.3)';
-        ctx.lineWidth = r * 0.07;
-        ctx.stroke();
-        ctx.strokeStyle = '#5c7d3c';
-        ctx.lineWidth = Math.max(1.6, r * 0.055);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(r * 0.06, -r * 0.94);
-        ctx.quadraticCurveTo(r * 0.3, -r * 1.18, r * 0.02, -r * 1.28);
-        ctx.stroke();
-        drawLeaf(r * 0.42, -r * 1.02, r, true);
-      }
-
-      if (fruit.tier === 8) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.ellipse(0, 0, r * 0.77, r * 0.97, 0, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.strokeStyle = 'rgba(250, 225, 120, 0.4)';
-        ctx.lineWidth = 1.15;
-        for (let i = -5; i <= 5; i += 1) {
-          ctx.beginPath();
-          ctx.moveTo(-r, i * r * 0.24 - r * 0.4);
-          ctx.lineTo(r, i * r * 0.24 + r * 0.4);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(-r, i * r * 0.24 + r * 0.4);
-          ctx.lineTo(r, i * r * 0.24 - r * 0.4);
-          ctx.stroke();
-        }
-        ctx.restore();
-
-        // A proper five-leaf crown, wider than the old tuft.
-        ctx.fillStyle = 'rgba(71, 113, 41, 0.95)';
-        for (let i = 0; i < 5; i += 1) {
-          const lean = (i - 2) * r * 0.17;
-          ctx.beginPath();
-          ctx.moveTo(lean * 0.4, -r * 0.78);
-          ctx.quadraticCurveTo(lean * 1.2, -r * 1.22, lean, -r * 1.04);
-          ctx.quadraticCurveTo(lean - r * 0.09, -r * 1.26, lean * 0.4, -r * 0.78);
-          ctx.fill();
-        }
-      }
-
-      if (fruit.tier === 0) {
-        // Two cherries sharing the one physics circle.
-        ctx.beginPath();
-        ctx.arc(-r * 0.44, r * 0.22, r * 0.56, 0, Math.PI * 2);
-        ctx.fillStyle = def.deep;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(57, 39, 24, 0.2)';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(-r * 0.6, r * 0.05, r * 0.16, r * 0.07, -0.6, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
-        ctx.fill();
-
-        ctx.strokeStyle = '#5c7d3c';
-        ctx.lineWidth = Math.max(1.4, r * 0.085);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(r * 0.12, -r * 0.72);
-        ctx.quadraticCurveTo(-r * 0.08, -r * 1.38, r * 0.48, -r * 1.3);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.42, -r * 0.12);
-        ctx.quadraticCurveTo(-r * 0.58, -r * 1.06, r * 0.46, -r * 1.3);
-        ctx.stroke();
-        drawLeaf(r * 0.55, -r * 1.16, r * 0.8, true);
-      } else if (fruit.tier !== 2 && fruit.tier !== 3 && fruit.tier !== 4 && fruit.tier < 9) {
-        ctx.strokeStyle = '#6f7f45';
-        ctx.lineWidth = Math.max(1.3, r * 0.06);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 0.82);
-        ctx.quadraticCurveTo(r * 0.1, -r * 1.08, r * 0.24, -r * 1.02);
-        ctx.stroke();
-        drawLeaf(r * 0.28, -r * 0.97, r * 0.8, true);
-      }
-
-      ctx.beginPath();
-      ctx.ellipse(-r * 0.42, -r * 0.4, r * 0.24, r * 0.1, -0.65, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,.38)';
-      ctx.fill();
 
       ctx.restore();
     }

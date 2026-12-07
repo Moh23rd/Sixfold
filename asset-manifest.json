@@ -2,8 +2,8 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 120860,
-      "sha256": "83a4168b00084b45ff9b7c4751963c261cd9d424d23b1a11fedf1220d1aa17ea"
+      "bytes": 120859,
+      "sha256": "47370416088c638e3e6b517848598bf3e1da869e6a469dced34dd6f3dbd9cef6"
     },
     {
       "path": "licenses.html",
@@ -57,8 +57,8 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 103755,
-      "sha256": "9eee3a2d2782a1e7048a2256784338eec16a25028a5cf04f22af828bc017432a"
+      "bytes": 106725,
+      "sha256": "d16eb59d1af5fcaf63b610810bdffa2940229fd60016d50822bc0eaf62e7b528"
     },
     {
       "path": "css/home.css",
@@ -97,8 +97,8 @@
     },
     {
       "path": "js/games.js",
-      "bytes": 194234,
-      "sha256": "8132aaca802aeda1dd2c05bbce9c3180e50e607401344c61171d364c7acd379b"
+      "bytes": 217582,
+      "sha256": "01b9ddd88872dbc5d72eeec3c8890cb6df73eca09c21b419923ea67983b9c517"
     },
     {
       "path": "js/daily.js",
