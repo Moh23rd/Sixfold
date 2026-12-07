@@ -17,7 +17,11 @@ const TOTAL_BUDGET = 1600 * KIB;
 const CLASS_BUDGETS = {
   documents: 208 * KIB,
   css: 360 * KIB,
-  js: 640 * KIB,
+  // 704 KiB: the Water Sort pour now renders every tube on one canvas instead
+  // of a pile of DOM glasses and CSS, and Fruit Merge paints eleven modelled
+  // fruit sprites from the same file. Both replaced per-frame work with
+  // one-time art, so the bytes bought the smoother runtime.
+  js: 704 * KIB,
   i18n: 100 * KIB,
   // 88 KiB: the launcher mark is gradient artwork (a lit plate with six tiles
   // and a ring), not the flat two-colour numeral it replaced, so the PNG and

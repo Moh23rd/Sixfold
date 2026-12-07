@@ -846,10 +846,6 @@ html[data-contrast="high"] #mines .mines-cell {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 60%, transparent);
 }
 
-html[data-contrast="high"] #water .water-glass {
-  border-color: var(--ink);
-}
-
 /* Wordle keeps its letter states legible without relying on hue. */
 html[data-colorblind="on"] .wordle-tile[data-state="correct"] {
   background: #1c64c8;
@@ -878,29 +874,25 @@ html[data-colorblind="on"] .sudoku-cell.is-conflict {
 /* Water Sort repeats each layer's colour as a shape, so a full tube can be
    read without separating coral from rose, or amber from lime. The shape sits
    in a dark chip with a light rim: white text alone disappeared on amber and
-   lime, especially at 320px where a segment is only about 21px tall. */
-html[data-colorblind="on"] #water .water-seg::after {
+   lime, especially at 320px where a band is only about 21px tall. */
+html[data-colorblind="on"] #water .water-mark {
+  display: grid;
+  place-items: center;
+}
+html[data-colorblind="on"] #water .water-mark::after {
   content: attr(data-symbol);
   position: absolute;
   inset: 0;
-  z-index: 2;
   display: grid;
   place-items: center;
-  width: 1.5em;
-  height: 1.5em;
-  margin: auto;
   border-radius: 999px;
   background: color-mix(in srgb, #1a1918 78%, transparent);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.72);
   color: #fff;
-  font-size: clamp(9.5px, 2.9vw, 12px);
-  font-weight: 900;
-  line-height: 1;
   text-shadow: none;
-  pointer-events: none;
 }
 
-html[data-contrast="high"][data-colorblind="on"] #water .water-seg::after {
+html[data-contrast="high"][data-colorblind="on"] #water .water-mark::after {
   background: var(--ink);
   box-shadow: 0 0 0 2px var(--page);
   color: var(--page);

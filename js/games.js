@@ -166,18 +166,136 @@
     try { dismissed = localStorage.getItem(KEY); } catch (err) {}
     if (dismissed === version) return;
     panel.hidden = false;
+
     const details = panel.querySelector('.whats-new-details');
+    const list = panel.querySelector('.whats-new-list');
+    let belowFrom = 0;
+    let measured = false;
+    let gliding = 0;
+    let opening = false;
+
+    /* The note is translated as whole sentences at boot, so its words are only
+       split when it first opens. One span per word with a real space between
+       them keeps the sentence, its wrapping and its textContent intact, and
+       gives every word on every line its own place in the stagger. */
+    function splitWords() {
+      if (!list || list.dataset.words === '1') return;
+      Array.prototype.forEach.call(list.children, function (item, itemIndex) {
+        const text = item.textContent.replace(/\s+/g, ' ').trim();
+        if (!text) return;
+        // The sentence is already translated; keep the i18n observer from
+        // looking up each isolated word as if it were its own string.
+        item.setAttribute('data-i18n-skip', '');
+        const words = text.split(' ');
+        item.textContent = '';
+        words.forEach(function (word, wordIndex) {
+          const span = document.createElement('span');
+          span.className = 'wn-word';
+          span.textContent = word;
+          span.style.setProperty('--d', (itemIndex * 30 + Math.min(wordIndex, 10) * 7) + 'ms');
+          item.appendChild(span);
+          if (wordIndex < words.length - 1) item.appendChild(document.createTextNode(' '));
+        });
+      });
+      list.dataset.words = '1';
+    }
+
+    /* Only the siblings that are on screen need the glide; promoting every
+       section below the fold would cost layers for motion nobody can see. */
+    function visibleFollowing() {
+      const visible = [];
+      let node = panel.nextElementSibling;
+      while (node) {
+        const rect = node.getBoundingClientRect();
+        if (rect.top < window.innerHeight && rect.bottom > 0) visible.push(node);
+        node = node.nextElementSibling;
+      }
+      return visible;
+    }
+
+    /* The note sits above the hub, so its extra height moves every section
+       below it. Measuring the first sibling before the state change lets that
+       content start where it was and glide into place, instead of the page
+       jumping while the list unfolds. */
+    function glideBelow(fromTop) {
+      if (!fromTop || reducedMotion()) return;
+      const first = panel.nextElementSibling;
+      if (!first) return;
+      const shift = first.getBoundingClientRect().top - fromTop;
+      if (!shift) return;
+      const following = visibleFollowing();
+      if (!following.length) return;
+      gliding += 1;
+      const token = gliding;
+      following.forEach(function (el) {
+        el.style.transition = 'none';
+        el.style.transform = 'translateY(' + (-shift) + 'px)';
+        el.style.willChange = 'transform';
+      });
+      // Commit the from-position before the release transition is armed.
+      void first.offsetHeight;
+      window.requestAnimationFrame(function () {
+        following.forEach(function (el) {
+          el.style.transition = 'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+          el.style.transform = 'translateY(0)';
+        });
+      });
+      window.setTimeout(function () {
+        if (token !== gliding) return;
+        following.forEach(function (el) {
+          el.style.transition = '';
+          el.style.transform = '';
+          el.style.willChange = '';
+        });
+      }, 240);
+    }
+
+    // Move the one-time split off the tap once the translation pass is done: a
+    // fresh visit then opens as smoothly as a second opening. If the reader
+    // gets there first, armOpen() still splits on demand.
+    (function primeWords() {
+      if (document.readyState !== 'complete') {
+        window.addEventListener('load', primeWords, { once: true });
+        return;
+      }
+      if ('requestIdleCallback' in window) window.requestIdleCallback(splitWords);
+      else window.setTimeout(splitWords, 0);
+    })();
+
+    function armOpen() {
+      splitWords();
+      details.classList.remove('is-opening');
+      // Re-adding the class restarts the reveal on a second opening.
+      void details.offsetWidth;
+      details.classList.add('is-opening');
+      opening = true;
+    }
+
     if (details) {
-      // The list has its own stagger. Keying it only to [open] let the first
-      // opening animate and every later open appear as a plain cut; the class
-      // is re-armed on each toggle so the note keeps its little reveal.
+      // The summary's click listeners run before its default toggle, so the
+      // reveal is armed while the list is still hidden: the first painted
+      // frame is already the start of the stagger. Arming it from `toggle`
+      // instead painted the full list once and then faded it in.
+      details.addEventListener('click', function (event) {
+        if (!event.target.closest || !event.target.closest('summary')) return;
+        const first = panel.nextElementSibling;
+        belowFrom = first ? first.getBoundingClientRect().top : 0;
+        measured = true;
+        if (!details.open) armOpen();
+      });
       details.addEventListener('toggle', function () {
-        details.classList.remove('is-opening');
-        if (!details.open) return;
-        void details.offsetWidth;
-        details.classList.add('is-opening');
+        const fromTop = measured ? belowFrom : 0;
+        measured = false;
+        if (details.open) {
+          if (!opening) armOpen();
+        } else {
+          details.classList.remove('is-opening');
+          opening = false;
+        }
+        glideBelow(fromTop);
       });
     }
+
     const close = $('whats-new-close');
     if (close) close.addEventListener('click', function () {
       // Record the dismissal first: a reader who taps and immediately leaves
@@ -206,19 +324,16 @@
         // same amount with a transform and then released, so the collapse is a
         // compositor glide instead of an instant jump. The card is already
         // faded out, so nothing overlaps while the content moves.
-        let node = panel.nextElementSibling;
-        while (node) {
-          following.push(node);
-          node = node.nextElementSibling;
-        }
-        const first = following[0];
-        const before = first ? first.getBoundingClientRect().top : 0;
+        const anchor = panel.nextElementSibling;
+        const before = anchor ? anchor.getBoundingClientRect().top : 0;
         panel.hidden = true;
         panel.classList.remove('is-leaving');
         panel.removeAttribute('aria-hidden');
         panel.style.willChange = '';
-        if (!first || reducedMotion()) return;
-        const shift = before - first.getBoundingClientRect().top;
+        if (!anchor || reducedMotion()) return;
+        following = visibleFollowing();
+        if (!following.length) return;
+        const shift = before - anchor.getBoundingClientRect().top;
         if (!(shift > 0)) return;
         following.forEach(function (el) {
           el.style.transition = 'none';
@@ -226,7 +341,7 @@
           el.style.willChange = 'transform';
         });
         // Commit the from-position before starting the release transition.
-        void first.offsetHeight;
+        void anchor.offsetHeight;
         window.requestAnimationFrame(function () {
           following.forEach(function (el) {
             el.style.transition = 'transform 180ms cubic-bezier(0.4, 0, 1, 1)';
@@ -1448,6 +1563,7 @@
     const root = screens.water;
     if (!root) return;
     const tubesEl = $('water-tubes');
+    const boardEl = tubesEl ? tubesEl.closest('.water-board') : null;
     const levelLabel = $('water-level-label');
     const levelValue = $('water-level');
     const movesEl = $('water-moves');
@@ -1491,7 +1607,6 @@
     let dailyDate = '';
     let dailyLevel = 0;
     let tubeViews = [];
-    let tubeGeometry = [];
 
     function colorOf(index) {
       const base = COLORS[index] || COLORS[0];
@@ -1575,18 +1690,8 @@
     }
 
     function invalidate(index, message) {
-      const button = tubesEl.querySelector('[data-index="' + index + '"]');
-      if (button) {
-        button.classList.remove('is-invalid');
-        void button.offsetWidth;
-        button.classList.add('is-invalid');
-        window.setTimeout(function () { button.classList.remove('is-invalid'); }, 420);
-      }
+      shakeTube(index);
       status(message, 2300);
-    }
-
-    function setTubeStyle(element, name, value) {
-      if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value);
     }
 
     function ensureTubeViews() {
@@ -1599,13 +1704,9 @@
         const glass = document.createElement('span');
         glass.className = 'water-glass';
         glass.dataset.fade = '';
-        const shine = document.createElement('span');
-        shine.className = 'water-shine';
-        shine.setAttribute('aria-hidden', 'true');
-        glass.appendChild(shine);
         button.appendChild(glass);
         tubesEl.appendChild(button);
-        tubeViews.push({ button: button, glass: glass, liquid: null, segments: [] });
+        tubeViews.push({ button: button, glass: glass, marks: [] });
         changed = true;
       }
       while (tubeViews.length > tubes.length) {
@@ -1613,72 +1714,28 @@
         view.button.remove();
         changed = true;
       }
-      if (changed) tubeGeometry = [];
+      if (changed) geom = [];
     }
 
-    function updateTubeLiquid(view, tube) {
-      if (!tube.length) {
-        if (view.liquid) {
-          view.liquid.remove();
-          view.liquid = null;
-          view.segments = [];
-        }
-        return;
+    function updateMarks(view, tube) {
+      while (view.marks.length > tube.length) view.marks.pop().remove();
+      while (view.marks.length < tube.length) {
+        const mark = document.createElement('span');
+        mark.className = 'water-mark';
+        mark.setAttribute('aria-hidden', 'true');
+        view.glass.appendChild(mark);
+        view.marks.push(mark);
       }
-      if (!view.liquid) {
-        const liquid = document.createElement('span');
-        liquid.className = 'water-liquid';
-        liquid.setAttribute('aria-hidden', 'true');
-        view.glass.insertBefore(liquid, view.glass.firstChild);
-        view.liquid = liquid;
-        view.segments = [];
-      }
-      setTubeStyle(view.liquid, '--fill', String(tube.length));
-      while (view.segments.length > tube.length) view.segments.pop().remove();
-      while (view.segments.length < tube.length) {
-        const segment = document.createElement('span');
-        segment.setAttribute('aria-hidden', 'true');
-        view.liquid.appendChild(segment);
-        view.segments.push(segment);
-      }
-      let below = null;
       tube.forEach(function (color, layer) {
-        const swatch = colorOf(color);
-        const segment = view.segments[layer];
-        const className = 'water-seg' + (layer === tube.length - 1 ? ' water-surface' : '');
-        if (segment.className !== className) segment.className = className;
-        setTubeStyle(segment, '--liquid', swatch.hex);
-        setTubeStyle(segment, '--liquid-deep', swatch.deep);
-        // A shape repeats the colour so the board still reads without hue
-        // vision. The tube's aria-label already carries the colour names.
-        if (segment.dataset.symbol !== swatch.symbol) segment.dataset.symbol = swatch.symbol;
-        if (below) {
-          setTubeStyle(segment, '--liquid-below', below.hex);
-          setTubeStyle(segment, '--liquid-below-deep', below.deep);
-        } else {
-          segment.style.removeProperty('--liquid-below');
-          segment.style.removeProperty('--liquid-below-deep');
-        }
-        below = swatch;
+        const mark = view.marks[layer];
+        const symbol = colorOf(color).symbol;
+        if (mark.dataset.symbol !== symbol) mark.dataset.symbol = symbol;
+        const bottom = ((layer + 0.5) * (100 / CAP)) + '%';
+        if (mark.style.bottom !== bottom) mark.style.bottom = bottom;
       });
     }
 
-    function measureTubeGeometry() {
-      tubeGeometry = tubeViews.map(function (view) {
-        return { glass: view.glass.getBoundingClientRect(), tube: view.button.getBoundingClientRect() };
-      });
-    }
-
-    function cachedTubeGeometry(index) {
-      let item = tubeGeometry[index];
-      if (!item || !item.glass.width || !item.glass.height) {
-        measureTubeGeometry();
-        item = tubeGeometry[index];
-      }
-      return item;
-    }
-
-    function render(liquidTubes) {
+    function render() {
       if (!tubesEl) return;
       updateStats();
       if (winEl) winEl.hidden = !solved;
@@ -1693,12 +1750,8 @@
 
       tubes.forEach(function (tube, index) {
         const view = tubeViews[index];
+        if (!view) return;
         const button = view.button;
-        const isTarget = level < 2 && selected >= 0 && selected !== index && canPour(selected, index) > 0;
-        const className = 'water-tube' +
-          (selected === index ? ' is-selected' : '') +
-          (isTarget ? ' is-target' : '');
-        if (button.className !== className) button.className = className;
         if (button.disabled !== solved) button.disabled = solved;
         const pressed = selected === index ? 'true' : 'false';
         if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
@@ -1707,111 +1760,860 @@
           (tube.length ? (visible + ', ' + tube.length + ' of 4 full') : 'empty') +
           (selected === index ? ', selected' : '');
         if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
-        const title = tube.length ? visible : 'Empty tube';
-        if (button.title !== title) button.title = title;
-        if (!liquidTubes || liquidTubes.indexOf(index) !== -1) updateTubeLiquid(view, tube);
+        const note = tube.length ? visible : 'Empty tube';
+        if (button.title !== note) button.title = note;
+        updateMarks(view, tube);
+        const animating = Boolean(anim) && (index === anim.from || index === anim.to);
+        view.marks.forEach(function (mark) {
+          if (mark.hidden !== animating) mark.hidden = animating;
+        });
+      });
+
+      if (!anim) syncFills();
+      refreshCanvas();
+    }
+
+    /* ------------------------------------------------------------------
+       The board is one canvas. A level surface, a tilting glass and a
+       stream are all the same simulation, so they cannot disagree the way
+       independent CSS animations did. Everything below works in the board
+       coordinate space; a tube is drawn from its own bottom-centre pivot.
+       ------------------------------------------------------------------ */
+
+    const canvas = boardEl ? document.createElement('canvas') : null;
+    const ctx = canvas ? canvas.getContext('2d') : null;
+    const RIPPLE = 9;
+    const TAU = Math.PI * 2;
+    const GRAVITY = 900;
+    const LIP_GAP = 5;
+    let ui = {};
+    let geom = [];
+    let poses = [];
+    let boardW = 0;
+    let boardH = 0;
+    let fills = [];
+    let waves = [];
+    let wobble = [];
+    let anim = null;
+    let motes = [];
+    let raf = 0;
+    let lastFrame = 0;
+    let tubeSprites = null;
+
+    if (canvas && boardEl) {
+      canvas.className = 'water-canvas';
+      canvas.id = 'water-canvas';
+      canvas.setAttribute('aria-hidden', 'true');
+      boardEl.insertBefore(canvas, boardEl.firstChild);
+    }
+
+    function readPalette() {
+      const doc = document.documentElement;
+      const css = window.getComputedStyle(doc);
+      const next = {
+        ink: css.getPropertyValue('--ink').trim() || '#3b3833',
+        dark: doc.dataset.theme === 'dark',
+        contrast: doc.dataset.contrast === 'high',
+        reduced: doc.dataset.motion === 'reduced'
+      };
+      if (next.ink !== ui.ink || next.dark !== ui.dark ||
+          next.contrast !== ui.contrast || next.reduced !== ui.reduced) {
+        tubeSprites = null;
+      }
+      ui = next;
+    }
+
+    function measure() {
+      if (!ctx || !boardEl) return false;
+      const box = canvas.getBoundingClientRect();
+      if (box.width < 4 || box.height < 4) return false;
+      const next = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.round(box.width * next);
+      const height = Math.round(box.height * next);
+      const sizeChanged = canvas.width !== width || canvas.height !== height;
+      if (sizeChanged) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      boardW = box.width;
+      boardH = box.height;
+      ctx.setTransform(next, 0, 0, next, 0, 0);
+      const previous = geom;
+      geom = tubeViews.map(function (view) {
+        const rect = view.glass.getBoundingClientRect();
+        return { x: rect.left - box.left, y: rect.top - box.top, w: rect.width, h: rect.height };
+      });
+      let moved = sizeChanged || previous.length !== geom.length;
+      for (let i = 0; !moved && i < geom.length; i += 1) {
+        const a = previous[i];
+        const b = geom[i];
+        moved = Math.abs(a.x - b.x) > 0.5 || Math.abs(a.y - b.y) > 0.5 ||
+          Math.abs(a.w - b.w) > 0.5 || Math.abs(a.h - b.h) > 0.5;
+      }
+      if (moved) tubeSprites = null;
+      return geom.length > 0 && geom[0].h > 4;
+    }
+
+    function refreshCanvas() {
+      readPalette();
+      measure();
+      draw(window.performance.now());
+    }
+
+    function newWave() {
+      return { eta: new Float32Array(RIPPLE), vel: new Float32Array(RIPPLE) };
+    }
+
+    function syncFills() {
+      fills = tubes.map(function (tube) {
+        return tube.map(function (color) { return { color: color, h: 1 }; });
+      });
+      while (waves.length < tubes.length) waves.push(newWave());
+      waves.length = tubes.length;
+      while (wobble.length < tubes.length) wobble.push(0);
+      wobble.length = tubes.length;
+    }
+
+    function shakeTube(index) {
+      if (!wobble.length) syncFills();
+      if (wobble[index] === undefined) wobble[index] = 0;
+      readPalette();
+      if (!ui.reduced) {
+        wobble[index] = 0.34;
+        startLoop();
+      }
+    }
+
+    function kick(index, strength, lean) {
+      const wave = waves[index];
+      if (!wave) return;
+      for (let i = 0; i < RIPPLE; i += 1) {
+        const t = RIPPLE === 1 ? 0.5 : i / (RIPPLE - 1);
+        const shape = lean ? (t * 2 - 1) : 0.35 - Math.sin(Math.PI * t);
+        wave.vel[i] += strength * shape;
+      }
+    }
+
+    function layersTotal(layers) {
+      let total = 0;
+      for (let i = 0; i < layers.length; i += 1) total += layers[i].h;
+      return total;
+    }
+
+    function visualLayers(index) {
+      if (!anim) return fills[index] || [];
+      if (index === anim.from) {
+        const layers = anim.source.map(function (color) { return { color: color, h: 1 }; });
+        let draining = anim.amount * anim.poured;
+        for (let i = layers.length - 1; i >= 0 && draining > 0.0001; i -= 1) {
+          const taken = Math.min(layers[i].h, draining);
+          layers[i].h -= taken;
+          draining -= taken;
+          if (layers[i].h <= 0.0001) layers.splice(i, 1);
+        }
+        return layers;
+      }
+      if (index === anim.to) {
+        const layers = anim.dest.map(function (color) { return { color: color, h: 1 }; });
+        const added = anim.amount * anim.poured;
+        if (added > 0.002) {
+          if (layers.length && layers[layers.length - 1].color === anim.color) {
+            layers[layers.length - 1].h += added;
+          } else {
+            layers.push({ color: anim.color, h: added });
+          }
+        }
+        return layers;
+      }
+      return fills[index] || [];
+    }
+
+    /* The free surface is level in the world, so inside a glass tilted by
+       `tilt` its depth ramps by x * tan(tilt). Find the intercept that keeps
+       the same volume the upright glass had: this is what makes the liquid
+       ride up one wall and fall away from the other as the glass turns. */
+    function surfaceDepth(total, width, height, tilt) {
+      if (!tilt) return clamp(total / CAP, 0, 1) * height;
+      const target = clamp(total / CAP, 0, 1) * width * height;
+      const slope = Math.tan(tilt);
+      let low = -Math.abs(slope) * width / 2;
+      let high = height + Math.abs(slope) * width / 2;
+      for (let pass = 0; pass < 13; pass += 1) {
+        const mid = (low + high) / 2;
+        let area = 0;
+        for (let i = 0; i < 12; i += 1) {
+          const x = -width / 2 + width * (i + 0.5) / 12;
+          area += clamp(mid + x * slope, 0, height) * (width / 12);
+        }
+        if (area < target) low = mid;
+        else high = mid;
+      }
+      return (low + high) / 2;
+    }
+
+    /* The angle at which a glass holding `total` units spills over its lip: a
+       full glass gives at 50 degrees, the last units need it almost on its
+       side. The pour recomputes this from the live fill, so the glass starts
+       shallow and turns as it drains instead of snapping straight to the angle
+       for its final fill. 88 is the stop; past it the mouth faces the floor
+       and the glass reads as dropped rather than poured. */
+    function pourAngle(total, width, height) {
+      const half = width / 2;
+      for (let degrees = 50; degrees <= 88; degrees += 1) {
+        const radians = degrees * Math.PI / 180;
+        const base = surfaceDepth(total, width, height, radians);
+        if (half * Math.sin(radians) + (base - height) * Math.cos(radians) > 0) return radians;
+      }
+      return 88 * Math.PI / 180;
+    }
+
+    function glassPath(width, height, inset) {
+      const pad = inset || 0;
+      const left = -width / 2 + pad;
+      const right = width / 2 - pad;
+      const top = -height + pad;
+      const bottom = -pad;
+      const rTop = Math.min(4, (right - left) * 0.14);
+      const rBottom = Math.min((right - left) * 0.44, height * 0.22);
+      ctx.beginPath();
+      ctx.moveTo(left + rTop, top);
+      ctx.lineTo(right - rTop, top);
+      ctx.quadraticCurveTo(right, top, right, top + rTop);
+      ctx.lineTo(right, bottom - rBottom);
+      ctx.quadraticCurveTo(right, bottom, right - rBottom, bottom);
+      ctx.lineTo(left + rBottom, bottom);
+      ctx.quadraticCurveTo(left, bottom, left, bottom - rBottom);
+      ctx.lineTo(left, top + rTop);
+      ctx.quadraticCurveTo(left, top, left + rTop, top);
+      ctx.closePath();
+    }
+
+    /* Nine spring columns per glass, coupled to their neighbours: the model
+       prime31 describes for 2D water. The free surface stays level in the
+       world while the glass turns, so the liquid rides up one wall. */
+    function paintLiquid(width, height, layers, wave, tilt) {
+      const total = layersTotal(layers);
+      if (total < 0.02) return;
+      const pad = 1.5;
+      const innerW = width - pad * 2;
+      const innerH = height - pad * 2;
+      if (innerW < 4 || innerH < 6) return;
+      const slope = Math.tan(tilt);
+      const base = surfaceDepth(total, innerW, innerH, tilt);
+      const scale = innerH / 148;
+
+      ctx.save();
+      glassPath(width, height, pad);
+      ctx.clip();
+
+      const xs = [];
+      const depths = [];
+      for (let i = 0; i < RIPPLE; i += 1) {
+        const x = -innerW / 2 + (innerW * i) / (RIPPLE - 1);
+        const ripple = wave ? wave.eta[i] * scale : 0;
+        xs.push(x);
+        depths.push(clamp(base + x * slope + ripple, 0, innerH));
+      }
+
+      // Clip to the body of liquid under the sampled surface.
+      ctx.beginPath();
+      ctx.moveTo(xs[0], -depths[0]);
+      for (let i = 1; i < RIPPLE; i += 1) ctx.lineTo(xs[i], -depths[i]);
+      ctx.lineTo(innerW / 2, 0);
+      ctx.lineTo(-innerW / 2, 0);
+      ctx.closePath();
+      ctx.clip();
+
+      let below = 0;
+      layers.forEach(function (layer) {
+        const swatch = colorOf(layer.color);
+        const top = Math.min(innerH, below + (layer.h / CAP) * innerH);
+        if (top > below) {
+          ctx.fillStyle = swatch.hex;
+          ctx.fillRect(-innerW / 2, -top, innerW, top - below + 0.6);
+          if (below > 0.6) {
+            ctx.globalAlpha = 0.5;
+            ctx.strokeStyle = swatch.light;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(-innerW / 2, -below);
+            ctx.lineTo(innerW / 2, -below);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+        }
+        below = top;
+      });
+
+      // Cylindrical shading: lit left wall, shaded right wall, weight at the base.
+      const side = ctx.createLinearGradient(-innerW / 2, 0, innerW / 2, 0);
+      side.addColorStop(0, 'rgba(255,255,255,0.30)');
+      side.addColorStop(0.22, 'rgba(255,255,255,0.05)');
+      side.addColorStop(0.64, 'rgba(255,255,255,0)');
+      side.addColorStop(1, 'rgba(0,0,0,0.18)');
+      ctx.fillStyle = side;
+      ctx.fillRect(-innerW / 2, -innerH, innerW, innerH);
+      const baseShade = ctx.createLinearGradient(0, 0, 0, -innerH * 0.45);
+      baseShade.addColorStop(0, 'rgba(0,0,0,0.20)');
+      baseShade.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = baseShade;
+      ctx.fillRect(-innerW / 2, -innerH * 0.45, innerW, innerH * 0.45);
+
+      // The meniscus: a soft wide highlight under a crisp surface line.
+      ctx.beginPath();
+      ctx.moveTo(xs[0], -depths[0]);
+      for (let i = 1; i < RIPPLE; i += 1) ctx.lineTo(xs[i], -depths[i]);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.globalAlpha = 0.28;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.4;
+      ctx.stroke();
+      ctx.globalAlpha = 0.78;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    function paintGlass(width, height) {
+      glassPath(width, height, 0.9);
+      ctx.globalAlpha = ui.dark ? 0.10 : 0.26;
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      const side = ctx.createLinearGradient(-width / 2, 0, width / 2, 0);
+      side.addColorStop(0, 'rgba(255,255,255,0.44)');
+      side.addColorStop(0.18, 'rgba(255,255,255,0.06)');
+      side.addColorStop(0.74, 'rgba(255,255,255,0)');
+      side.addColorStop(1, 'rgba(0,0,0,0.10)');
+      ctx.fillStyle = side;
+      ctx.fill();
+      glassPath(width, height, 0.9);
+      ctx.lineWidth = ui.contrast ? 2 : 1.35;
+      ctx.globalAlpha = ui.contrast ? 1 : 0.44;
+      ctx.strokeStyle = ui.ink;
+      ctx.stroke();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-width / 2 + 5, -height + 3);
+      ctx.lineTo(width / 2 - 5, -height + 3);
+      ctx.stroke();
+      ctx.globalAlpha = 0.38;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-width / 2 + 4.4, -height + 13);
+      ctx.lineTo(-width / 2 + 4.4, -height * 0.54);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    function ease(value) {
+      const t = clamp(value, 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function poseFor(index) {
+      const g = geom[index];
+      const pose = { tilt: 0, tx: 0, ty: 0, shake: 0, g: g };
+      if (!g) return pose;
+      if (wobble[index] > 0) {
+        const left = wobble[index] / 0.34;
+        pose.shake = Math.sin(wobble[index] * 88) * 4.5 * left;
+      }
+      if (!anim || index !== anim.from) return pose;
+      const target = geom[anim.to];
+      if (!target) return pose;
+
+      /* A pour is not a glass tipping where it stands: the glass is carried
+         over the target and held with its lip just above the target's mouth,
+         so the stream can only fall. Its body swings back over its own row as
+         it drains, which is why the mouth ends up out of the way of the glass
+         it is filling. */
+      const fill = Math.max(0.3, anim.source.length - anim.amount * anim.poured);
+      const tilt = anim.sign * pourAngle(fill, g.w - 3, g.h - 3);
+      const cos = Math.cos(tilt);
+      const sin = Math.sin(tilt);
+      const hw = g.w / 2;
+      const lipX = anim.sign * (hw - 1);
+      let px = target.x + target.w / 2 - anim.sign * target.w * 0.14 - (lipX * cos + g.h * sin);
+      let py = target.y - LIP_GAP - (lipX * sin - g.h * cos);
+
+      // The mouth can sit closer to the tray's edge than a 148px glass is
+      // long. Shift the pose only as far as the canvas needs; the lip moves
+      // with it, so the stream leans in from the side. The canvas carries the
+      // headroom above the tray the lifted glass needs.
+      const x1 = hw * cos + g.h * sin;
+      const y1 = hw * sin - g.h * cos;
+      const x2 = -hw * cos + g.h * sin;
+      const y2 = -hw * sin - g.h * cos;
+      const x3 = hw * cos;
+      const x4 = -hw * cos;
+      const minX = Math.min(x1, x2, x3, x4);
+      const maxX = Math.max(x1, x2, x3, x4);
+      const minY = Math.min(y1, y2, hw * sin, -hw * sin);
+      if (px + minX < 2) px = 2 - minX;
+      else if (px + maxX > boardW - 2) px = boardW - 2 - maxX;
+      if (py + minY < 2) py = 2 - minY;
+
+      pose.tx = (px - (g.x + hw)) * anim.carry;
+      pose.ty = (py - (g.y + g.h)) * anim.carry;
+      pose.tilt = tilt * anim.carry;
+      return pose;
+    }
+
+    function paintTube(index) {
+      const g = geom[index];
+      const pose = poseFor(index);
+      poses[index] = pose;
+      if (!g || g.w < 4 || g.h < 4) return;
+      ctx.save();
+      ctx.translate(g.x + g.w / 2 + pose.tx + pose.shake, g.y + g.h + pose.ty);
+      ctx.rotate(pose.tilt);
+      paintGlass(g.w, g.h);
+      paintLiquid(g.w, g.h, visualLayers(index), waves[index], pose.tilt);
+      ctx.restore();
+    }
+
+    function paintSelection() {
+      const g = geom[selected];
+      if (!g) return;
+      ctx.save();
+      ctx.translate(g.x + g.w / 2, g.y + g.h);
+      glassPath(g.w, g.h, -1.5);
+      ctx.globalAlpha = 0.95;
+      ctx.strokeStyle = ui.ink;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      glassPath(g.w, g.h, -5.5);
+      ctx.globalAlpha = 0.14;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    function paintTargets() {
+      // Only the opening levels advertise every legal target; after that the
+      // player reads the board without coaching dots.
+      if (selected < 0 || level >= 2) return;
+      geom.forEach(function (g, index) {
+        if (!g || index === selected || !canPour(selected, index)) return;
+        const x = g.x + g.w / 2;
+        const y = g.y - 7;
+        ctx.beginPath();
+        ctx.arc(x, y, 2.6, 0, TAU);
+        ctx.fillStyle = ui.ink;
+        ctx.globalAlpha = 0.8;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x, y, 6, 0, TAU);
+        ctx.globalAlpha = 0.16;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = ui.ink;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
       });
     }
 
-    function pourStream(fromIndex, toIndex, color, sourceGeometry, targetGeometry, amount, pourMs) {
-      const from = tubesEl.querySelector('[data-index="' + fromIndex + '"]');
-      const to = tubesEl.querySelector('[data-index="' + toIndex + '"]');
-      if (!from || !to) return;
-      const toGlass = to.querySelector('.water-glass') || to;
-      const a = sourceGeometry ? sourceGeometry.glass : (from.querySelector('.water-glass') || from).getBoundingClientRect();
-      const b = targetGeometry ? targetGeometry.glass : toGlass.getBoundingClientRect();
-      const targetCount = Math.min(CAP, tubes[toIndex].length);
-      const dx = b.left + b.width / 2;
-      const dy = b.bottom - 2 - (b.height - 5) * (targetCount / CAP);
-      const pourRight = dx >= a.left + a.width / 2;
-      const tilt = (pourRight ? 6 : -6) * Math.PI / 180;
-      const halfWidth = a.width / 2;
-      const localX = pourRight ? halfWidth : -halfWidth;
-      const sx = a.left + halfWidth + localX * Math.cos(tilt) + a.height * Math.sin(tilt) + (pourRight ? -1 : 1);
-      const sy = a.bottom + localX * Math.sin(tilt) - a.height * Math.cos(tilt) + 2;
-      const span = dx - sx;
-      const drop = dy - sy;
-      const sag = Math.max(8, Math.abs(span) * 0.1 + Math.max(0, drop) * 0.16);
-      const cx = sx + span * 0.62;
-      const cy = sy + drop * 0.16 + sag;
-      const d = 'M ' + sx + ' ' + sy + ' Q ' + cx + ' ' + cy + ' ' + dx + ' ' + dy;
-      const layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      layer.setAttribute('class', 'water-pour-layer');
-      layer.setAttribute('viewBox', '0 0 ' + window.innerWidth + ' ' + window.innerHeight);
-      layer.setAttribute('aria-hidden', 'true');
+    function spawnImpact(x, y, color, strength) {
+      motes.push({ kind: 'ring', x: x, y: y, r: 2, life: 0, max: 0.42, color: color.light, alpha: 0.55 });
+      const count = strength > 0.6 ? 3 : 2;
+      for (let i = 0; i < count; i += 1) {
+        const side = i % 2 === 0 ? -1 : 1;
+        motes.push({
+          kind: 'drop',
+          x: x,
+          y: y - 1,
+          vx: side * (26 + Math.random() * 68),
+          vy: -(48 + Math.random() * 92),
+          r: 1.1 + Math.random() * 1.5,
+          life: 0,
+          max: 0.45 + Math.random() * 0.2,
+          color: color.light,
+          alpha: 0.9
+        });
+      }
+      if (motes.length > 90) motes.splice(0, motes.length - 90);
+    }
 
-      const splashWidth = Math.max(5, a.width * (0.08 + amount * 0.018));
-      const impacts = Math.max(1, Math.min(4, amount));
-      const impactGap = impacts > 1 ? (pourMs * 0.38) / (impacts - 1) : 0;
-      const impactDelay = pourMs * 0.16;
-      const impactDuration = Math.max(280, Math.min(460, pourMs * 0.42));
+    function spawnBubble(x, y) {
+      motes.push({
+        kind: 'bubble',
+        x: x,
+        y: y,
+        vy: 18 + Math.random() * 26,
+        r: 1 + Math.random() * 1.8,
+        seed: Math.random() * TAU,
+        life: 0,
+        max: 0.7 + Math.random() * 0.5,
+        alpha: 0.55
+      });
+    }
 
-      for (let impact = 0; impact < impacts; impact++) {
-        const at = impactDelay + impact * impactGap;
-        const scaleFactor = 1 - impact * 0.055;
-        const splash = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
-        splash.setAttribute('class', 'water-pour-splash');
-        splash.setAttribute('cx', String(dx));
-        splash.setAttribute('cy', String(dy));
-        splash.setAttribute('rx', String(splashWidth * scaleFactor));
-        splash.setAttribute('ry', '2.4');
-        splash.setAttribute('fill', color.hex);
-        splash.style.animationDelay = Math.round(at) + 'ms';
-        splash.style.animationDuration = Math.round(impactDuration) + 'ms';
-        layer.appendChild(splash);
+    function streamWidth(index) {
+      const g = geom[index];
+      return g ? clamp(g.w / 62, 0.7, 1.35) : 1;
+    }
 
-        const ring = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
-        ring.setAttribute('class', 'water-pour-ring');
-        ring.setAttribute('cx', String(dx));
-        ring.setAttribute('cy', String(dy));
-        ring.setAttribute('rx', String(splashWidth * scaleFactor * 1.18));
-        ring.setAttribute('ry', '2.2');
-        ring.setAttribute('fill', 'none');
-        ring.setAttribute('stroke', color.light);
-        ring.setAttribute('stroke-width', '1.1');
-        ring.style.animationDelay = Math.round(at + 14) + 'ms';
-        ring.style.animationDuration = Math.round(impactDuration * 0.95) + 'ms';
-        layer.appendChild(ring);
+    function paintStream(now) {
+      if (!anim || anim.poured <= 0.001 || anim.poured >= 0.995) return;
+      const pose = poses[anim.from];
+      const target = geom[anim.to];
+      if (!pose || !pose.g || !target) return;
+      const g = pose.g;
+      const cos = Math.cos(pose.tilt);
+      const sin = Math.sin(pose.tilt);
+      const lipX = anim.sign * (g.w / 2 - 1);
+      const startX = g.x + g.w / 2 + pose.tx + lipX * cos + g.h * sin;
+      const startY = g.y + g.h + pose.ty + lipX * sin - g.h * cos;
+      const layers = visualLayers(anim.to);
+      const depth = (layersTotal(layers) / CAP) * (target.h - 3);
+      const endX = target.x + target.w / 2;
+      const endY = target.y + target.h - depth;
+      const color = colorOf(anim.color);
+      const dx = endX - startX;
+      const dy = Math.max(8, endY - startY);
+      // The lip is held above the target, so the stream only ever falls: one
+      // control point is the parabola gravity actually draws.
+      const controlX = startX + dx * 0.2;
+      const controlY = startY + dy * 0.72;
+      const scale = streamWidth(anim.from);
+      const rate = Math.sin(Math.PI * clamp(anim.poured, 0, 1));
+      const half = (1.8 + 1.9 * rate) * scale;
+      const steps = 15;
+      const axis = [];
+      const left = [];
+      const right = [];
 
-        const drops = amount > 1 ? 2 : 1;
-        for (let dropIndex = 0; dropIndex < drops; dropIndex++) {
-          const direction = dropIndex % 2 === 0 ? -1 : 1;
-          const drop = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-          drop.setAttribute('class', 'water-pour-drop');
-          drop.setAttribute('cx', String(dx));
-          drop.setAttribute('cy', String(dy));
-          drop.setAttribute('r', String(1.2 + amount * 0.18 + impact * 0.06));
-          drop.setAttribute('fill', color.light);
-          drop.setAttribute('fill-opacity', '0.9');
-          const finalX = direction * (6 + impact * 2 + dropIndex * 3);
-          const apexY = -(5 + impact * 1.5 + dropIndex * 3) * 1.2;
-          drop.style.setProperty('--drop-x', finalX + 'px');
-          drop.style.setProperty('--drop-x-mid', (finalX * 0.7).toFixed(1) + 'px');
-          drop.style.setProperty('--drop-y-mid', apexY.toFixed(1) + 'px');
-          drop.style.animationDelay = Math.round(at + 14 + dropIndex * 18) + 'ms';
-          drop.style.animationDuration = Math.round(Math.max(300, impactDuration * 0.9)) + 'ms';
-          layer.appendChild(drop);
-        }
+      for (let i = 0; i <= steps; i += 1) {
+        const t = i / steps;
+        const mt = 1 - t;
+        const x = mt * mt * startX + 2 * mt * t * controlX + t * t * endX;
+        const y = mt * mt * startY + 2 * mt * t * controlY + t * t * endY;
+        axis.push([x, y]);
+        const tx = 2 * mt * (controlX - startX) + 2 * t * (endX - controlX);
+        const ty = 2 * mt * (controlY - startY) + 2 * t * (endY - controlY);
+        const length = Math.hypot(tx, ty) || 1;
+        const nx = -ty / length;
+        const ny = tx / length;
+        const width = half * (1 - t * 0.32) * (1 + 0.10 * Math.sin(t * 13 - now / 38));
+        left.push([x + nx * width, y + ny * width]);
+        right.push([x - nx * width, y - ny * width]);
       }
 
-      [
-        { className: 'water-stream-edge', stroke: color.deep, width: 3.4 + amount * 0.45, opacity: 0.42 },
-        { className: 'water-stream-core', stroke: color.hex, width: 1.8 + amount * 0.22, opacity: 0.95 }
-      ].forEach(function (stroke) {
-        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('class', stroke.className);
-        path.setAttribute('d', d);
-        path.setAttribute('pathLength', '1');
-        path.setAttribute('fill', 'none');
-        path.setAttribute('stroke', stroke.stroke);
-        path.setAttribute('stroke-width', String(stroke.width));
-        path.setAttribute('stroke-opacity', String(stroke.opacity));
-        path.setAttribute('stroke-linecap', 'round');
-        layer.appendChild(path);
+      ctx.beginPath();
+      ctx.moveTo(left[0][0], left[0][1]);
+      for (let i = 1; i < left.length; i += 1) ctx.lineTo(left[i][0], left[i][1]);
+      for (let i = right.length - 1; i >= 0; i -= 1) ctx.lineTo(right[i][0], right[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = color.hex;
+      ctx.globalAlpha = 0.95;
+      ctx.fill();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = color.light;
+      ctx.lineWidth = Math.max(0.8, half * 0.42);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(axis[0][0], axis[0][1]);
+      for (let i = 1; i < axis.length; i += 1) ctx.lineTo(axis[i][0], axis[i][1]);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      if (now >= anim.nextDrop) {
+        anim.nextDrop = now + 65;
+        spawnImpact(endX, endY, color, rate);
+        kick(anim.to, 0.22, 0);
+      }
+      if (now >= anim.nextBubble) {
+        anim.nextBubble = now + 105;
+        spawnBubble(target.x + target.w * (0.28 + Math.random() * 0.44), target.y + target.h - 4);
+      }
+    }
+
+    function paintBubbles() {
+      if (!anim) return;
+      const target = geom[anim.to];
+      if (!target) return;
+      const color = colorOf(anim.color);
+      ctx.save();
+      ctx.translate(target.x + target.w / 2, target.y + target.h);
+      glassPath(target.w, target.h, 2);
+      ctx.clip();
+      motes.forEach(function (mote) {
+        if (mote.kind !== 'bubble') return;
+        const life = mote.life / mote.max;
+        if (life > 0.85) return;
+        const x = mote.x - (target.x + target.w / 2);
+        const y = mote.y - (target.y + target.h);
+        ctx.globalAlpha = (1 - life) * 0.5;
+        ctx.strokeStyle = color.light;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(x, y, mote.r, 0, TAU);
+        ctx.stroke();
       });
-      layer.style.setProperty('--pour-ms', pourMs + 'ms');
-      document.body.appendChild(layer);
-      window.setTimeout(function () { layer.remove(); }, pourMs + 420);
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    function paintMotes() {
+      motes.forEach(function (mote) {
+        if (mote.kind === 'bubble') return;
+        const left = 1 - mote.life / mote.max;
+        if (left <= 0) return;
+        ctx.globalAlpha = left * (mote.alpha || 0.8);
+        if (mote.kind === 'ring') {
+          ctx.strokeStyle = mote.color;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.ellipse(mote.x, mote.y, mote.r, mote.r * 0.34, 0, 0, TAU);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = mote.color;
+          ctx.beginPath();
+          ctx.arc(mote.x, mote.y, mote.r * left, 0, TAU);
+          ctx.fill();
+        }
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    /* Only the source and target glasses change during a pour. The other
+       glasses keep exactly the pixels they had when the move started, so the
+       frame is a copy of those pixels plus the two live glasses and the
+       stream. Copying at device scale and blitting the same rect keeps the
+       untouched glasses bit for bit identical. */
+    function captureTubeSprites(fromIndex, toIndex) {
+      tubeSprites = null;
+      if (!ctx || !canvas || motes.length) return;
+      for (let i = 0; i < wobble.length; i += 1) {
+        if (wobble[i] > 0) return;
+      }
+      for (let i = 0; i < waves.length; i += 1) {
+        if (i === fromIndex || i === toIndex) continue;
+        const wave = waves[i];
+        if (!wave) continue;
+        for (let j = 0; j < wave.eta.length; j += 1) {
+          if (Math.abs(wave.eta[j]) > 0.01 || Math.abs(wave.vel[j]) > 0.01) return;
+        }
+      }
+      const scale = ctx.getTransform().a || 1;
+      const rects = [];
+      let left = canvas.width;
+      let top = canvas.height;
+      let right = 0;
+      let bottom = 0;
+      for (let i = 0; i < geom.length; i += 1) {
+        if (i === fromIndex || i === toIndex) continue;
+        const g = geom[i];
+        if (!g || g.w < 4 || g.h < 4) continue;
+        const margin = 8;
+        const x = Math.max(0, Math.floor((g.x - margin) * scale));
+        const y = Math.max(0, Math.floor((g.y - margin) * scale));
+        const width = Math.min(canvas.width, Math.ceil((g.x + g.w + margin) * scale)) - x;
+        const height = Math.min(canvas.height, Math.ceil((g.y + g.h + margin) * scale)) - y;
+        if (width < 4 || height < 4) continue;
+        rects.push({ x: x, y: y, w: width, h: height });
+        if (x < left) left = x;
+        if (y < top) top = y;
+        if (x + width > right) right = x + width;
+        if (y + height > bottom) bottom = y + height;
+      }
+      if (!rects.length) return;
+      /* One copy for the whole patch. Drawing each glass into its own canvas
+         pulled the live surface back once per glass, and every readback waited
+         on the renderer, so the pour began after three stalls. The copy is made
+         at device scale and each rect is blitted back at the same integer
+         pixels, so the still glasses stay bit for bit identical. */
+      const sheet = document.createElement('canvas');
+      sheet.width = right - left;
+      sheet.height = bottom - top;
+      sheet.getContext('2d').drawImage(canvas, left, top, sheet.width, sheet.height, 0, 0, sheet.width, sheet.height);
+      tubeSprites = rects.map(function (rect) {
+        return { canvas: sheet, sx: rect.x - left, sy: rect.y - top, x: rect.x, y: rect.y, w: rect.w, h: rect.h };
+      });
+    }
+
+    function draw(now) {
+      if (!ctx || !boardW || !geom.length) return;
+      ctx.clearRect(0, 0, boardW, boardH);
+      if (anim && tubeSprites) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        for (let i = 0; i < tubeSprites.length; i += 1) {
+          const sprite = tubeSprites[i];
+          ctx.drawImage(sprite.canvas, sprite.sx, sprite.sy, sprite.w, sprite.h, sprite.x, sprite.y, sprite.w, sprite.h);
+        }
+        ctx.restore();
+        paintTube(anim.to);
+        paintTube(anim.from);
+        paintStream(now);
+        paintBubbles();
+        paintMotes();
+        return;
+      }
+      const order = [];
+      for (let i = 0; i < geom.length; i += 1) {
+        if (!anim || i !== anim.from) order.push(i);
+      }
+      if (anim) order.push(anim.from);
+      order.forEach(paintTube);
+      if (anim) {
+        paintStream(now);
+        paintBubbles();
+      }
+      paintMotes();
+      paintTargets();
+      if (selected >= 0 && !anim) paintSelection();
+    }
+
+    function startPour(fromIndex, toIndex, colorIndex, amount, sourceBefore, destBefore) {
+      if (!ctx) {
+        syncFills();
+        return;
+      }
+      readPalette();
+      measure();
+      const from = geom[fromIndex];
+      const to = geom[toIndex];
+      if (ui.reduced || !from || !to) {
+        syncFills();
+        return;
+      }
+      cancelPour();
+      draw(window.performance.now());
+      captureTubeSprites(fromIndex, toIndex);
+      const fromX = from.x + from.w / 2;
+      const toX = to.x + to.w / 2;
+      // Tip toward the target; when both tubes share a column, tip toward the
+      // middle of the tray so the glass's body still has room to hang.
+      const sign = toX > fromX ? 1 : toX < fromX ? -1 : (fromX < boardW / 2 ? -1 : 1);
+      anim = {
+        from: fromIndex,
+        to: toIndex,
+        color: colorIndex,
+        amount: amount,
+        source: sourceBefore,
+        dest: destBefore,
+        sign: sign,
+        elapsed: 0,
+        flow: 0.40 + amount * 0.12,
+        poured: 0,
+        carry: 0,
+        nextDrop: 0,
+        nextBubble: 0
+      };
+      busy = true;
+      root.classList.add('is-pouring');
+      kick(fromIndex, -2.4, sign);
+      startLoop();
+    }
+
+    function stepPour(dt) {
+      if (!anim) return;
+      const delay = 0.08;
+      const tipEnd = 0.34;
+      const flowEnd = tipEnd + anim.flow;
+      const end = flowEnd + 0.26;
+      anim.elapsed += dt;
+      const back = anim.elapsed <= flowEnd ? 0 : ease((anim.elapsed - flowEnd) / (end - flowEnd));
+      anim.poured = anim.elapsed <= tipEnd ? 0 : ease((anim.elapsed - tipEnd) / anim.flow);
+      anim.carry = (anim.elapsed <= delay ? 0 : ease((anim.elapsed - delay) / (tipEnd - delay))) * (1 - back);
+      if (anim.elapsed >= end) finishPour();
+    }
+
+    function finishPour() {
+      if (!anim) return;
+      const done = anim;
+      anim = null;
+      tubeSprites = null;
+      root.classList.remove('is-pouring');
+      busy = false;
+      kick(done.to, 3.4, 0);
+      kick(done.from, 1.6, 0);
+      render();
+      startLoop();
+    }
+
+    function cancelPour() {
+      busy = false;
+      tubeSprites = null;
+      if (!anim) return;
+      anim = null;
+      root.classList.remove('is-pouring');
+      syncFills();
+    }
+
+    function stepMotes(dt) {
+      for (let i = motes.length - 1; i >= 0; i -= 1) {
+        const mote = motes[i];
+        mote.life += dt;
+        if (mote.life >= mote.max) {
+          motes.splice(i, 1);
+          continue;
+        }
+        if (mote.kind === 'drop') {
+          mote.vy += GRAVITY * dt;
+          mote.x += mote.vx * dt;
+          mote.y += mote.vy * dt;
+        } else if (mote.kind === 'ring') {
+          mote.r += 46 * dt;
+        } else {
+          mote.y -= mote.vy * dt;
+          mote.x += Math.sin(mote.life * 7 + mote.seed) * 9 * dt;
+        }
+      }
+    }
+
+    function step(dt) {
+      let active = false;
+      if (anim) {
+        stepPour(dt);
+        active = true;
+      }
+      for (let i = 0; i < waves.length; i += 1) {
+        const wave = waves[i];
+        let energy = 0;
+        for (let j = 0; j < RIPPLE; j += 1) {
+          const left = j > 0 ? wave.eta[j - 1] : wave.eta[j];
+          const right = j < RIPPLE - 1 ? wave.eta[j + 1] : wave.eta[j];
+          const spread = (left + right - 2 * wave.eta[j]) * 52;
+          wave.vel[j] += (-118 * wave.eta[j] - 6.2 * wave.vel[j] + spread) * dt;
+        }
+        for (let j = 0; j < RIPPLE; j += 1) {
+          wave.eta[j] = clamp(wave.eta[j] + wave.vel[j] * dt, -4.5, 4.5);
+          energy = Math.max(energy, Math.abs(wave.eta[j]), Math.abs(wave.vel[j]) * 0.05);
+        }
+        if (energy > 0.02) active = true;
+      }
+      for (let i = 0; i < wobble.length; i += 1) {
+        if (wobble[i] > 0) {
+          wobble[i] = Math.max(0, wobble[i] - dt);
+          active = true;
+        }
+      }
+      if (motes.length) {
+        stepMotes(dt);
+        active = true;
+      }
+      return active;
+    }
+
+    function frame(now) {
+      raf = 0;
+      const dt = lastFrame ? Math.min(0.033, (now - lastFrame) / 1000) : 0.016;
+      lastFrame = now;
+      const active = step(dt);
+      draw(now);
+      if (active) raf = window.requestAnimationFrame(frame);
+      else lastFrame = 0;
+    }
+
+    function startLoop() {
+      if (!raf && ctx) raf = window.requestAnimationFrame(frame);
     }
 
     function chooseTube(index) {
@@ -1822,14 +2624,14 @@
           return;
         }
         selected = index;
-        render([]);
+        render();
         coachEvent('water', 'select');
         status('Now choose a tube with room on top.', 2600);
         return;
       }
       if (selected === index) {
         selected = -1;
-        render([]);
+        render();
         status('Selection cleared.', 1400);
         return;
       }
@@ -1840,61 +2642,19 @@
       }
       const sourceIndex = selected;
       const colorIndex = tubes[sourceIndex][tubes[sourceIndex].length - 1];
-      const pouredColor = colorOf(colorIndex);
-      history.push({ tubes: cloneTubes(tubes), moves: moves });
       const source = tubes[sourceIndex];
       const destination = tubes[index];
-      const destinationBefore = destination.length;
+      const sourceBefore = source.slice();
+      const destinationBefore = destination.slice();
+      history.push({ tubes: cloneTubes(tubes), moves: moves });
       destination.push.apply(destination, source.splice(source.length - amount, amount));
       moves += 1;
       selected = -1;
       solved = isSorted(tubes);
       coachEvent('water', 'pour', { moves: moves });
       saveState();
-      render([sourceIndex, index]);
-      const sourceEl = tubesEl.querySelector('[data-index="' + sourceIndex + '"]');
-      const targetEl = tubesEl.querySelector('[data-index="' + index + '"]');
-      const sourceGlass = sourceEl ? sourceEl.querySelector('.water-glass') : null;
-      const sourceGeometry = cachedTubeGeometry(sourceIndex);
-      const targetGeometry = cachedTubeGeometry(index);
-      const pourMs = amount === 1 ? 360 : Math.min(1000, 340 + amount * 170);
-      let drain = null;
-      if (sourceEl) {
-        sourceEl.style.setProperty('--pour-ms', pourMs + 'ms');
-        if (sourceGlass) {
-          const remainingTop = tubes[sourceIndex].length
-            ? colorOf(tubes[sourceIndex][tubes[sourceIndex].length - 1])
-            : null;
-          drain = document.createElement('span');
-          drain.className = 'water-drain';
-          drain.style.setProperty('--drain', pouredColor.hex);
-          drain.style.setProperty('--drain-deep', pouredColor.deep);
-          drain.style.setProperty('--poured', String(amount));
-          drain.style.setProperty('--fill', String(tubes[sourceIndex].length));
-          if (remainingTop) drain.style.setProperty('--drain-below', remainingTop.hex);
-          sourceGlass.insertBefore(drain, sourceGlass.querySelector('.water-shine'));
-        }
-        sourceEl.classList.add('is-pouring');
-      }
-      if (targetEl) {
-        targetEl.style.setProperty('--before-fill', String(destinationBefore));
-        targetEl.style.setProperty('--pour-ms', pourMs + 'ms');
-        targetEl.classList.add('is-receiving');
-      }
-      const sourceRect = sourceGeometry ? sourceGeometry.tube : null;
-      const targetRect = targetGeometry ? targetGeometry.tube : null;
-      if (sourceEl && sourceRect && targetRect) {
-        sourceEl.style.setProperty('--pour-tilt',
-          (targetRect.left + targetRect.width / 2 >= sourceRect.left + sourceRect.width / 2 ? 6 : -6) + 'deg');
-      }
-      pourStream(sourceIndex, index, pouredColor, sourceGeometry, targetGeometry, amount, pourMs);
-      busy = true;
-      window.setTimeout(function () {
-        busy = false;
-        if (sourceEl) sourceEl.classList.remove('is-pouring');
-        if (targetEl) targetEl.classList.remove('is-receiving');
-        if (drain) drain.remove();
-      }, pourMs + 50);
+      startPour(sourceIndex, index, colorIndex, amount, sourceBefore, destinationBefore);
+      render();
       if (solved) {
         if (window.MergeCoach) window.MergeCoach.complete('water');
         if (dailyActive && window.SixfoldDaily) window.SixfoldDaily.complete('water', null, dailyDate);
@@ -1917,6 +2677,7 @@
 
     function loadLevel(index, message) {
       cancelAutoNext();
+      cancelPour();
       level = ((index % LEVELS.length) + LEVELS.length) % LEVELS.length;
       tubes = cloneTubes(LEVELS[level].tubes);
       moves = 0;
@@ -1932,6 +2693,7 @@
     }
 
     function restore() {
+      cancelPour();
       const saved = load(STATE_KEY, null);
       const savedLevel = saved && Number.isInteger(saved.level) ? LEVELS[saved.level] : null;
       if (savedLevel && Array.isArray(saved.tubes) &&
@@ -1961,6 +2723,7 @@
         status('Nothing to undo yet.', 1700);
         return;
       }
+      cancelPour();
       const previous = history.pop();
       tubes = cloneTubes(previous.tubes);
       moves = previous.moves;
@@ -2045,13 +2808,19 @@
       if (current !== 'water') return;
       render();
     });
-    window.addEventListener('resize', function () {
+    // The glass outline is painted, so a contrast change has to repaint it.
+    window.addEventListener('sixfold:settings', function () {
+      if (current !== 'water') return;
       render();
-      window.requestAnimationFrame(measureTubeGeometry);
+    });
+    window.addEventListener('resize', function () {
+      if (current !== 'water') return;
+      render();
     });
 
     function startDaily(seed, dateKey) {
       if (!window.SixfoldDaily) return;
+      cancelPour();
       dailyActive = true;
       dailyDate = dateKey || '';
       const day = Number(String(dateKey).slice(-2)) || 1;
@@ -2080,12 +2849,12 @@
       title: title,
       activate: function () {
         render();
-        window.requestAnimationFrame(measureTubeGeometry);
         if (solved) scheduleAutoNext(nextBtn, nextLevel);
         else cancelAutoNext();
       },
       deactivate: function () {
         cancelAutoNext();
+        cancelPour();
         if (dailyActive) endDaily();
         else saveState();
       },
@@ -2651,19 +3420,22 @@
     const SCORES = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66];
 
     /* The canonical eleven-fruit chain. Radii rise with the rank so the
-       physics naturally makes larger fruit take more space. */
+       physics naturally makes larger fruit take more space. The tones are
+       sampled from the fruit themselves instead of one shared ramp: cherry
+       and strawberry split into crimson and vermilion, grapes keep their
+       bloom, and the melon is a cantaloupe rather than another green ball. */
     const FRUITS = [
-      { name: 'Cherry', value: 2, color: '#ca4b55', light: '#f0918d', deep: '#872a35', r: 13 },
-      { name: 'Strawberry', value: 4, color: '#d9565c', light: '#f4a09b', deep: '#962a38', r: 16 },
-      { name: 'Grapes', value: 8, color: '#8e63b2', light: '#cba7e1', deep: '#5c397a', r: 20 },
-      { name: 'Dekopon', value: 16, color: '#e58a35', light: '#f5be69', deep: '#a55418', r: 24 },
-      { name: 'Persimmon', value: 32, color: '#e07b2c', light: '#f5ad5b', deep: '#a54b13', r: 29 },
-      { name: 'Apple', value: 64, color: '#c64d43', light: '#ee8e78', deep: '#842c2d', r: 34 },
-      { name: 'Pear', value: 128, color: '#9cac47', light: '#d4de87', deep: '#627326', r: 40 },
-      { name: 'Peach', value: 256, color: '#e58c80', light: '#f7bdae', deep: '#a65350', r: 46 },
-      { name: 'Pineapple', value: 512, color: '#d6a62d', light: '#f1d064', deep: '#966b1c', r: 52 },
-      { name: 'Melon', value: 1024, color: '#8fae5b', light: '#d0e19f', deep: '#5a7533', r: 58 },
-      { name: 'Watermelon', value: 2048, color: '#408454', light: '#7db78b', deep: '#215b38', r: 65 }
+      { name: 'Cherry', value: 2, color: '#a8122b', light: '#e35a63', deep: '#4d0714', r: 13 },
+      { name: 'Strawberry', value: 4, color: '#bf2434', light: '#f06a5f', deep: '#5c0c17', r: 16 },
+      { name: 'Grapes', value: 8, color: '#5f3472', light: '#a97cc1', deep: '#2e1739', r: 20 },
+      { name: 'Dekopon', value: 16, color: '#dd7a1e', light: '#f8b949', deep: '#8c3c07', r: 24 },
+      { name: 'Persimmon', value: 32, color: '#d65f17', light: '#f2a04c', deep: '#7d3305', r: 29 },
+      { name: 'Apple', value: 64, color: '#b02a29', light: '#e87a60', deep: '#5c1012', r: 34 },
+      { name: 'Pear', value: 128, color: '#a1ac3b', light: '#d6dd7b', deep: '#5b6621', r: 40 },
+      { name: 'Peach', value: 256, color: '#df8670', light: '#f8c4a9', deep: '#9a4738', r: 46 },
+      { name: 'Pineapple', value: 512, color: '#c78c1c', light: '#e9c456', deep: '#7a510c', r: 52 },
+      { name: 'Melon', value: 1024, color: '#ad9757', light: '#dbca95', deep: '#6a5b30', r: 58 },
+      { name: 'Watermelon', value: 2048, color: '#2e6c3a', light: '#719f72', deep: '#12331f', r: 65 }
     ];
 
     // Number Merge keeps the same physics and chain, but every piece is a
@@ -3247,48 +4019,678 @@
       ctx.restore();
     }
 
-    function drawLeaf(x, y, r, flip) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(flip ? 0.55 : -0.55);
+    /* ---------- fruit paint ----------
+       A sprite is painted once per size and then drawn as an image, so the art
+       can afford real modeling: a light side, a shadow that wraps the lower
+       right, bounce along the rim and one small specular catch. Each fruit
+       owns its silhouette and its skin sits inside that clip, so a strawberry
+       seed or a watermelon stripe follows the fruit rather than a bounding
+       circle. */
+
+    // A deterministic scatter keeps every rebuild of a sprite identical to the
+    // one the reader saw before a resize.
+    function scatter(seed) {
+      let state = seed % 2147483647;
+      if (state <= 0) state += 2147483646;
+      return function () {
+        state = (state * 16807) % 2147483647;
+        return (state - 1) / 2147483646;
+      };
+    }
+
+    function fruitBody(tier, r) {
       ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.34, r * 0.13, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#5d8d4f';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.16)';
-      ctx.lineWidth = 0.8;
+      if (tier === 1) {
+        // Strawberry: broad shoulders, a soft waist and a pointed tip.
+        ctx.moveTo(0, r * 0.97);
+        ctx.bezierCurveTo(-r * 0.48, r * 0.78, -r * 0.9, r * 0.36, -r * 0.88, -r * 0.08);
+        ctx.bezierCurveTo(-r * 0.86, -r * 0.54, -r * 0.42, -r * 0.8, 0, -r * 0.78);
+        ctx.bezierCurveTo(r * 0.42, -r * 0.8, r * 0.86, -r * 0.54, r * 0.88, -r * 0.08);
+        ctx.bezierCurveTo(r * 0.9, r * 0.36, r * 0.48, r * 0.78, 0, r * 0.97);
+      } else if (tier === 3) {
+        // Dekopon: a wide mandarin with the small neck that names it.
+        ctx.ellipse(0, r * 0.03, r * 0.96, r * 0.9, 0, 0, Math.PI * 2);
+      } else if (tier === 4) {
+        // Persimmon: squat, with a broad shoulder under the calyx.
+        ctx.ellipse(0, r * 0.04, r * 0.94, r * 0.82, 0, 0, Math.PI * 2);
+      } else if (tier === 5) {
+        // Apple: two shoulders around the stem well, narrowing at the base.
+        ctx.moveTo(0, -r * 0.5);
+        ctx.bezierCurveTo(r * 0.3, -r * 0.88, r * 0.82, -r * 0.7, r * 0.88, -r * 0.12);
+        ctx.bezierCurveTo(r * 0.94, r * 0.46, r * 0.5, r * 0.9, 0, r * 0.9);
+        ctx.bezierCurveTo(-r * 0.5, r * 0.9, -r * 0.94, r * 0.46, -r * 0.88, -r * 0.12);
+        ctx.bezierCurveTo(-r * 0.82, -r * 0.7, -r * 0.3, -r * 0.88, 0, -r * 0.5);
+      } else if (tier === 6) {
+        // Pear: a narrow neck over a wide, low body.
+        ctx.moveTo(0, r * 0.96);
+        ctx.bezierCurveTo(-r * 0.6, r * 0.94, -r * 0.9, r * 0.5, -r * 0.74, r * 0.06);
+        ctx.bezierCurveTo(-r * 0.62, -r * 0.26, -r * 0.36, -r * 0.42, -r * 0.3, -r * 0.72);
+        ctx.bezierCurveTo(-r * 0.26, -r * 0.96, r * 0.26, -r * 0.96, r * 0.3, -r * 0.72);
+        ctx.bezierCurveTo(r * 0.36, -r * 0.42, r * 0.62, -r * 0.26, r * 0.74, r * 0.06);
+        ctx.bezierCurveTo(r * 0.9, r * 0.5, r * 0.6, r * 0.94, 0, r * 0.96);
+      } else if (tier === 7) {
+        // Peach: a rounded heart, a little broader than it is tall.
+        ctx.moveTo(0, -r * 0.84);
+        ctx.bezierCurveTo(r * 0.5, -r * 0.9, r * 0.9, -r * 0.42, r * 0.88, r * 0.1);
+        ctx.bezierCurveTo(r * 0.86, r * 0.68, r * 0.42, r * 0.94, 0, r * 0.94);
+        ctx.bezierCurveTo(-r * 0.42, r * 0.94, -r * 0.86, r * 0.68, -r * 0.88, r * 0.1);
+        ctx.bezierCurveTo(-r * 0.9, -r * 0.42, -r * 0.5, -r * 0.9, 0, -r * 0.84);
+      } else if (tier === 8) {
+        // Pineapple: a tall barrel, a little fuller below the crown.
+        ctx.ellipse(0, r * 0.1, r * 0.76, r * 0.9, 0, 0, Math.PI * 2);
+      } else {
+        // Melon and watermelon are the true spheres of the chain.
+        ctx.arc(0, 0, r * 0.98, 0, Math.PI * 2);
+      }
+      ctx.closePath();
+    }
+
+    function paintStem(path, width) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(79, 55, 26, 0.95)';
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      path();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(184, 146, 88, 0.5)';
+      ctx.lineWidth = Math.max(0.5, width * 0.34);
       ctx.stroke();
       ctx.restore();
     }
 
-    function drawFace(r, tier) {
-      if (r < 16) return;
-      const eye = Math.max(1.2, r * 0.052);
-      const eyeY = -r * 0.08;
-      const eyeX = r * 0.22;
-      ctx.fillStyle = 'rgba(47, 35, 28, 0.72)';
+    function paintLeaf(x, y, size, angle, colors) {
+      const tones = colors || ['#94b56e', '#628b46', '#3c602c'];
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      const sheen = ctx.createLinearGradient(0, 0, size, 0);
+      sheen.addColorStop(0, tones[0]);
+      sheen.addColorStop(0.55, tones[1]);
+      sheen.addColorStop(1, tones[2]);
       ctx.beginPath();
-      ctx.arc(-eyeX, eyeY, eye, 0, Math.PI * 2);
-      ctx.arc(eyeX, eyeY, eye, 0, Math.PI * 2);
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(size * 0.44, -size * 0.43, size, -size * 0.05);
+      ctx.quadraticCurveTo(size * 0.42, size * 0.37, 0, 0);
+      ctx.fillStyle = sheen;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(47, 35, 28, 0.55)';
-      ctx.lineWidth = Math.max(1, r * 0.035);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, r * 0.13, r * 0.1, 0.2, Math.PI - 0.2);
+      ctx.strokeStyle = 'rgba(39, 62, 27, 0.34)';
+      ctx.lineWidth = Math.max(0.6, size * 0.03);
       ctx.stroke();
-      if (tier >= 8) {
-        ctx.fillStyle = 'rgba(255, 214, 190, 0.45)';
-        ctx.beginPath();
-        ctx.ellipse(-r * 0.33, r * 0.2, r * 0.1, r * 0.045, 0, 0, Math.PI * 2);
-        ctx.ellipse(r * 0.33, r * 0.2, r * 0.1, r * 0.045, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.beginPath();
+      ctx.moveTo(size * 0.07, -size * 0.02);
+      ctx.quadraticCurveTo(size * 0.5, -size * 0.06, size * 0.94, -size * 0.04);
+      ctx.strokeStyle = 'rgba(232, 248, 204, 0.38)';
+      ctx.lineWidth = Math.max(0.45, size * 0.022);
+      ctx.stroke();
+      ctx.restore();
     }
 
-    /* A numbered tile: light face, a ring in the chain colour and dark ink.
-       Keeping the ink dark on a pale face holds contrast on every tier and in
-       both themes, unlike white digits on amber or lime. */
+    function paintContact(r) {
+      const width = 0.86;
+      ctx.save();
+      ctx.translate(0, r * 0.9);
+      ctx.scale(1, 0.3);
+      const shade = ctx.createRadialGradient(0, 0, r * 0.06, 0, 0, r * width);
+      shade.addColorStop(0, 'rgba(48, 31, 14, 0.3)');
+      shade.addColorStop(0.55, 'rgba(48, 31, 14, 0.13)');
+      shade.addColorStop(1, 'rgba(48, 31, 14, 0)');
+      ctx.beginPath();
+      ctx.arc(0, 0, r * width, 0, Math.PI * 2);
+      ctx.fillStyle = shade;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function bodyPaint(def, r) {
+      const body = ctx.createLinearGradient(-r * 0.72, -r * 0.92, r * 0.86, r * 0.96);
+      body.addColorStop(0, def.light);
+      body.addColorStop(0.38, def.color);
+      body.addColorStop(1, def.deep);
+      return body;
+    }
+
+    // Assumes the body path is current. The falloff, bounce and two highlights
+    // are what turn a flat silhouette into a volume; all of it is painted once.
+    function paintVolume(r) {
+      ctx.save();
+      ctx.clip();
+
+      const falloff = ctx.createLinearGradient(-r * 0.3, -r * 0.5, r * 0.92, r * 0.98);
+      falloff.addColorStop(0, 'rgba(36, 15, 6, 0)');
+      falloff.addColorStop(0.48, 'rgba(36, 15, 6, 0.08)');
+      falloff.addColorStop(1, 'rgba(36, 15, 6, 0.4)');
+      ctx.fillStyle = falloff;
+      ctx.fillRect(-r * 1.6, -r * 1.6, r * 3.2, r * 3.2);
+
+      const bounce = ctx.createLinearGradient(r * 0.05, r * 0.1, r * 0.95, r * 0.98);
+      bounce.addColorStop(0, 'rgba(255, 244, 216, 0)');
+      bounce.addColorStop(0.62, 'rgba(255, 244, 216, 0.04)');
+      bounce.addColorStop(1, 'rgba(255, 244, 216, 0.34)');
+      ctx.fillStyle = bounce;
+      ctx.fillRect(-r * 1.6, -r * 1.6, r * 3.2, r * 3.2);
+
+      const soft = ctx.createRadialGradient(-r * 0.36, -r * 0.44, r * 0.04, -r * 0.3, -r * 0.38, r * 0.72);
+      soft.addColorStop(0, 'rgba(255, 253, 242, 0.5)');
+      soft.addColorStop(0.36, 'rgba(255, 253, 242, 0.13)');
+      soft.addColorStop(1, 'rgba(255, 253, 242, 0)');
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.38, -r * 0.46, r * 0.42, r * 0.3, -0.55, 0, Math.PI * 2);
+      ctx.fillStyle = soft;
+      ctx.fill();
+
+      const catchLight = ctx.createRadialGradient(-r * 0.52, -r * 0.56, 0, -r * 0.52, -r * 0.56, r * 0.13);
+      catchLight.addColorStop(0, 'rgba(255, 255, 250, 0.9)');
+      catchLight.addColorStop(0.55, 'rgba(255, 255, 250, 0.34)');
+      catchLight.addColorStop(1, 'rgba(255, 255, 250, 0)');
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.52, -r * 0.56, r * 0.11, r * 0.065, -0.6, 0, Math.PI * 2);
+      ctx.fillStyle = catchLight;
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function paintBody(def, r, tier) {
+      fruitBody(tier, r);
+      ctx.fillStyle = bodyPaint(def, r);
+      ctx.fill();
+      paintVolume(r);
+      fruitBody(tier, r);
+      ctx.strokeStyle = 'rgba(49, 27, 10, 0.16)';
+      ctx.lineWidth = Math.max(0.7, r * 0.016);
+      ctx.stroke();
+    }
+
+    function clippedTo(tier, r, paint) {
+      ctx.save();
+      fruitBody(tier, r);
+      ctx.clip();
+      paint();
+      ctx.restore();
+    }
+
+    function paintCherries(def, r) {
+      const left = { x: -r * 0.4, y: r * 0.26, size: r * 0.54 };
+      const right = { x: r * 0.44, y: r * 0.2, size: r * 0.48 };
+
+      function contact(cx, cy, size) {
+        ctx.save();
+        ctx.translate(cx, cy + size * 0.92);
+        ctx.scale(1, 0.3);
+        const shade = ctx.createRadialGradient(0, 0, size * 0.05, 0, 0, size * 0.9);
+        shade.addColorStop(0, 'rgba(48, 31, 14, 0.24)');
+        shade.addColorStop(1, 'rgba(48, 31, 14, 0)');
+        ctx.beginPath();
+        ctx.arc(0, 0, size * 0.9, 0, Math.PI * 2);
+        ctx.fillStyle = shade;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function cherry(cx, cy, size) {
+        const body = ctx.createRadialGradient(cx - size * 0.36, cy - size * 0.42, size * 0.05, cx, cy, size * 1.02);
+        body.addColorStop(0, def.light);
+        body.addColorStop(0.46, def.color);
+        body.addColorStop(1, def.deep);
+        ctx.beginPath();
+        ctx.arc(cx, cy, size, 0, Math.PI * 2);
+        ctx.fillStyle = body;
+        ctx.fill();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, size, 0, Math.PI * 2);
+        ctx.clip();
+        const falloff = ctx.createLinearGradient(cx - size * 0.4, cy - size * 0.4, cx + size * 0.9, cy + size * 0.9);
+        falloff.addColorStop(0, 'rgba(36, 15, 6, 0)');
+        falloff.addColorStop(0.55, 'rgba(36, 15, 6, 0.08)');
+        falloff.addColorStop(1, 'rgba(36, 15, 6, 0.38)');
+        ctx.fillStyle = falloff;
+        ctx.fillRect(cx - size * 1.2, cy - size * 1.2, size * 2.4, size * 2.4);
+
+        const bounce = ctx.createLinearGradient(cx, cy, cx + size * 0.95, cy + size * 0.95);
+        bounce.addColorStop(0, 'rgba(255, 244, 216, 0)');
+        bounce.addColorStop(0.62, 'rgba(255, 244, 216, 0.05)');
+        bounce.addColorStop(1, 'rgba(255, 244, 216, 0.3)');
+        ctx.fillStyle = bounce;
+        ctx.fillRect(cx - size * 1.2, cy - size * 1.2, size * 2.4, size * 2.4);
+
+        const gloss = ctx.createRadialGradient(cx - size * 0.38, cy - size * 0.44, 0, cx - size * 0.38, cy - size * 0.44, size * 0.4);
+        gloss.addColorStop(0, 'rgba(255, 255, 248, 0.85)');
+        gloss.addColorStop(0.4, 'rgba(255, 255, 248, 0.16)');
+        gloss.addColorStop(1, 'rgba(255, 255, 248, 0)');
+        ctx.beginPath();
+        ctx.ellipse(cx - size * 0.38, cy - size * 0.44, size * 0.22, size * 0.15, -0.55, 0, Math.PI * 2);
+        ctx.fillStyle = gloss;
+        ctx.fill();
+        ctx.restore();
+
+        // The stem well sits in a shallow dimple at the top of the fruit.
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - size * 0.72, size * 0.26, size * 0.1, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(62, 8, 17, 0.32)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(49, 27, 10, 0.18)';
+        ctx.lineWidth = Math.max(0.6, size * 0.03);
+        ctx.beginPath();
+        ctx.arc(cx, cy, size, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      contact(left.x, left.y, left.size);
+      contact(right.x, right.y, right.size);
+
+      paintStem(function () {
+        ctx.moveTo(left.x, left.y - left.size * 0.66);
+        ctx.quadraticCurveTo(left.x + r * 0.24, -r * 0.92, r * 0.14, -r * 1.02);
+      }, Math.max(1.2, r * 0.068));
+      paintStem(function () {
+        ctx.moveTo(right.x, right.y - right.size * 0.66);
+        ctx.quadraticCurveTo(right.x - r * 0.02, -r * 0.88, r * 0.14, -r * 1.02);
+      }, Math.max(1.1, r * 0.06));
+      paintLeaf(r * 0.16, -r * 1.02, r * 0.46, -0.5);
+
+      cherry(right.x, right.y, right.size);
+      cherry(left.x, left.y, left.size);
+    }
+
+    function paintStrawberrySkin(r) {
+      clippedTo(1, r, function () {
+        const rows = [-0.56, -0.34, -0.12, 0.1, 0.32, 0.54, 0.74];
+        rows.forEach(function (row, rowIndex) {
+          const count = rowIndex < 2 ? 3 : 4;
+          for (let i = 0; i < count; i += 1) {
+            const spread = 1.42 - Math.abs(row) * 0.5;
+            const x = ((i + 0.5) / count - 0.5) * r * spread + (rowIndex % 2 ? r * 0.05 : 0);
+            const y = row * r;
+            ctx.beginPath();
+            ctx.ellipse(x, y, r * 0.048, r * 0.07, 0.14, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(89, 11, 20, 0.35)';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(x, y - r * 0.012, r * 0.032, r * 0.05, 0.14, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 232, 178, 0.9)';
+            ctx.fill();
+          }
+        });
+      });
+
+      // The calyx is the leafy star at the shoulder, with a short stem nub.
+      for (let i = 0; i < 6; i += 1) {
+        paintLeaf(0, -r * 0.74, r * 0.44, (i / 6) * Math.PI * 2 - Math.PI / 2, ['#8eae62', '#5d7f3d', '#39552a']);
+      }
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.76, r * 0.1, 0, Math.PI * 2);
+      ctx.fillStyle = '#4a6b34';
+      ctx.fill();
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.82);
+        ctx.quadraticCurveTo(r * 0.03, -r * 1.0, r * 0.14, -r * 1.02);
+      }, Math.max(1, r * 0.055));
+    }
+
+    function paintGrapes(def, r) {
+      ctx.save();
+      ctx.translate(0, r * 0.02);
+      ctx.scale(1, 0.3);
+      const contact = ctx.createRadialGradient(0, r * 0.95, r * 0.1, 0, r * 0.95, r * 0.95);
+      contact.addColorStop(0, 'rgba(48, 31, 14, 0.26)');
+      contact.addColorStop(1, 'rgba(48, 31, 14, 0)');
+      ctx.beginPath();
+      ctx.arc(0, r * 0.95, r * 0.95, 0, Math.PI * 2);
+      ctx.fillStyle = contact;
+      ctx.fill();
+      ctx.restore();
+
+      // A dark mass behind the bunch closes the gaps without changing its
+      // silhouette; the grapes then read as one cluster, not loose beads.
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.06, r * 0.66, r * 0.76, 0, 0, Math.PI * 2);
+      ctx.fillStyle = def.deep;
+      ctx.fill();
+
+      const grapes = [
+        [-0.24, -0.58], [0.2, -0.56],
+        [-0.46, -0.32], [-0.02, -0.32], [0.44, -0.3],
+        [-0.54, -0.02], [-0.18, -0.02], [0.18, -0.02], [0.52, 0.02],
+        [-0.4, 0.28], [-0.04, 0.3], [0.34, 0.28],
+        [-0.2, 0.56], [0.16, 0.56],
+        [0, 0.8]
+      ];
+      grapes.forEach(function (grape, index) {
+        const gx = grape[0] * r;
+        const gy = grape[1] * r;
+        const gr = r * (0.235 + (index % 3) * 0.008);
+        const body = ctx.createRadialGradient(gx - gr * 0.4, gy - gr * 0.44, gr * 0.05, gx, gy, gr * 1.02);
+        body.addColorStop(0, def.light);
+        body.addColorStop(0.5, def.color);
+        body.addColorStop(1, def.deep);
+        ctx.beginPath();
+        ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+        ctx.fillStyle = body;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(44, 20, 58, 0.2)';
+        ctx.lineWidth = Math.max(0.5, r * 0.012);
+        ctx.stroke();
+
+        const gloss = ctx.createRadialGradient(gx - gr * 0.36, gy - gr * 0.4, 0, gx - gr * 0.36, gy - gr * 0.4, gr * 0.34);
+        gloss.addColorStop(0, 'rgba(255, 250, 255, 0.72)');
+        gloss.addColorStop(0.45, 'rgba(255, 250, 255, 0.12)');
+        gloss.addColorStop(1, 'rgba(255, 250, 255, 0)');
+        ctx.beginPath();
+        ctx.ellipse(gx - gr * 0.36, gy - gr * 0.42, gr * 0.18, gr * 0.11, -0.6, 0, Math.PI * 2);
+        ctx.fillStyle = gloss;
+        ctx.fill();
+      });
+
+      // A faint bloom, like the dust on a just-picked bunch.
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.12, -r * 0.12, r * 0.62, r * 0.6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(226, 218, 236, 0.07)';
+      ctx.fill();
+
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.52);
+        ctx.quadraticCurveTo(r * 0.06, -r * 0.94, r * 0.3, -r * 0.96);
+      }, Math.max(1.4, r * 0.06));
+      paintLeaf(r * 0.32, -r * 0.94, r * 0.5, -0.3);
+    }
+
+    function paintCitrusSkin(r) {
+      clippedTo(3, r, function () {
+        const rand = scatter(37);
+        for (let i = 0; i < 84; i += 1) {
+          const angle = rand() * Math.PI * 2;
+          const distance = Math.sqrt(rand()) * r * 0.9;
+          const x = Math.cos(angle) * distance;
+          const y = Math.sin(angle) * distance * 0.92;
+          ctx.beginPath();
+          ctx.arc(x, y, r * (0.011 + rand() * 0.015), 0, Math.PI * 2);
+          ctx.fillStyle = rand() > 0.42 ? 'rgba(137, 60, 7, 0.18)' : 'rgba(255, 231, 170, 0.2)';
+          ctx.fill();
+        }
+      });
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.84, r * 0.2, r * 0.07, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(116, 62, 15, 0.55)';
+      ctx.fill();
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.86);
+        ctx.quadraticCurveTo(-r * 0.04, -r * 1.02, r * 0.16, -r * 1.04);
+      }, Math.max(1, r * 0.045));
+      paintLeaf(r * 0.18, -r * 1.03, r * 0.52, -0.25);
+    }
+
+    function paintPersimmonSkin(r) {
+      clippedTo(4, r, function () {
+        ctx.strokeStyle = 'rgba(108, 40, 6, 0.16)';
+        ctx.lineWidth = Math.max(0.7, r * 0.02);
+        for (let i = -1.5; i <= 1.5; i += 1) {
+          ctx.beginPath();
+          ctx.moveTo(i * r * 0.34, -r * 0.62);
+          ctx.quadraticCurveTo(i * r * 0.46, r * 0.05, i * r * 0.3, r * 0.7);
+          ctx.stroke();
+        }
+      });
+      // Four broad sepals and the stem sit in the fruit's flat crown.
+      for (let i = 0; i < 4; i += 1) {
+        paintLeaf(0, -r * 0.64, r * 0.52, -Math.PI / 2 + (i - 1.5) * 0.84, ['#a3a45f', '#767a3e', '#4c5026']);
+      }
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.66, r * 0.13, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(74, 78, 38, 0.9)';
+      ctx.fill();
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.72);
+        ctx.quadraticCurveTo(-r * 0.04, -r * 0.94, r * 0.1, -r * 0.98);
+      }, Math.max(1.2, r * 0.05));
+    }
+
+    function paintAppleSkin(r) {
+      clippedTo(5, r, function () {
+        const well = ctx.createRadialGradient(0, -r * 0.56, 0, 0, -r * 0.5, r * 0.34);
+        well.addColorStop(0, 'rgba(74, 12, 12, 0.42)');
+        well.addColorStop(1, 'rgba(74, 12, 12, 0)');
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.54, r * 0.3, r * 0.16, 0, 0, Math.PI * 2);
+        ctx.fillStyle = well;
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(122, 24, 24, 0.2)';
+        ctx.lineWidth = Math.max(0.7, r * 0.018);
+        for (let i = -2; i <= 2; i += 1) {
+          ctx.beginPath();
+          ctx.moveTo(i * r * 0.26, -r * 0.5);
+          ctx.quadraticCurveTo(i * r * 0.42, r * 0.06, i * r * 0.24, r * 0.62);
+          ctx.stroke();
+        }
+        const rand = scatter(19);
+        for (let i = 0; i < 26; i += 1) {
+          const angle = rand() * Math.PI * 2;
+          const distance = Math.sqrt(rand()) * r * 0.82;
+          ctx.beginPath();
+          ctx.arc(Math.cos(angle) * distance, Math.sin(angle) * distance, r * 0.012, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 222, 186, 0.34)';
+          ctx.fill();
+        }
+      });
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.56);
+        ctx.quadraticCurveTo(-r * 0.04, -r * 0.9, r * 0.14, -r * 0.98);
+      }, Math.max(1.3, r * 0.05));
+      paintLeaf(r * 0.1, -r * 0.92, r * 0.5, -0.42);
+    }
+
+    function paintPearSkin(r) {
+      clippedTo(6, r, function () {
+        const rand = scatter(23);
+        for (let i = 0; i < 58; i += 1) {
+          const angle = rand() * Math.PI * 2;
+          const distance = Math.sqrt(rand()) * r * 0.86;
+          const x = Math.cos(angle) * distance * 0.9;
+          const y = Math.sin(angle) * distance;
+          ctx.beginPath();
+          ctx.arc(x, y, r * (0.012 + rand() * 0.018), 0, Math.PI * 2);
+          ctx.fillStyle = rand() > 0.5 ? 'rgba(95, 104, 32, 0.3)' : 'rgba(240, 241, 174, 0.3)';
+          ctx.fill();
+        }
+        // A soft russet blush on the sun side.
+        const blush = ctx.createRadialGradient(-r * 0.34, -r * 0.2, r * 0.04, -r * 0.3, -r * 0.15, r * 0.6);
+        blush.addColorStop(0, 'rgba(180, 132, 48, 0.14)');
+        blush.addColorStop(1, 'rgba(180, 132, 48, 0)');
+        ctx.fillStyle = blush;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+      });
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.9);
+        ctx.quadraticCurveTo(-r * 0.04, -r * 1.04, r * 0.1, -r * 1.06);
+      }, Math.max(1.2, r * 0.045));
+      paintLeaf(r * 0.06, -r * 0.98, r * 0.46, -0.55);
+    }
+
+    function paintPeachSkin(r) {
+      clippedTo(7, r, function () {
+        // The cleft is a soft valley, darkest just off the centre line.
+        ctx.strokeStyle = 'rgba(126, 45, 34, 0.3)';
+        ctx.lineWidth = Math.max(1, r * 0.026);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.04, -r * 0.74);
+        ctx.bezierCurveTo(r * 0.12, -r * 0.2, r * 0.02, r * 0.4, -r * 0.06, r * 0.8);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 220, 200, 0.22)';
+        ctx.lineWidth = Math.max(0.6, r * 0.014);
+        ctx.beginPath();
+        ctx.moveTo(r * 0.02, -r * 0.72);
+        ctx.bezierCurveTo(r * 0.18, -r * 0.18, r * 0.08, r * 0.42, 0, r * 0.78);
+        ctx.stroke();
+
+        // Peach skin is matte; a light dusting kills the last plastic sheen.
+        ctx.fillStyle = 'rgba(255, 229, 210, 0.1)';
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        const rand = scatter(29);
+        for (let i = 0; i < 40; i += 1) {
+          const angle = rand() * Math.PI * 2;
+          const distance = Math.sqrt(rand()) * r * 0.8;
+          ctx.beginPath();
+          ctx.arc(Math.cos(angle) * distance, Math.sin(angle) * distance, r * 0.011, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 236, 218, 0.28)';
+          ctx.fill();
+        }
+      });
+      paintLeaf(-r * 0.06, -r * 0.8, r * 0.5, -0.9);
+    }
+
+    function paintPineappleSkin(r) {
+      clippedTo(8, r, function () {
+        ctx.strokeStyle = 'rgba(103, 65, 9, 0.34)';
+        ctx.lineWidth = Math.max(0.7, r * 0.016);
+        for (let i = -3; i <= 3; i += 1) {
+          ctx.beginPath();
+          ctx.moveTo(i * r * 0.34 - r * 0.9, -r * 0.95);
+          ctx.quadraticCurveTo(i * r * 0.28, 0, i * r * 0.34 + r * 0.9, r * 1.0);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(i * r * 0.34 + r * 0.9, -r * 0.95);
+          ctx.quadraticCurveTo(i * r * 0.28, 0, i * r * 0.34 - r * 0.9, r * 1.0);
+          ctx.stroke();
+        }
+        // Each diamond carries a small dry eye, which is what makes the
+        // rind read as a pineapple rather than a textured ball.
+        for (let row = -3; row <= 3; row += 1) {
+          for (let col = -2; col <= 2; col += 1) {
+            const x = col * r * 0.34 + (row % 2 ? r * 0.17 : 0);
+            const y = row * r * 0.3 + r * 0.06;
+            if (Math.abs(x) > r * 0.62) continue;
+            ctx.beginPath();
+            ctx.moveTo(x, y - r * 0.05);
+            ctx.lineTo(x + r * 0.05, y + r * 0.04);
+            ctx.lineTo(x, y + r * 0.07);
+            ctx.lineTo(x - r * 0.05, y + r * 0.04);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(103, 63, 8, 0.5)';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x - r * 0.01, y - r * 0.005, r * 0.014, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(240, 208, 122, 0.55)';
+            ctx.fill();
+          }
+        }
+      });
+
+      // The crown is a fan of stiff, pointed leaves.
+      for (let i = 0; i < 9; i += 1) {
+        const angle = -Math.PI / 2 + (i - 4) * 0.24;
+        const size = r * (i === 4 ? 0.56 : 0.46 - Math.abs(i - 4) * 0.02);
+        paintLeaf(0, -r * 0.72, size, angle, ['#8fb163', '#5b813c', '#345524']);
+      }
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.76, r * 0.26, r * 0.1, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(96, 68, 20, 0.55)';
+      ctx.fill();
+    }
+
+    function paintMelonSkin(r) {
+      clippedTo(9, r, function () {
+        const rand = scatter(41);
+        // Cantaloupe netting is a web of short raised cords. Many small arcs
+        // at mixed angles read as a rind; a few long curves read as string
+        // wrapped around a ball, which is the wrong fruit.
+        for (let i = 0; i < 36; i += 1) {
+          const angle = rand() * Math.PI * 2;
+          const distance = Math.sqrt(rand()) * r * 0.84;
+          const cx = Math.cos(angle) * distance;
+          const cy = Math.sin(angle) * distance * 0.94;
+          const length = r * (0.16 + rand() * 0.22);
+          const tilt = rand() * Math.PI;
+          const bow = (rand() - 0.5) * length * 0.6;
+          const x1 = cx - Math.cos(tilt) * length * 0.5;
+          const y1 = cy - Math.sin(tilt) * length * 0.5;
+          const x2 = cx + Math.cos(tilt) * length * 0.5;
+          const y2 = cy + Math.sin(tilt) * length * 0.5;
+          const mx = cx - Math.sin(tilt) * bow;
+          const my = cy + Math.cos(tilt) * bow;
+
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.quadraticCurveTo(mx, my, x2, y2);
+          ctx.strokeStyle = 'rgba(80, 66, 28, 0.26)';
+          ctx.lineWidth = Math.max(1.4, r * 0.028);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x1 - r * 0.008, y1 - r * 0.008);
+          ctx.quadraticCurveTo(mx - r * 0.008, my - r * 0.008, x2 - r * 0.008, y2 - r * 0.008);
+          ctx.strokeStyle = 'rgba(240, 230, 194, 0.55)';
+          ctx.lineWidth = Math.max(0.7, r * 0.013);
+          ctx.stroke();
+        }
+
+        // A handful of cords cross the whole face so the web connects.
+        for (let i = 0; i < 5; i += 1) {
+          const y = (rand() - 0.5) * r * 1.3;
+          const bow = (rand() - 0.5) * r * 0.4;
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.92, y);
+          ctx.quadraticCurveTo(0, y + bow, r * 0.92, y + bow * 0.2);
+          ctx.strokeStyle = 'rgba(80, 66, 28, 0.22)';
+          ctx.lineWidth = Math.max(1.2, r * 0.024);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.9, y - r * 0.01);
+          ctx.quadraticCurveTo(0, y + bow - r * 0.01, r * 0.9, y + bow * 0.2 - r * 0.01);
+          ctx.strokeStyle = 'rgba(240, 230, 194, 0.46)';
+          ctx.lineWidth = Math.max(0.6, r * 0.011);
+          ctx.stroke();
+        }
+
+        const field = ctx.createRadialGradient(0, r * 0.48, r * 0.05, 0, r * 0.4, r * 0.6);
+        field.addColorStop(0, 'rgba(226, 206, 128, 0.3)');
+        field.addColorStop(1, 'rgba(226, 206, 128, 0)');
+        ctx.fillStyle = field;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+      });
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.92, r * 0.16, r * 0.06, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(96, 78, 30, 0.55)';
+      ctx.fill();
+      paintStem(function () {
+        ctx.moveTo(0, -r * 0.94);
+        ctx.quadraticCurveTo(-r * 0.02, -r * 1.04, r * 0.12, -r * 1.05);
+      }, Math.max(1, r * 0.04));
+    }
+
+    function paintWatermelonSkin(r) {
+      clippedTo(10, r, function () {
+        const stripes = [-3, -2, -1, 0, 1, 2, 3];
+        stripes.forEach(function (band, index) {
+          const base = band * r * 0.27;
+          ctx.beginPath();
+          ctx.moveTo(base * 0.55, -r * 1.02);
+          ctx.bezierCurveTo(base + r * 0.16, -r * 0.35, base - r * 0.16, r * 0.35, base * 0.55, r * 1.02);
+          ctx.lineWidth = r * (index % 2 ? 0.13 : 0.17);
+          ctx.strokeStyle = 'rgba(9, 45, 24, 0.7)';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(base * 0.55 + r * 0.03, -r * 0.98);
+          ctx.bezierCurveTo(base + r * 0.19, -r * 0.35, base - r * 0.13, r * 0.35, base * 0.55 + r * 0.03, r * 0.98);
+          ctx.lineWidth = Math.max(0.7, r * 0.018);
+          ctx.strokeStyle = 'rgba(150, 190, 130, 0.22)';
+          ctx.stroke();
+        });
+        const field = ctx.createRadialGradient(r * 0.16, r * 0.5, r * 0.05, r * 0.16, r * 0.46, r * 0.5);
+        field.addColorStop(0, 'rgba(226, 210, 128, 0.28)');
+        field.addColorStop(1, 'rgba(226, 210, 128, 0)');
+        ctx.fillStyle = field;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+      });
+      paintStem(function () {
+        ctx.moveTo(0.02 * r, -r * 0.94);
+        ctx.bezierCurveTo(-r * 0.12, -r * 1.14, r * 0.3, -r * 1.3, r * 0.34, -r * 1.1);
+      }, Math.max(1.3, r * 0.045));
+      paintLeaf(r * 0.3, -r * 1.08, r * 0.4, -0.2);
+    }
+
     function paintNumber(fruit) {
       const def = FRUITS[fruit.tier];
       const r = fruit.r;
@@ -3325,245 +4727,30 @@
     function paintFruit(fruit) {
       const def = FRUITS[fruit.tier];
       const r = fruit.r;
+      const tier = fruit.tier;
       ctx.save();
       ctx.translate(fruit.x, fruit.y);
       ctx.rotate(fruit.angle || 0);
 
-      ctx.beginPath();
-      ctx.ellipse(0, r * 0.86, r * 0.78, r * 0.16, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(60, 42, 24, 0.12)';
-      ctx.fill();
-
-      const gradient = ctx.createRadialGradient(-r * 0.38, -r * 0.44, r * 0.08, 0, 0, r * 1.08);
-      gradient.addColorStop(0, def.light);
-      gradient.addColorStop(0.56, def.color);
-      gradient.addColorStop(1, def.deep);
-
-      ctx.beginPath();
-      if (fruit.tier === 1) {
-        ctx.moveTo(0, -r * 0.92);
-        ctx.bezierCurveTo(r * 0.92, -r * 0.8, r * 0.86, r * 0.63, 0, r * 0.88);
-        ctx.bezierCurveTo(-r * 0.86, r * 0.63, -r * 0.92, -r * 0.8, 0, -r * 0.92);
-      } else if (fruit.tier === 5) {
-        ctx.moveTo(0, -r * 0.94);
-        ctx.bezierCurveTo(r * 0.76, -r * 0.8, r * 0.98, -r * 0.02, r * 0.78, r * 0.45);
-        ctx.bezierCurveTo(r * 0.58, r * 0.93, -r * 0.58, r * 0.93, -r * 0.78, r * 0.45);
-        ctx.bezierCurveTo(-r * 0.98, -r * 0.02, -r * 0.76, -r * 0.8, 0, -r * 0.94);
-      } else if (fruit.tier === 6) {
-        ctx.moveTo(0, -r * 0.68);
-        ctx.bezierCurveTo(r * 0.42, -r * 0.98, r * 0.92, -r * 0.58, r * 0.82, r * 0.27);
-        ctx.bezierCurveTo(r * 0.72, r * 0.88, -r * 0.72, r * 0.88, -r * 0.82, r * 0.27);
-        ctx.bezierCurveTo(-r * 0.92, -r * 0.58, -r * 0.42, -r * 0.98, 0, -r * 0.68);
-      } else if (fruit.tier === 8) {
-        ctx.ellipse(0, 0, r * 0.78, r * 0.98, 0, 0, Math.PI * 2);
+      // Cherry and grapes are clusters, so they build themselves from several
+      // volumes; every other tier is one silhouette with its own skin.
+      if (tier === 0) {
+        paintCherries(def, r);
+      } else if (tier === 2) {
+        paintGrapes(def, r);
       } else {
-        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        paintContact(r);
+        paintBody(def, r, tier);
+        if (tier === 1) paintStrawberrySkin(r);
+        else if (tier === 3) paintCitrusSkin(r);
+        else if (tier === 4) paintPersimmonSkin(r);
+        else if (tier === 5) paintAppleSkin(r);
+        else if (tier === 6) paintPearSkin(r);
+        else if (tier === 7) paintPeachSkin(r);
+        else if (tier === 8) paintPineappleSkin(r);
+        else if (tier === 9) paintMelonSkin(r);
+        else if (tier === 10) paintWatermelonSkin(r);
       }
-      if (fruit.tier !== 2) {
-        ctx.fillStyle = gradient;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(57, 39, 24, 0.18)';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-      } else {
-        // A dark, opaque body behind the individual grapes closes the little
-        // transparent gaps between them without changing the bunch silhouette.
-        ctx.beginPath();
-        ctx.ellipse(0, r * 0.02, r * 0.72, r * 0.78, 0, 0, Math.PI * 2);
-        ctx.fillStyle = def.deep;
-        ctx.fill();
-      }
-
-      if (fruit.tier === 1) {
-        ctx.fillStyle = 'rgba(255, 235, 190, 0.7)';
-        for (let i = 0; i < 7; i += 1) {
-          const angle = (Math.PI * 2 * i) / 7 + 0.3;
-          ctx.beginPath();
-          ctx.ellipse(Math.cos(angle) * r * 0.38, Math.sin(angle) * r * 0.3 + r * 0.08, r * 0.035, r * 0.075, angle, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.fillStyle = '#4f7e3d';
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.5, -r * 0.72);
-        ctx.lineTo(-r * 0.12, -r * 0.94);
-        ctx.lineTo(0, -r * 0.7);
-        ctx.lineTo(r * 0.16, -r * 0.97);
-        ctx.lineTo(r * 0.54, -r * 0.72);
-        ctx.lineTo(r * 0.18, -r * 0.56);
-        ctx.lineTo(0, -r * 0.75);
-        ctx.lineTo(-r * 0.18, -r * 0.56);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      if (fruit.tier === 2) {
-        // A compact bunch: overlapping shaded grapes instead of one purple ball.
-        const grapes = [
-          [-0.30, -0.38], [0.02, -0.46], [0.32, -0.36],
-          [-0.46, -0.12], [-0.14, -0.14], [0.20, -0.12], [0.45, -0.08],
-          [-0.32, 0.20], [0.02, 0.24], [0.34, 0.18],
-          [-0.10, 0.46]
-        ];
-        grapes.forEach(function (grape, i) {
-          const gx = grape[0] * r;
-          const gy = grape[1] * r;
-          const gr = r * (0.225 + (i % 3) * 0.012);
-          const gg = ctx.createRadialGradient(gx - gr * 0.35, gy - gr * 0.42, gr * 0.08, gx, gy, gr);
-          gg.addColorStop(0, def.light);
-          gg.addColorStop(0.62, def.color);
-          gg.addColorStop(1, def.deep);
-          ctx.beginPath();
-          ctx.arc(gx, gy, gr, 0, Math.PI * 2);
-          ctx.fillStyle = gg;
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(53, 30, 72, 0.2)';
-          ctx.lineWidth = 0.8;
-          ctx.stroke();
-        });
-        ctx.strokeStyle = '#5c7d3c';
-        ctx.lineWidth = Math.max(1.2, r * 0.06);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 0.55);
-        ctx.quadraticCurveTo(r * 0.08, -r * 0.92, r * 0.28, -r * 0.86);
-        ctx.stroke();
-        drawLeaf(r * 0.46, -r * 0.78, r, true);
-      }
-
-      if (fruit.tier === 3 || fruit.tier === 4) {
-        ctx.strokeStyle = 'rgba(80, 48, 17, 0.2)';
-        ctx.lineWidth = 1;
-        for (let i = -1; i <= 1; i += 1) {
-          ctx.beginPath();
-          ctx.moveTo(0, -r * 0.82);
-          ctx.quadraticCurveTo(i * r * 0.24, 0, 0, r * 0.84);
-          ctx.stroke();
-        }
-        drawLeaf(r * 0.55, -r * 0.78, r, true);
-      }
-
-      if (fruit.tier === 7) {
-        ctx.strokeStyle = 'rgba(130, 56, 54, 0.24)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 0.82);
-        ctx.quadraticCurveTo(r * 0.25, 0, 0, r * 0.82);
-        ctx.stroke();
-        drawLeaf(-r * 0.55, -r * 0.78, r, false);
-      }
-
-      if (fruit.tier === 9) {
-        ctx.strokeStyle = 'rgba(63, 104, 35, 0.3)';
-        ctx.lineWidth = 1.5;
-        for (let i = -2; i <= 2; i += 1) {
-          ctx.beginPath();
-          ctx.moveTo(i * r * 0.28, -r * 0.75);
-          ctx.quadraticCurveTo(i * r * 0.42, 0, i * r * 0.28, r * 0.75);
-          ctx.stroke();
-        }
-        drawLeaf(r * 0.5, -r * 0.78, r, true);
-      }
-
-      if (fruit.tier === 10) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 0.99, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.strokeStyle = 'rgba(18, 61, 33, 0.58)';
-        ctx.lineWidth = r * 0.055;
-        for (let i = -2; i <= 2; i += 1) {
-          ctx.beginPath();
-          ctx.arc(i * r * 0.34, 0, r * 0.95, -0.65, 0.65);
-          ctx.stroke();
-        }
-        ctx.restore();
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 0.985, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(18, 61, 33, 0.3)';
-        ctx.lineWidth = r * 0.07;
-        ctx.stroke();
-        ctx.strokeStyle = '#5c7d3c';
-        ctx.lineWidth = Math.max(1.6, r * 0.055);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(r * 0.06, -r * 0.94);
-        ctx.quadraticCurveTo(r * 0.3, -r * 1.18, r * 0.02, -r * 1.28);
-        ctx.stroke();
-        drawLeaf(r * 0.42, -r * 1.02, r, true);
-      }
-
-      if (fruit.tier === 8) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.ellipse(0, 0, r * 0.77, r * 0.97, 0, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.strokeStyle = 'rgba(250, 225, 120, 0.4)';
-        ctx.lineWidth = 1.15;
-        for (let i = -5; i <= 5; i += 1) {
-          ctx.beginPath();
-          ctx.moveTo(-r, i * r * 0.24 - r * 0.4);
-          ctx.lineTo(r, i * r * 0.24 + r * 0.4);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(-r, i * r * 0.24 + r * 0.4);
-          ctx.lineTo(r, i * r * 0.24 - r * 0.4);
-          ctx.stroke();
-        }
-        ctx.restore();
-
-        // A proper five-leaf crown, wider than the old tuft.
-        ctx.fillStyle = 'rgba(71, 113, 41, 0.95)';
-        for (let i = 0; i < 5; i += 1) {
-          const lean = (i - 2) * r * 0.17;
-          ctx.beginPath();
-          ctx.moveTo(lean * 0.4, -r * 0.78);
-          ctx.quadraticCurveTo(lean * 1.2, -r * 1.22, lean, -r * 1.04);
-          ctx.quadraticCurveTo(lean - r * 0.09, -r * 1.26, lean * 0.4, -r * 0.78);
-          ctx.fill();
-        }
-      }
-
-      if (fruit.tier === 0) {
-        // Two cherries sharing the one physics circle.
-        ctx.beginPath();
-        ctx.arc(-r * 0.44, r * 0.22, r * 0.56, 0, Math.PI * 2);
-        ctx.fillStyle = def.deep;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(57, 39, 24, 0.2)';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(-r * 0.6, r * 0.05, r * 0.16, r * 0.07, -0.6, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
-        ctx.fill();
-
-        ctx.strokeStyle = '#5c7d3c';
-        ctx.lineWidth = Math.max(1.4, r * 0.085);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(r * 0.12, -r * 0.72);
-        ctx.quadraticCurveTo(-r * 0.08, -r * 1.38, r * 0.48, -r * 1.3);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.42, -r * 0.12);
-        ctx.quadraticCurveTo(-r * 0.58, -r * 1.06, r * 0.46, -r * 1.3);
-        ctx.stroke();
-        drawLeaf(r * 0.55, -r * 1.16, r * 0.8, true);
-      } else if (fruit.tier !== 2 && fruit.tier !== 3 && fruit.tier !== 4 && fruit.tier < 9) {
-        ctx.strokeStyle = '#6f7f45';
-        ctx.lineWidth = Math.max(1.3, r * 0.06);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 0.82);
-        ctx.quadraticCurveTo(r * 0.1, -r * 1.08, r * 0.24, -r * 1.02);
-        ctx.stroke();
-        drawLeaf(r * 0.28, -r * 0.97, r * 0.8, true);
-      }
-
-      ctx.beginPath();
-      ctx.ellipse(-r * 0.42, -r * 0.4, r * 0.24, r * 0.1, -0.65, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,.38)';
-      ctx.fill();
 
       ctx.restore();
     }
