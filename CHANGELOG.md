@@ -2,6 +2,41 @@
 
 > Public release label: **v7.0**.
 
+## v7.0.1 — 8 December 2026
+
+Internal build: **7.0.1**
+
+7.0.1 puts back the 6.1 release that 7.0 shipped without. The launcher
+art, the edge glass, the Water Sort cork, the single launch screen and the
+6.1 share, Wordle and Sudoku fixes now live in the same tree as the 7.0
+work. The canvas pour, the 3D fruit and the shell cleanup stay.
+
+### Restored from 6.1
+
+- **The launcher art is the clean 6.1 mark**: the flat plate with no cream
+  ring, the full-bleed adaptive layer, the maskable and iOS art, the boot
+  mark and the share card. The old 6.0 mark is gone.
+- **Edge glass is back**: three cross-dissolved blur passes and a
+  page-coloured veil per edge, with a painted fallback in lite mode, on an
+  engine without `backdrop-filter`, and under Reduce Transparency. The
+  legal page links the same stylesheet.
+- **A full Water Sort tube is sealed**: the cork drops, flashes once and
+  stays, through a reload too. The 7.0 canvas pour is unchanged.
+- **The Android shell launches on one screen**: the platform splash is
+  held until the page has painted, and the page keeps only its surface
+  behind it.
+- **The 6.1 scripts are back**: the share card, Wordle, Sudoku, the native
+  bridge and the Android back and night-mode fixes.
+- **All twelve languages carry the restored labels**: Infinite, Mode,
+  GitHub Releases and the full Infinite Tic Tac Toe title.
+
+### Kept from 7.0
+
+- The Water Sort canvas pour, the Fruit Merge 3D redraw, the cache and
+  compositor guards, the dead-code cleanup and the release checks are
+  unchanged. Every pin, the asset manifest and both native copies move
+  with the restored files.
+
 ## v7.0 — 8 December 2026
 
 Internal build: **7.0.1**
