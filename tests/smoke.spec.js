@@ -778,26 +778,31 @@ test('Fruit Merge stops its frame loop after a moving game over', async ({ page 
   await expect.poll(() => page.evaluate(() => window.__sixfoldFruitTest.state().running)).toBe(false);
 });
 
+// A throwaway copy of the shell under the served, gitignored test-results/
+// gives an update test its own scope, so sw.js can be replaced at the same
+// script URL without touching the checkout or starting a second server.
+const SHELL_COPY = ['index.html', 'licenses.html', 'LICENSE', 'css', 'js', 'i18n', 'icons', 'fonts'];
+
+function copyShell(directory) {
+  fs.rmSync(directory, { recursive: true, force: true });
+  fs.mkdirSync(directory, { recursive: true });
+  for (const entry of SHELL_COPY) {
+    const source = path.join(__dirname, '..', entry);
+    const target = path.join(directory, entry);
+    if (fs.statSync(source).isDirectory()) fs.cpSync(source, target, { recursive: true });
+    else fs.copyFileSync(source, target);
+  }
+}
+
 test.describe('service worker shell update', () => {
   test.use({ serviceWorkers: 'allow' });
 
-  // A throwaway copy of the shell under the served, gitignored test-results/
-  // gives the test its own scope, so the real sw.js can replace a worker at the
-  // same script URL without touching the checkout or starting a second server.
   test('a page controlled by an older shell reloads onto the new worker', async ({ page }) => {
     const root = path.join(__dirname, '..');
     const dir = path.join(root, 'test-results', 'sw-update-shell');
     const worker = path.join(dir, 'sw.js');
-    const entries = ['index.html', 'licenses.html', 'LICENSE', 'css', 'js', 'i18n', 'icons', 'fonts'];
 
-    fs.rmSync(dir, { recursive: true, force: true });
-    fs.mkdirSync(dir, { recursive: true });
-    for (const entry of entries) {
-      const source = path.join(root, entry);
-      const target = path.join(dir, entry);
-      if (fs.statSync(source).isDirectory()) fs.cpSync(source, target, { recursive: true });
-      else fs.copyFileSync(source, target);
-    }
+    copyShell(dir);
     fs.writeFileSync(worker, [
       "const VERSION = 'sixfold-6.1.0';",
       "self.addEventListener('install', (event) => {",
@@ -834,6 +839,81 @@ test.describe('service worker shell update', () => {
         caches.keys().then((keys) => keys.filter((key) => key.startsWith('sixfold-')))
       )).toEqual(['sixfold-6.0.0']);
       expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+      await expect(page.locator('#hub')).toBeVisible();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // A release can move a shell pin without moving VERSION: an icon or a single
+  // script changes, the worker installs into the same cache name, and the page
+  // still has to move onto the new file. This is the path a pin-only release
+  // takes, and it is the one the VERSION-change test above does not cover.
+  test('a pin-only release swaps the shell under the same cache version', async ({ page }) => {
+    const root = path.join(__dirname, '..');
+    const dir = path.join(root, 'test-results', 'sw-pin-shell');
+    const worker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+    const version = worker.match(/const VERSION = '([^']+)'/)[1];
+
+    // Both halves of a release move together: the worker's pin and the page's
+    // script URL. The appended marker is the bytes the new pin must deliver.
+    // Each release moves the mtime further into the future: two writes inside
+    // the same second would otherwise let If-Modified-Since answer 304 and the
+    // worker would never see the new pin.
+    let release = 0;
+    const pinShell = (pin, marker) => {
+      fs.writeFileSync(
+        path.join(dir, 'sw.js'),
+        worker.replace(/const GAMES_JS = '[^']+'/, "const GAMES_JS = '" + pin + "'")
+      );
+      fs.writeFileSync(
+        path.join(dir, 'index.html'),
+        fs.readFileSync(path.join(root, 'index.html'), 'utf8')
+          .replace(/js\/games\.js\?v=[^"]+/, 'js/games.js?v=' + pin)
+      );
+      fs.appendFileSync(path.join(dir, 'js', 'games.js'), "\nwindow.__pinProbe = '" + marker + "';\n");
+      release += 1;
+      const later = new Date(Date.now() + release * 60000);
+      for (const file of ['sw.js', 'index.html', 'js/games.js']) {
+        fs.utimesSync(path.join(dir, file), later, later);
+      }
+    };
+
+    // The copy lives under test-results/, so a shell entry resolves against
+    // the page's own directory, not the origin root.
+    const cached = (relative) => page.evaluate(async (path) => {
+      const target = new URL(path, location.href).href;
+      for (const name of (await caches.keys()).filter((value) => value.startsWith('sixfold-'))) {
+        const cache = await caches.open(name);
+        if (await cache.match(target)) return true;
+      }
+      return false;
+    }, relative);
+
+    copyShell(dir);
+
+    try {
+      pinShell('0.0.1', 'first release');
+      await page.goto('/test-results/sw-pin-shell/');
+      await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller);
+      expect(await page.evaluate(() => window.__pinProbe)).toBe('first release');
+      await expect.poll(() => cached('js/games.js?v=0.0.1')).toBe(true);
+
+      pinShell('0.0.2', 'second release');
+      await page.evaluate(() => {
+        window.__oldPinOnScreen = true;
+        navigator.serviceWorker.getRegistration().then((registration) => registration.update());
+      });
+
+      // The new worker navigates the controlled page, so the marker from the
+      // old document is gone only if the same-VERSION update actually ran.
+      await page.waitForFunction(() => !window.__oldPinOnScreen, null, { timeout: 20000 });
+      expect(await page.evaluate(() => window.__pinProbe)).toBe('second release');
+      await expect.poll(() => cached('js/games.js?v=0.0.2')).toBe(true);
+      await expect.poll(() => cached('js/games.js?v=0.0.1')).toBe(false);
+      expect(await page.evaluate(() =>
+        caches.keys().then((keys) => keys.filter((key) => key.startsWith('sixfold-')))
+      )).toEqual([version]);
       await expect(page.locator('#hub')).toBeVisible();
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
