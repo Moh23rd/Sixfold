@@ -1,13 +1,18 @@
 #!/bin/sh
 # A stale pin, manifest, translation or native shell fails CI after the push.
 # This runs the same guards before the push leaves the machine. It calls node
-# directly so a shell without npm on PATH (a GUI git client, a minimal login
-# shell) still gets the checks instead of a blocked push; CI repeats them.
+# directly so a shell without npm but with node (a GUI git client, a minimal
+# login shell) still gets the checks; CI repeats them.
+#
+# A missing node is a failure, not a skip: a skipped preflight once pushed a
+# stale native shell that these same guards reject, so the push is blocked
+# until they can run. `--no-verify` is the deliberate way past them.
 set -e
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "pre-push: node is not on PATH; skipping the preflight (CI will run it)." >&2
-  exit 0
+  echo "pre-push: node is not on PATH, so the preflight cannot run." >&2
+  echo "pre-push: add node to PATH and push again, or pass --no-verify to skip it on purpose." >&2
+  exit 1
 fi
 
 node scripts/check-i18n.mjs

@@ -14,7 +14,9 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const KIB = 1024;
 const TOTAL_BUDGET = 1600 * KIB;
-// The class budgets are per-class ceilings; TOTAL_BUDGET is the binding one.
+// The class ceilings add up to TOTAL_BUDGET: the classes partition the same
+// storage, so one class cannot be granted room another class's assets would
+// have to give back. When a ceiling moves, move another to keep the sum.
 const CLASS_BUDGETS = {
   // 224 KiB: index.html plus the two legal texts the shell ships offline
   // (licenses.html and LICENSE). Those two are 43% of the class, so the legal
@@ -27,12 +29,14 @@ const CLASS_BUDGETS = {
   // one-time art, so the bytes bought the smoother runtime.
   js: 704 * KIB,
   i18n: 100 * KIB,
-  // 88 KiB: the launcher mark is gradient artwork (a lit plate with six tiles
-  // and a ring), not the flat two-colour numeral it replaced, so the PNG and
-  // WebP sizes roughly doubled. The class is the favicon, the touch icon and
-  // the boot mark; the large install art stays out of the shell.
-  icons: 88 * KIB,
-  fonts: 160 * KIB
+  // 62 KiB: the launcher mark is gradient artwork (a lit plate with six tiles
+  // and a ring) and the class is the favicon, the touch icon and the boot mark;
+  // the large install art stays out of the shell. 17 KiB over the shipped art
+  // covers another export without reserving room a script or stylesheet needs.
+  icons: 62 * KIB,
+  // One family file: a re-export is deliberate and small, so the ceiling keeps
+  // room for one without holding a second font's worth of slack.
+  fonts: 150 * KIB
 };
 
 const ORDER = ['documents', 'css', 'js', 'i18n', 'icons', 'fonts'];
@@ -50,6 +54,18 @@ for (const arg of args) {
 function fail(message) {
   console.error('cache budgets: ' + message);
   process.exitCode = 1;
+}
+
+// The class ceilings partition the shell total, so one that grew without another
+// shrinking is a model error, not a bigger class: refuse to measure rather than
+// report a shell that looks within budget while the classes over-promise it.
+const ceilingTotal = Object.values(CLASS_BUDGETS).reduce((sum, bytes) => sum + bytes, 0);
+if (ceilingTotal !== TOTAL_BUDGET) {
+  fail(
+    `the class ceilings add up to ${(ceilingTotal / KIB).toFixed(1)} KiB, but the shell total is ` +
+      `${TOTAL_BUDGET / KIB} KiB; move a ceiling so the two match.`
+  );
+  process.exit(1);
 }
 
 function shellPaths() {
