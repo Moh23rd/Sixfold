@@ -103,7 +103,7 @@ is audited instead of assumed.
 - **One version across every surface**: the package and lockfile, the hub label,
   the manifest epoch, the service-worker cache (`sixfold-7.0.0`), the locale
   catalog epoch and the Android `versionName` move together, and the release-label
-  test checks all of them. Android moves to `versionCode 700` /
+  test checks all of them. Android moves to `versionCode 701` /
   `versionName "7.0.1"`.
 - **The public label stays 7.0**: the restored content ships as internal build
   7.0.1 under the same public release line, so the page, the worker cache and
