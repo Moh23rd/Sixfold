@@ -94,8 +94,9 @@ mark: a dark plate holding the six merge tiles, a gold tile and a sparkle. The
 plate runs to the edge of its own drawing with no border or ring around it, so a
 launcher mask meets the art instead of a frame. The source is
 `assets/icon-source.svg`; the build renders it, it is not redrawn by hand.
-There is no per-language icon and no `applyIcon` browser path. The web and
-splash links use `?v=6.0.3`; change that suffix when the art changes.
+There is no per-language icon and no `applyIcon` browser path. The web icon
+links use `?v=6.0.3` and the iOS startup-image links use `?v=6.0.4`; change a
+suffix when the art behind it changes.
 
 The master render is 2048 px (`SIZE` in `scripts/build-app-icon.mjs`), so the
 largest launcher asset a device asks for — 432 px for an xxxhdpi adaptive

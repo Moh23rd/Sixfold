@@ -58,6 +58,16 @@ mkdir -p "$OUT"
     --exclude=.git \
     --exclude=artifacts \
     --exclude=beta-build \
+    --exclude=emulator-failure-font \
+    --exclude=android/app/build \
+    --exclude=android/.gradle \
+    --exclude=android/local.properties \
+    --exclude=mockups \
+    --exclude=native \
+    --exclude=playwright-report \
+    --exclude=test-results \
+    --exclude=.review \
+    --exclude=.cloud-attachments \
     --exclude=node_modules \
     --exclude=.freebuff \
     --exclude=.deploy \
@@ -95,12 +105,12 @@ sub(
     'could not disable the service worker registration'
 )
 sub(
-    r'aria-label="Sixfold version 5\.0"',
-    lambda m: 'aria-label="Sixfold 5.0 beta preview"',
+    r'aria-label="Sixfold version [0-9.]+"',
+    lambda m: 'aria-label="Sixfold beta preview"',
     'could not label the version for screen readers'
 )
 sub(
-    r'<p class="hub-version"[^>]*>v5\.0</p>',
+    r'<p class="hub-version"[^>]*>v[0-9.]+</p>',
     lambda m: m.group(0)[:-4] + ' <span class="beta-flag" title="Beta preview · '
     + escape(stamp) + '">beta</span></p>',
     'could not tag the version label'
@@ -146,4 +156,4 @@ if [ "$SERVE" -eq 0 ]; then
   exit 0
 fi
 echo "beta.sh: serving on http://localhost:$PORT (Ctrl+C to stop)"
-exec python3 -m http.server "$PORT" --bind 0.0.0.0 --directory "$OUT"
+exec python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$OUT"

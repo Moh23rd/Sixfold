@@ -2,7 +2,7 @@
   "note": "Every fixed sleep the Playwright specs hold today, counted per file. The guard fails on a new one, and on a count that no longer matches, so a removed sleep cannot quietly become room for a new one. A sleep that races the state it waits through is replaced by recording the state where it is created; that is recordTransient in tests/helpers.js.",
   "files": {
     "tests/appearance.spec.js": 7,
-    "tests/axe-states.spec.js": 2,
+    "tests/axe-states.spec.js": 1,
     "tests/gauntlet.spec.js": 5,
     "tests/haptics.spec.js": 8,
     "tests/helpers.js": 1,

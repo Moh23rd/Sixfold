@@ -34,7 +34,6 @@
     "native:sync": "npm run native:build && npx cap sync && npm run native:check",
     "native:android": "npm run native:build && npx cap sync android && npm run native:check",
     "native:apk:debug": "npm run native:android && cd android && ./gradlew assembleDebug",
-    "native:ios": "npm run native:build && npx cap sync ios && npm run native:check",
     "native:assets": "npm run native:assets:android",
     "native:assets:android": "npx capacitor-assets generate --android --iconBackgroundColor \"#211d18\" --iconBackgroundColorDark \"#211d18\" --splashBackgroundColor \"#f6f1e8\" --splashBackgroundColorDark \"#1a1918\" && python3 scripts/build-static-icons.py --write && node scripts/guard-adaptive-icon.mjs",
     "assets:icon": "node scripts/build-app-icon.mjs",
@@ -45,7 +44,6 @@
     "assets:manifest:check": "node scripts/asset-manifest.mjs --check",
     "assets:ios-splash": "node scripts/build-ios-splash.mjs",
     "assets:og": "node scripts/build-og-image.mjs",
-    "native:assets:ios": "npx capacitor-assets generate --ios",
     "smoke:apk": "bash scripts/smoke-apk.sh"
   },
   "devDependencies": {
@@ -60,7 +58,6 @@
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
     "@capacitor/filesystem": "^8.1.6",
-    "@capacitor/ios": "^8.6.3",
     "@capacitor/share": "^8.0.3",
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4"

@@ -5,8 +5,16 @@ const { LOCALES, chooseLocale } = require('./helpers');
 const pkg = require('../package.json');
 
 const SW_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-const SHELL_BLOCK = SW_SOURCE.match(/const SHELL = \[([\s\S]*?)\n\];/)[1];
+const SHELL_MATCH = SW_SOURCE.match(/const SHELL = \[([\s\S]*?)\n\];/);
+if (!SHELL_MATCH) throw new Error('sw.js no longer declares a SHELL list');
+const SHELL_BLOCK = SHELL_MATCH[1];
 const SHELL_ENTRIES = (SHELL_BLOCK.match(/^  ['"]/gm) || []).length;
+const DYNAMIC_MATCH = SW_SOURCE.match(/const MAX_DYNAMIC_ENTRIES = (\d+);/);
+if (!DYNAMIC_MATCH) throw new Error('sw.js no longer declares MAX_DYNAMIC_ENTRIES');
+// The cache holds the shell, the budgeted runtime entries, and the marker that
+// records the active locale. The floor proves the shell itself was cached
+// rather than skipped; the ceiling keeps runtime growth tied to the worker.
+const RUNTIME_CACHE_ALLOWANCE = Number(DYNAMIC_MATCH[1]) + 1;
 
 test('all six hub cards open their game screen', async ({ page }) => {
   await page.goto('/');
@@ -494,7 +502,8 @@ test.describe('service worker locale cache', () => {
     });
 
     expect(paths.some((entry) => entry.indexOf('?probe=') !== -1)).toBe(false);
-    expect(paths.length).toBeLessThanOrEqual(SHELL_ENTRIES + 13);
+    expect(paths.length).toBeGreaterThanOrEqual(SHELL_ENTRIES);
+    expect(paths.length).toBeLessThanOrEqual(SHELL_ENTRIES + RUNTIME_CACHE_ALLOWANCE);
   });
 
   test('keeps only the selected script face', async ({ page }) => {
