@@ -27,6 +27,15 @@ test('the Water Sort board paints its glasses and liquid', async ({ page }) => {
 });
 
 test('the Fruit Merge board settles on its painted frame', async ({ page }) => {
+  // The opening fruit is drawn at random, so the baseline would otherwise be a
+  // bet on which one came up. A fixed stream keeps the shot about the paint.
+  await page.addInitScript(() => {
+    let seed = 7;
+    Math.random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+  });
   await page.goto('/#fruit');
   await page.waitForSelector('#fruit-canvas');
   // The frame loop stops itself when the board is at rest, so the board is
