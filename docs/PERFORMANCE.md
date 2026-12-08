@@ -33,7 +33,8 @@ and how to measure a change.
 
 `npm run test:cache-budget` splits the raw shell into documents, stylesheet,
 script, catalog, icon and font classes. The class ceilings live in
-`scripts/check-cache-budgets.mjs`; the whole-shell total is the binding limit.
+`scripts/check-cache-budgets.mjs` and add up to the whole-shell total, so every
+class's room comes out of the same 1600 KiB.
 
 The twelve-locale installed footprint is measured by
 `tests/cache-footprint.spec.js` and compared with
