@@ -7,20 +7,11 @@ const { waitForEntrance } = require('./helpers');
    at rest, after the motion that promoted an element has finished. */
 
 /* A layer is not only promoted by will-change: in Chromium any 3D transform
-   gives the element its own composited layer, which is why the permanent
-   translateZ(0) hack is banned next to a stale will-change. A computed 3D
-   transform serialises as matrix3d, so that prefix catches a live rotation,
-   but translateZ(0) and translate3d(x, y, 0) are flattened to a 2D matrix
-   once computed. Those can only be read as declared values, so both places
-   they can be declared are checked: the element's inline style and the
-   stylesheet rules that apply to it.
-
-   Two consequences worth knowing. A stylesheet declared translate3d that
-   positions an element is reported exactly like the promotion hack, because
-   the two are the same declaration; the audit runs on the screen the player
-   is on, where the game boards' tile positioning does not apply. And a rule
-   that is defined but not active (a media block that does not match, a class
-   nobody has) is not reported. */
+   gives the element its own composited layer, which is why a permanent
+   translateZ(0) is banned next to a stale will-change. A computed 3D rotation
+   serialises as matrix3d, but translateZ(0) and translate3d(x, y, 0) flatten
+   to a 2D matrix once computed, so those are read as declared values: from the
+   element's inline style and from the stylesheet rules that apply to it. */
 async function promoted(page) {
   return page.evaluate(() => {
     // Every game board stays laid out from boot and positions its tiles with
@@ -30,33 +21,23 @@ async function promoted(page) {
     const root = document.getElementById(screen) || document.getElementById('hub') || document.body;
     const nodes = [root, ...root.querySelectorAll('*')];
 
-    // Media and supports conditions gate a rule the same way the engine gates
-    // it, so a desktop-only or supports-only rule is not read on a page where
-    // it does not apply.
-    const applies = (rule) => {
-      for (let parent = rule.parentRule; parent; parent = parent.parentRule) {
-        if (parent.media && !matchMedia(parent.media.mediaText).matches) return false;
-        if (!parent.media && parent.conditionText) {
-          try {
-            if (!window.CSS || !CSS.supports || !CSS.supports(parent.conditionText)) return false;
-          } catch (error) {
-            return false;
-          }
-        }
-      }
-      return true;
-    };
-
+    // A stylesheet's translateZ(0) exists only in the rule, so the sheets have
+    // to be read. A rule counts when an element on this screen matches it and
+    // its media block is active; the shell nests rules at most one container
+    // deep, and other conditions are not re-evaluated. Every sheet is
+    // same-origin, so cssRules is readable; a cross-origin one would throw here
+    // rather than go unchecked, and this app has none.
     const fromStylesheets = new Map();
-    const visit = (rule) => {
+    const visit = (rule, parent) => {
+      if (parent && parent.media && !matchMedia(parent.media.mediaText).matches) return;
       const transform = rule.style && rule.style.transform;
-      if (transform && /translateZ|translate3d/i.test(transform) && applies(rule)) {
+      if (transform && rule.selectorText && /translateZ|translate3d/i.test(transform)) {
         for (const element of nodes) {
           let matches = false;
           try {
             matches = element.matches(rule.selectorText);
           } catch (error) {
-            matches = false;
+            matches = false; // a pseudo-element selector has no element to match
           }
           if (matches) {
             fromStylesheets.set(element, transform);
@@ -64,16 +45,10 @@ async function promoted(page) {
           }
         }
       }
-      if (rule.cssRules) for (const child of rule.cssRules) visit(child);
+      if (rule.cssRules) for (const child of rule.cssRules) visit(child, rule);
     };
     for (const sheet of document.styleSheets) {
-      let rules;
-      try {
-        rules = sheet.cssRules;
-      } catch (error) {
-        continue; // a cross-origin sheet cannot be read, and this app has none
-      }
-      if (rules) for (const rule of rules) visit(rule);
+      for (const rule of sheet.cssRules) visit(rule, null);
     }
 
     const found = [];
