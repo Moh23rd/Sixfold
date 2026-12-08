@@ -906,9 +906,14 @@ test.describe('service worker shell update', () => {
       });
 
       // The new worker navigates the controlled page, so the marker from the
-      // old document is gone only if the same-VERSION update actually ran.
-      await page.waitForFunction(() => !window.__oldPinOnScreen, null, { timeout: 20000 });
-      expect(await page.evaluate(() => window.__pinProbe)).toBe('second release');
+      // old document is gone only if the same-VERSION update actually ran. The
+      // probe is read in the same condition so it cannot land before games.js
+      // has executed in the new document.
+      await page.waitForFunction(
+        () => !window.__oldPinOnScreen && window.__pinProbe === 'second release',
+        null,
+        { timeout: 20000 }
+      );
       await expect.poll(() => cached('js/games.js?v=0.0.2')).toBe(true);
       await expect.poll(() => cached('js/games.js?v=0.0.1')).toBe(false);
       expect(await page.evaluate(() =>

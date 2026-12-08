@@ -7,17 +7,20 @@ and how to measure a change.
 
 ## Motion and compositing
 
-- Only `transform` and `opacity` animate. A transition on `top`, `width`,
-  `margin` or `padding` runs layout on every frame.
+- Motion uses `transform` and `opacity`. The appearance cross-fade is the one
+  exception: it transitions colour properties for 160 ms on the `[data-fade]`
+  surfaces, held for a single switch. A transition on `top`, `width`, `margin`
+  or `padding` runs layout on every frame.
 - `will-change` is attached while an element moves and removed when it stops.
   The promoted surfaces are the cover tilt, the closing sheet card, the What's
   New glide and exit, the theme cross-fade and the overscroll stretch.
   `tests/compositor.spec.js` samples the active screen at rest: it reads
   `will-change`, the computed transform (`matrix3d` once a 3D transform
   promotes a layer), the declared inline transform and the stylesheet rules
-  that match, because Chromium flattens `translateZ(0)` and
-  `translate3d(x, y, 0)` to a 2D matrix. Any layer still promoted at rest
-  fails.
+  that match, because Chromium flattens `translateZ(0)` to a 2D matrix. A flat
+  `translate3d(x, y, 0)` is how Merge positions its tiles, so the audit treats
+  it as positioning; a `translateZ`, a depth-bearing transform or a
+  `will-change` still set at rest fails.
 - Controls move in 150–250 ms and larger surfaces in 250–350 ms on ease-out
   curves. The Motion setting gates the decorative motion, and script-driven
   motion honours `prefers-reduced-motion`.
