@@ -81,7 +81,7 @@ html[data-motion="full"] .games-home:hover { transform: translateY(-2px); }
 
 html[data-motion="full"] .result-share:hover { transform: translateY(-1px); }
 
-  /* Merge tiles already get will-change in styles.css. Promoting every water
+  /* Promoting every water
      glass and every Minesweeper node created hundreds of compositor layers on
      desktop, especially on the Expert board, and made the game animations
      stutter. Transform transitions alone are enough here. */
@@ -613,7 +613,6 @@ html[data-motion="reduced"] .home-six-piece.is-six-hit { animation: none; }
    shape map's share action 36px, both short for a thumb. */
 @media (max-width: 430px) {
   .seg button { min-height: 42px; }
-  .level-share-btn { min-height: 42px; }
 }
 
 /* Locked shapes fade to 45% so they recede. On the dark sheet the numbers all
@@ -1168,7 +1167,6 @@ html.hidden-reveal-open body {
   margin: 22px 0 17px;
 }
 
-.hidden-reveal-tile,
 .hidden-reveal-tiles span {
   display: grid;
   place-items: center;

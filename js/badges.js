@@ -220,5 +220,4 @@
   window.addEventListener('load', render);
 
   render();
-  window.SixfoldBadges = { render: render, open: open };
 })();

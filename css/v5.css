@@ -771,10 +771,6 @@ html[dir="rtl"] .daily-play:hover .daily-play-arrow { transform: translateX(-2px
   color: var(--ink);
 }
 
-.setting-row--seg { flex-wrap: wrap; }
-.setting-row--seg .seg { flex: 1; min-width: 150px; margin: 0; }
-.setting-row--seg .seg button { min-height: 36px; }
-
 .backup-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1060,35 +1056,6 @@ html[data-fruit-numbers="on"] .is-fruit-mode { display: none; }
 .sudoku-guide-list li { padding: 10px 12px; border-radius: 9px; background: var(--seg-bg, var(--panel)); }
 .sudoku-guide-list strong { display: block; margin-bottom: 3px; font-size: 12px; }
 .sudoku-guide-list p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
-
-/* ---------- update ---------- */
-
-.update-banner {
-  position: fixed;
-  left: 50%;
-  bottom: calc(max(var(--sa-bottom), 14px) + 8px);
-  z-index: 120;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(calc(100% - 24px), 520px);
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
-  border-radius: 12px;
-  background: var(--card);
-  box-shadow: 0 16px 38px -22px color-mix(in srgb, var(--ink) 72%, transparent);
-  transform: translateX(-50%);
-}
-
-.update-banner p { flex: 1; margin: 0; font-size: 11.5px; line-height: 1.35; }
-.update-banner button { min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; font: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
-.update-banner .update-reload { background: var(--ink); color: var(--page); }
-.update-banner .update-later { background: var(--seg-bg, var(--panel)); color: var(--ink); }
-
-@media (max-width: 420px) {
-  .update-banner { flex-wrap: wrap; }
-  .update-banner p { flex-basis: 100%; }
-}
 
 /* Short phones: keep the learning panel compact. */
 @media (max-height: 620px) {

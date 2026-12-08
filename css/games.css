@@ -3338,7 +3338,6 @@ html[data-motion="reduced"] .coach.coach-in { animation: none; }
   transition: color 150ms var(--ease-out);
 }
 
-.hub-link:hover { color: var(--ink); }
 .hub-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
 .hub-meta .hub-version { margin: 0; }
 
@@ -3655,7 +3654,6 @@ html[data-motion="reduced"] .whats-new-label::after { transition: none; }
 
 @media (max-width: 420px) {
   .whats-new { gap: 8px; }
-  .whats-new-mark { display: none; }
 }
 
 html[data-motion="reduced"] .whats-new-label::after { transition: none; }
@@ -3681,7 +3679,6 @@ html[data-motion="reduced"] .whats-new-label::after { transition: none; }
 /* ---------- cartridge identity inside every game ---------- */
 
 .app { --cart: var(--six-1); --cart-ink: var(--home-accent-ink, #211d18); }
-#sudoku { --cart: var(--six-2); --cart-ink: var(--home-accent-ink, #211d18); }
 #ttt { --cart: var(--six-3); --cart-ink: var(--home-accent-ink, #211d18); }
 #mines { --cart: var(--six-4); --cart-ink: var(--home-accent-ink, #211d18); }
 #water { --cart: var(--six-5); --cart-ink: var(--home-accent-ink, #211d18); }

@@ -1,4 +1,5 @@
-/* Offline cache for Sixfold. Bump VERSION whenever the assets change. */
+/* Offline cache for Sixfold. VERSION names the release cache; individual asset
+   pins move without it, and scripts/check-shell-pins.mjs keeps them honest. */
 // 6.0 release.
 const VERSION = 'sixfold-6.0.0';
 // A build reuses the cache name so an installed app keeps its offline shell.
@@ -18,22 +19,22 @@ const HAPTICS_JS = '6.0.20';
 const SHARE_CARD = '5.3.5';
 const STYLE_ASSET = '5.4.7';
 const FONT_ASSET = '5.0.2';
-const THEME_JS = '6.0.27';
+const THEME_JS = '6.0.28';
 const OVERSCROLL_JS = '6.0.5';
-const GAME_CODE = '5.3.5';
+const GAME_CODE = '5.3.6';
 const WORDLE_CODE = '5.3.4-wordle';
 const SUDOKU_GAME_CODE = '5.3.5';
 const LOCALE_FONT = '5.1.4';
-const GAMES_CSS = '5.3.22';
-const POLISH_CSS = '4.0.11';
+const GAMES_CSS = '5.3.23';
+const POLISH_CSS = '4.0.12';
 const GAMES_JS = '5.6.1';
 const SUDOKU_CSS = '4.0.6';
-const V5_CSS = '5.6.11';
+const V5_CSS = '5.6.12';
 const BLUR_CSS = '1.4.1';
 const HOME_CSS = '4.1.16';
 const DAILY_CODE = '5.4.7';
 const PROFILE_CODE = '1.0.0';
-const BADGES_CODE = '1.1.1';
+const BADGES_CODE = '1.1.2';
 const GAUNTLET_CODE = '1.0.3';
 const I18N_CODE = '6.0.12';
 
@@ -106,7 +107,7 @@ const SHELL = [
   './js/profile.js?v=' + PROFILE_CODE,
   './js/badges.js?v=' + BADGES_CODE,
   './js/gauntlet.js?v=' + GAUNTLET_CODE,
-  './js/update.js?v=5.1.1',
+  './js/update.js?v=5.2.0',
   // Locale catalogs are not in the install shell. The page loads only the
   // active catalog; i18n.js warms that catalog after the worker controls it.
   './i18n/i18n-locale.js?v=' + I18N_CODE,
