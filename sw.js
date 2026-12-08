@@ -17,7 +17,7 @@ const ASSET = '5.0.1';
 // shared-baseline scripts, and an installed app must pick the new pulse up.
 const HAPTICS_JS = '6.0.20';
 const SHARE_CARD = '5.3.5';
-const STYLE_ASSET = '5.4.7';
+const STYLE_ASSET = '5.4.8';
 const FONT_ASSET = '5.0.2';
 const THEME_JS = '6.0.28';
 const OVERSCROLL_JS = '6.0.5';
@@ -33,10 +33,10 @@ const V5_CSS = '5.6.12';
 const BLUR_CSS = '1.4.1';
 const HOME_CSS = '4.1.17';
 const DAILY_CODE = '5.4.7';
-const PROFILE_CODE = '1.0.0';
-const BADGES_CODE = '1.1.2';
+const PROFILE_CODE = '1.0.1';
+const BADGES_CODE = '1.1.3';
 const GAUNTLET_CODE = '1.0.3';
-const I18N_CODE = '7.0.0';
+const I18N_CODE = '7.0.1';
 
 // Runtime assets are deliberately small. The shell is protected separately,
 // so this budget caps everything the app can add after install.
