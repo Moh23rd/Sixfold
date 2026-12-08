@@ -8,6 +8,10 @@
     "ogDescription": "छह खेल. कोई भराव नहीं. एक टैप में खेलें। आपकी प्रगति इसी डिवाइस पर रहती है।"
   },
   "messages": {
+    "Infinite": "अनंत",
+    "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "अनंत टिक टैक टो: हर तरफ़ तीन निशान — चौथा लगाने पर सबसे पुराना निशान बोर्ड से हट जाता है।",
+    "Mode": "मोड",
+    "GitHub Releases": "GitHub रिलीज़",
     "Hold a card to rearrange.": "क्रम बदलने के लिए कार्ड दबाए रखें।",
     "Reset order": "क्रम रीसेट करें",
     "Rose": "गुलाबी",

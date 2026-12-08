@@ -16,27 +16,27 @@ const ASSET = '5.0.1';
 // Haptics has its own suffix: its patterns change without touching the other
 // shared-baseline scripts, and an installed app must pick the new pulse up.
 const HAPTICS_JS = '6.0.20';
-const SHARE_CARD = '5.3.5';
+const SHARE_CARD = '5.3.6';
 const STYLE_ASSET = '5.4.8';
 const FONT_ASSET = '5.0.2';
 const THEME_JS = '6.0.28';
 const OVERSCROLL_JS = '6.0.5';
 const GAME_CODE = '5.3.6';
-const WORDLE_CODE = '5.3.4-wordle';
-const SUDOKU_GAME_CODE = '5.3.5';
+const WORDLE_CODE = '5.3.5-wordle';
+const SUDOKU_GAME_CODE = '5.3.6';
 const LOCALE_FONT = '5.1.4';
-const GAMES_CSS = '5.3.24';
+const GAMES_CSS = '5.3.25';
 const POLISH_CSS = '4.0.12';
-const GAMES_JS = '5.6.2';
-const SUDOKU_CSS = '4.0.6';
+const GAMES_JS = '5.6.3';
+const SUDOKU_CSS = '4.0.7';
 const V5_CSS = '5.6.12';
-const BLUR_CSS = '1.4.1';
+const EDGE_CSS = '1.0.0';
 const HOME_CSS = '4.1.17';
 const DAILY_CODE = '5.4.7';
 const PROFILE_CODE = '1.0.1';
 const BADGES_CODE = '1.1.3';
 const GAUNTLET_CODE = '1.0.3';
-const I18N_CODE = '7.0.1';
+const I18N_CODE = '7.0.2';
 
 // Runtime assets are deliberately small. The shell is protected separately,
 // so this budget caps everything the app can add after install.
@@ -99,7 +99,7 @@ const SHELL = [
   './css/polish.css?v=' + POLISH_CSS,
   './css/sudoku.css?v=' + SUDOKU_CSS,
   './css/v5.css?v=' + V5_CSS,
-  './css/progressive-blur.css?v=' + BLUR_CSS,
+  './css/edge-glass.css?v=' + EDGE_CSS,
   './js/settings.js?v=5.4.2',
   './js/sudoku.js?v=' + SUDOKU_GAME_CODE,
   './js/games.js?v=' + GAMES_JS,
@@ -112,7 +112,7 @@ const SHELL = [
   // active catalog; i18n.js warms that catalog after the worker controls it.
   './i18n/i18n-locale.js?v=' + I18N_CODE,
   './i18n/i18n.js?v=' + I18N_CODE,
-  './js/native.js?v=5.2.2',
+  './js/native.js?v=5.3.4',
   './js/wordle-loader.js?v=' + WORDLE_CODE,
   // The hidden word game is loaded on demand, but it still belongs in the
   // offline shell so unlocking it works with no connection. The active locale

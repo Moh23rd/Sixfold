@@ -24,7 +24,11 @@
   var locale = 'en';
   var catalog = { messages: {}, patterns: [] };
 
-  var ES = {
+    var ES = {
+    'Infinite': 'Infinito',
+    'Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.': 'Tres en raya infinito: tres fichas por lado — la cuarta empuja la más antigua fuera del tablero.',
+    'Mode': 'Modo',
+    'GitHub Releases': 'Versiones de GitHub',
     'Hold a card to rearrange.': 'Mantén una tarjeta para reordenar.',
     'Reset order': 'Restablecer orden',
     "Warm": "Cálido",

@@ -8,6 +8,10 @@
     "ogDescription": "六款遊戲。絕不湊數。 輕點一下就能玩。進度只留在這部裝置上。"
   },
   "messages": {
+    "Infinite": "無限",
+    "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "無限井字棋：雙方各三枚棋子——落第四枚時最舊的一枚離場。",
+    "Mode": "模式",
+    "GitHub Releases": "GitHub 版本發佈",
     "Hold a card to rearrange.": "長按卡片即可重新排序。",
     "Reset order": "重設順序",
     "Rose": "玫瑰",

@@ -8,6 +8,10 @@
     "ogDescription": "ست ألعاب. بلا حشو. نقرة واحدة للعب. يبقى تقدمك على هذا الجهاز."
   },
   "messages": {
+    "Infinite": "لانهائي",
+    "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "إكس-أو اللانهائية: ثلاث علامات لكل لاعب — والرابعة تُخرج الأقدم من اللوحة.",
+    "Mode": "الوضع",
+    "GitHub Releases": "إصدارات GitHub",
     "Hold a card to rearrange.": "اضغط مطولًا على بطاقة لإعادة ترتيبها.",
     "Reset order": "إعادة ضبط الترتيب",
     "Rose": "وردي",

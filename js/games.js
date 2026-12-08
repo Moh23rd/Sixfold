@@ -2297,7 +2297,7 @@
         glass.dataset.fade = '';
         button.appendChild(glass);
         tubesEl.appendChild(button);
-        tubeViews.push({ button: button, glass: glass, marks: [] });
+        tubeViews.push({ button: button, glass: glass, marks: [], cork: null });
         changed = true;
       }
       while (tubeViews.length > tubes.length) {
@@ -2323,6 +2323,73 @@
         if (mark.dataset.symbol !== symbol) mark.dataset.symbol = symbol;
         const bottom = ((layer + 0.5) * (100 / CAP)) + '%';
         if (mark.style.bottom !== bottom) mark.style.bottom = bottom;
+      });
+    }
+
+    /* A full tube is sealed while it holds four matching bands. The cork is a
+       DOM mark over the painted glass, not part of the canvas: the pour still
+       runs on the compositor, and the seal survives a reload. */
+    function isCorked(tube) {
+      if (!tube || tube.length !== CAP) return false;
+      for (let i = 1; i < tube.length; i += 1) {
+        if (tube[i] !== tube[0]) return false;
+      }
+      return true;
+    }
+
+    function removeCork(view) {
+      if (view.cork) {
+        view.cork.remove();
+        view.cork = null;
+      }
+    }
+
+    function animateCork(view) {
+      if (!view.cork || reducedMotion()) return;
+      const cork = view.cork;
+      const glass = view.glass;
+      const flash = document.createElement('span');
+      flash.className = 'water-cork-flash';
+      flash.setAttribute('aria-hidden', 'true');
+      glass.appendChild(flash);
+      glass.classList.add('is-cork-flashing');
+      cork.style.willChange = 'transform, opacity';
+      const drop = cork.animate([
+        { transform: 'translate(-50%, -40px) rotate(-2deg)', opacity: 0 },
+        { transform: 'translate(-50%, 2px) rotate(3deg)', opacity: 1, offset: 0.55 },
+        { transform: 'translate(-50%, -4px) rotate(-2.4deg)', offset: 0.74 },
+        { transform: 'translate(-50%, 1px) rotate(1.6deg)', offset: 0.88 },
+        { transform: 'translate(-50%, 0) rotate(0deg)', opacity: 1 }
+      ], { duration: 350, easing: 'ease-out', fill: 'both' });
+      let settled = false;
+      function settle() {
+        if (settled) return;
+        settled = true;
+        if (drop.playState !== 'idle') drop.cancel();
+        cork.style.willChange = '';
+        glass.classList.remove('is-cork-flashing');
+        flash.remove();
+        if (boardEl) boardEl.classList.remove('is-corking');
+      }
+      drop.onfinish = settle;
+      window.setTimeout(settle, 430);
+    }
+
+    function ensureCork(view, animate) {
+      if (!view.cork) {
+        const cork = document.createElement('span');
+        cork.className = 'water-cork';
+        cork.setAttribute('aria-hidden', 'true');
+        view.glass.appendChild(cork);
+        view.cork = cork;
+      }
+      if (animate) animateCork(view);
+    }
+
+    function syncCorks(animateIndex) {
+      tubeViews.forEach(function (view, index) {
+        if (isCorked(tubes[index])) ensureCork(view, animateIndex === index);
+        else removeCork(view);
       });
     }
 
@@ -2360,7 +2427,7 @@
         });
       });
 
-      if (!anim) syncFills();
+      if (!anim) { syncFills(); syncCorks(); }
       refreshCanvas();
     }
 
@@ -3123,6 +3190,7 @@
       tubeSprites = null;
       root.classList.remove('is-pouring');
       busy = false;
+      syncCorks(done.to);
       kick(done.to, 3.4, 0);
       kick(done.from, 1.6, 0);
       render();

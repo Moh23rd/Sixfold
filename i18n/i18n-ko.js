@@ -8,6 +8,10 @@
     "ogDescription": "6개의 게임. 군더더기 없음. 탭 한 번으로 플레이. 진행 상황은 이 기기에 저장됩니다."
   },
   "messages": {
+    "Infinite": "무한",
+    "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "무한 틱택토: 양쪽 모두 세 개까지 — 네 번째를 두면 가장 오래된 표시가 보드에서 빠집니다.",
+    "Mode": "모드",
+    "GitHub Releases": "GitHub 릴리스",
     "Hold a card to rearrange.": "카드를 길게 눌러 순서를 바꾸세요.",
     "Reset order": "순서 초기화",
     "Rose": "로즈",

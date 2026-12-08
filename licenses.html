@@ -65,7 +65,11 @@
       color-scheme: light;
       --font-ui: "Sixfold Sans", ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       --page: #f6f1e8;
-      --panel: #fbf7f0;
+      /* The panel base is the app's own (#e4d9c7), not a lighter copy: the
+         tint helpers below turn the base into the palette colour, so a
+         different base landed the legal page on a paler panel than the app
+         it belongs to in Custom and Wallpaper. */
+      --panel: #e4d9c7;
       --ink: #2f2b26;
       --muted: #6b6258;
       --line: rgba(47, 43, 38, 0.14);
@@ -76,7 +80,7 @@
     html[data-theme="dark"] {
       color-scheme: dark;
       --page: #1a1918;
-      --panel: #24211d;
+      --panel: #302b25;
       --ink: #f1eae0;
       --muted: #b9aea2;
       --line: rgba(241, 234, 224, 0.16);
@@ -257,6 +261,9 @@
     }
     html[data-motion="reduced"] { scroll-behavior: auto; }
   </style>
+  <!-- The same edge glass the app uses: this page is its own document, so it
+       links the shared stylesheet instead of carrying a second implementation. -->
+  <link rel="stylesheet" href="css/edge-glass.css?v=1.0.0" />
   <script>
     // The palette (Warm, Ocean, Forest, Berry, Dusk, Red) is a setting of its
     // own, and the app tints its page, panels and accent with it. This page is a
@@ -1114,14 +1121,14 @@ Public License instead of this License.  But first, please read
     <span><a href="https://github.com/Moh23rd/Sixfold" target="_blank" rel="noopener">Source code</a></span>
   </footer>
 
-  <div class="edge-blur edge-blur--top" aria-hidden="true">
+  <div class="edge-glass edge-glass--top" aria-hidden="true">
     <span></span><span></span><span></span>
   </div>
-  <div class="edge-blur edge-blur--bottom" aria-hidden="true">
+  <div class="edge-glass edge-glass--bottom" aria-hidden="true">
     <span></span><span></span><span></span>
   </div>
 
-  <script src="i18n/i18n-locale.js?v=7.0.1"></script>
+  <script src="i18n/i18n-locale.js?v=7.0.2"></script>
   <script>
     // The same catalog loader the hub uses: only the reader's language is
     // fetched, and i18n.js translates this page's copy in place.
@@ -1132,7 +1139,7 @@ Public License instead of this License.  But first, please read
       });
     })();
   </script>
-  <script src="i18n/i18n.js?v=7.0.1"></script>
+  <script src="i18n/i18n.js?v=7.0.2"></script>
   <script>
     // Load the bundled Google Sans Flex face directly; the standalone legal page
     // does not use the app's stylesheet font-loading/recovery path.
@@ -1150,7 +1157,7 @@ Public License instead of this License.  But first, please read
   </script>
   <!-- Back has to return to the hub from here, not close the app, and the bar
        icons have to follow this page's appearance. Both are the shell's job. -->
-  <script src="js/native.js?v=5.2.2"></script>
+  <script src="js/native.js?v=5.3.4"></script>
   <script>
     // Leaving this page for the hub is a return, not a launch: the app reads
     // this flag before it paints and comes back without its splash and its

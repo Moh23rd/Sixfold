@@ -1,0 +1,404 @@
+/* ==========================================================================
+   Edge glass
+   --------------------------------------------------------------------------
+   Content loses focus and contrast as it scrolls under the phone's transparent
+   system bars. That is the scroll edge effect Apple describes in the Human
+   Interface Guidelines, and the progressive blur Android documents for Compose:
+
+     - Apple HIG, Materials: a material pairs blur with a luminosity adjustment,
+       and a scroll edge effect blurs and reduces the opacity of the content
+       behind it. Reduce Transparency is answered with a more opaque surface,
+       not with nothing.
+       https://developer.apple.com/design/Human-Interface-Guidelines/materials
+     - Android, "Blurring in Compose": progressive blur varies the radius
+       spatially across a surface (BlurRadiusSpec gradients), rather than
+       applying one radius to the whole area.
+       https://developer.android.com/develop/ui/compose/graphics/blur/overview
+     - Android, "Edge-to-edge design": scrolling content may run under the bars,
+       and a matching background gradient (a scrim) is what keeps the chrome
+       legible over it.
+       https://developer.android.com/design/ui/mobile/guides/layout-and-content/edge-to-edge
+     - CSS: backdrop-filter filters only the pixels painted behind the element,
+       and mask-image fades the element including that filtered result, so a
+       masked backdrop layer is a real cross-dissolve and not a gradient laid
+       over a blurred rectangle.
+       https://developer.mozilla.org/en-US/docs/Web/CSS/backdrop-filter
+       https://developer.mozilla.org/en-US/docs/Web/CSS/mask-image
+       https://www.w3.org/TR/filter-effects-2/#BackdropFilterProperty
+
+   CSS has no gradient blur, so the spatial ramp is composited from shards: each
+   shard is one constant-radius backdrop pass, masked by a linear gradient. Two
+   rules make the stack read as a single variable blur:
+
+     1. Only one hand-over happens at a time. Where a shard fades out, the next
+        one is already fully opaque underneath, and it stays opaque until the
+        hand-over after it. The composite is therefore exactly
+        (1 - t) * blur(a) + t * blur(b) — no unblurred backdrop leaks through a
+        half-open pair, which is what makes a stacked ramp look hazy in the
+        middle.
+     2. Every hand-over ends on a transparent stop. A mask that ends opaque cuts
+        its neighbour off mid-band, and that cut is the horizontal seam.
+
+   Measured from the band's outer edge (0 = system bar, 1 = content edge), the
+   effective radius is:
+     0.00 - 0.15   13px          full frost under the bar
+     0.15 - 0.55   13 -> 3.5px   first hand-over
+     0.55 - 0.80   3.5 -> 0.8px  second hand-over
+     0.80 - 0.88   0.8px         whisper
+     0.88 - 1.00   0.8 -> 0px    lands on sharp content, no seam
+
+   The shards are shards, not full-height layers, because a backdrop-filter pays
+   for the whole box it covers; three full-height passes over the band would
+   cost three times the pixels for the same picture.
+
+   On top of the blur sits the veil: the page colour, masked from ~45% at the
+   bar to nothing at the content edge. That is the HIG's "reduces the opacity of
+   background content" and Android's scrim in one surface, and it is what keeps
+   status-bar icons and a resting header legible over any card. Saturation
+   rides with the deepest pass so the frost keeps the content's colour instead
+   of averaging it to grey.
+
+   The band is only as tall as the chrome it protects, it is decoration (no
+   pointer target, no motion, no will-change), and it is hidden while a sheet or
+   result overlay owns the screen. Where backdrop-filter is missing, in lite
+   mode, or under Reduce Transparency, the same geometry paints the scrim
+   instead of disappearing: content under the bars still loses contrast, it just
+   loses it to a surface rather than to a blur.
+   ========================================================================== */
+
+/* Safe-area tokens. Both channels resolve once here: the WebView's env() on iOS
+   and in a browser, and the --safe-area-inset-* properties MainActivity writes
+   for the Android shell, whose WebView reports env() as zero. Every screen and
+   both edge bands measure the same thing. */
+:root {
+  --sa-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --sa-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  --sa-bottom: max(
+    env(safe-area-inset-bottom, 0px),
+    env(safe-area-max-inset-bottom, 0px),
+    var(--safe-area-inset-bottom, 0px)
+  );
+  --sa-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+
+  /* One ladder drives the band height and the tightest resting gutter: the band
+     is the bar plus the feather, and --edge-gutter-* is that plus 2px of
+     clearance for the screen. Screens that need more space add to it; none
+     should ever ask for less. */
+  --edge-feather-top: 16px;
+  --edge-feather-bottom: 8px;
+  --edge-band-top: calc(var(--sa-top) + var(--edge-feather-top));
+  --edge-band-bottom: calc(var(--sa-bottom) + var(--edge-feather-bottom));
+  --edge-gutter-top: calc(var(--edge-band-top) + 2px);
+  --edge-gutter-bottom: calc(var(--edge-band-bottom) + 2px);
+
+  /* The pre-6.1 names stay as aliases: screens that still pad with the old
+     --pb-* pair now measure the same band as the glass does. */
+  --pb-band-top: var(--edge-band-top);
+  --pb-band-bottom: var(--edge-band-bottom);
+  --pb-gutter-top: var(--edge-gutter-top);
+  --pb-gutter-bottom: var(--edge-gutter-bottom);
+}
+
+/* The feather never exceeds the tightest resting gutter, so both bands end
+   inside the gutter instead of on top of resting content. Measured gutters:
+   top is 20px on play screens, 18px on the hub, 10-12px on short screens and
+   8px in landscape; bottom is 10-16px on tall screens, 8px short and 6px in
+   landscape. The insets dominate the heights, so both bands stay as thick as
+   the system bars themselves on a phone. */
+@media (max-height: 700px) {
+  :root {
+    --edge-feather-top: 8px;
+    --edge-feather-bottom: 6px;
+  }
+}
+
+/* From this width the Merge screen switches to its desktop grid, which drops
+   its outer padding and puts the header 10px from the top. */
+@media (min-width: 900px) {
+  :root { --edge-feather-top: 8px; }
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  :root {
+    --edge-feather-top: 6px;
+    --edge-feather-bottom: 4px;
+  }
+}
+
+/* Off by default, and switched on by the screens that own it. Positive scoping
+   rather than a list of exclusions: the document body already ships
+   data-screen="hub", the badge collection names itself the same way, and the
+   legal page names itself on the root. A new screen therefore gets no glass
+   until it asks, instead of silently inheriting one. */
+.edge-glass {
+  position: fixed;
+  right: 0;
+  left: 0;
+  z-index: 40;
+  display: none;
+  height: min(var(--edge-band-top), 72px);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+
+  /* The painted path. This is the whole band wherever the blur cannot run, and
+     the @supports block below takes it away when the shards can. The scrim is
+     opaque at the bar and releases across the feather, so the content under the
+     system bar still recedes without a hard line. */
+  background: var(--page);
+  -webkit-mask-image: linear-gradient(
+    var(--edge-direction, to top),
+    #000 0%,
+    rgba(0, 0, 0, 0.62) 38%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    var(--edge-direction, to top),
+    #000 0%,
+    rgba(0, 0, 0, 0.62) 38%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+body[data-screen="hub"] .edge-glass,
+body[data-screen="badges"] .edge-glass,
+html[data-page="legal"] .edge-glass { display: block; }
+
+/* Every mask below is written the same way: 0% is the band's outer edge (the
+   system bar) and 100% is its inner edge (the content). A top band's outer edge
+   is the top of its box, so its gradient runs `to bottom`; the bottom band
+   mirrors, and its gradient runs `to top`. Getting these the wrong way round
+   masks the deepest pass out from under the bar, which is a ramp that only
+   whispers.
+
+   That also puts the direction on the band rather than on each shard, so the
+   shards, the veil, the grain and the scrim cannot disagree about which edge
+   they are fading toward. */
+.edge-glass--top {
+  top: 0;
+  --edge-direction: to bottom;
+}
+
+/* The bottom band measures the same tokens as the screens' own padding, so a
+   screen that keeps its footer above --edge-gutter-bottom always keeps it clear
+   of the band. */
+.edge-glass--bottom {
+  bottom: 0;
+  height: min(var(--edge-band-bottom), 72px);
+  --edge-direction: to top;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .edge-glass {
+    background: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  /* One shard: a constant-radius backdrop pass, visible only through its own
+     slice of the band. The mask is the whole cross-dissolve. */
+  .edge-glass > span {
+    position: absolute;
+    right: 0;
+    left: 0;
+    -webkit-backdrop-filter: blur(var(--edge-blur, 1px));
+    backdrop-filter: blur(var(--edge-blur, 1px));
+    -webkit-mask-image: var(--edge-mask);
+    mask-image: var(--edge-mask);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+
+  /* The shards hang off the band's outer edge. The bottom band mirrors by
+     anchoring from its own outer edge, so the geometry is written once and only
+     the mask direction flips. */
+  .edge-glass--top > span { top: var(--edge-offset, 0); }
+  .edge-glass--bottom > span { bottom: var(--edge-offset, 0); }
+
+  /* Whisper: starts where the body pass is still fully opaque, so its hard top
+     edge can never show. It is the last pass to fade, and it fades to nothing
+     exactly at the content edge. */
+  .edge-glass > span:nth-child(1) {
+    height: 45%;
+    --edge-offset: 55%;
+    --edge-blur: 0.8px;
+    --edge-mask: linear-gradient(
+      var(--edge-direction, to top),
+      #000 0%,
+      #000 73.33%,
+      rgba(0, 0, 0, 0) 100%
+    );
+  }
+
+  /* Body: opaque from the bar to the second hand-over, then it releases into
+     the whisper. Its first hand-over is the deep pass fading over it. */
+  .edge-glass > span:nth-child(2) {
+    height: 80%;
+    --edge-blur: 3.5px;
+    --edge-mask: linear-gradient(
+      var(--edge-direction, to top),
+      #000 0%,
+      #000 68.75%,
+      rgba(0, 0, 0, 0) 100%
+    );
+  }
+
+  /* Deep: the full frost under the bar, holding for the bar's own height and
+     then handing over to the body across 40% of the band. Only this pass
+     carries saturation, so three passes cannot compound into a lamp. */
+  .edge-glass > span:nth-child(3) {
+    height: 55%;
+    --edge-blur: 13px;
+    --edge-mask: linear-gradient(
+      var(--edge-direction, to top),
+      #000 0%,
+      #000 27.27%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    -webkit-backdrop-filter: blur(var(--edge-blur)) saturate(1.25);
+    backdrop-filter: blur(var(--edge-blur)) saturate(1.25);
+  }
+
+  /* A slow mask ramp in eight bits can step into visible tonal ledges across
+     smooth colour. A fixed grey speckle, strongest under the bar and gone by
+     the content edge, dithers those steps away. It sits above the shards (which
+     is why it carries a z-index) so the blur cannot average it into nothing,
+     and it never animates. */
+  .edge-glass::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.045;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='72' height='72' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 72px 72px;
+    -webkit-mask-image: linear-gradient(
+      var(--edge-direction, to top),
+      rgba(0, 0, 0, 0.8) 0%,
+      rgba(0, 0, 0, 0.3) 45%,
+      rgba(0, 0, 0, 0) 78%
+    );
+    mask-image: linear-gradient(
+      var(--edge-direction, to top),
+      rgba(0, 0, 0, 0.8) 0%,
+      rgba(0, 0, 0, 0.3) 45%,
+      rgba(0, 0, 0, 0) 78%
+    );
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+
+  /* The veil: the page colour over the blur, at its strongest at the bar and
+     gone before the content edge. This is the scroll edge effect's opacity
+     falloff and the system-bar scrim in one surface, and it is what keeps the
+     bar legible over a bright card in either theme. */
+  .edge-glass::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    pointer-events: none;
+    background-color: var(--page);
+    -webkit-mask-image: linear-gradient(
+      var(--edge-direction, to top),
+      rgba(0, 0, 0, 0.45) 0%,
+      rgba(0, 0, 0, 0.28) 30%,
+      rgba(0, 0, 0, 0.08) 62%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    mask-image: linear-gradient(
+      var(--edge-direction, to top),
+      rgba(0, 0, 0, 0.45) 0%,
+      rgba(0, 0, 0, 0.28) 30%,
+      rgba(0, 0, 0, 0.08) 62%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+
+  /* A sheet already blurs the whole page behind it, so skip the extra passes
+     while one is open. */
+  html.sheet-open .edge-glass { display: none; }
+
+  /* The result overlay lives inside the play area's own stacking context, so
+     the bands step out of the way there too instead of blurring its card.
+     Kept in its own support check so an engine without :has() still gets the
+     sheet rule above. */
+  @supports selector(:has(*)) {
+    html:has(.overlay:not([hidden])) .edge-glass { display: none; }
+  }
+
+  /* Data-saver mode, and the `?perf=lite` override: the same band painted as
+     one page-coloured surface fading toward the content, no blur and no
+     compositing, on the same safe-area geometry. Memory and thread counts do
+     not choose this — a phone that supports backdrop-filter gets the ramp
+     above. */
+  html.perf-lite .edge-glass {
+    background: var(--page);
+    -webkit-mask-image: linear-gradient(
+      var(--edge-direction, to top),
+      #000 0%,
+      rgba(0, 0, 0, 0.62) 38%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    mask-image: linear-gradient(
+      var(--edge-direction, to top),
+      #000 0%,
+      rgba(0, 0, 0, 0.62) 38%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+
+  html.perf-lite .edge-glass > span { display: none; }
+  html.perf-lite .edge-glass::before { display: none; }
+  html.perf-lite .edge-glass::after { display: none; }
+}
+
+/* Reduce Transparency asks for more opaque surfaces instead of see-through
+   ones, so the band keeps its scrim and drops the blur. This is outside the
+   @supports block because it has to undo that block's overrides. */
+@media (prefers-reduced-transparency: reduce) {
+  .edge-glass {
+    background: var(--page);
+    -webkit-mask-image: linear-gradient(
+      var(--edge-direction, to top),
+      #000 0%,
+      rgba(0, 0, 0, 0.7) 45%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    mask-image: linear-gradient(
+      var(--edge-direction, to top),
+      #000 0%,
+      rgba(0, 0, 0, 0.7) 45%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+
+  .edge-glass > span,
+  .edge-glass::before,
+  .edge-glass::after { display: none; }
+}

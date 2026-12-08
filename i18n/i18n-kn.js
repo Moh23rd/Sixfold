@@ -8,6 +8,10 @@
     "ogDescription": "ಆರು ಆಟಗಳು. ಭರ್ತಿ ಇಲ್ಲ. ಆಫ್‌ಲೈನ್ ಜೇಬಿನ ಆರ್ಕೇಡ್: ಆರು ಒಗಟುಗಳು, ಖಾತೆಗಳಿಲ್ಲ, ಜಾಹೀರಾತುಗಳಿಲ್ಲ."
   },
   "messages": {
+    "Infinite": "ಅನಂತ",
+    "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "ಅನಂತ ಟಿಕ್ ಟ್ಯಾಕ್ ಟೋ: ಪ್ರತಿ ಬದಿಗೂ ಮೂರು ಗುರುತುಗಳು — ನಾಲ್ಕನೆಯದನ್ನು ಇಟ್ಟಾಗ ಹಳೆಯ ಗುರುತು ಬೋರ್ಡ್‌ನಿಂದ ಹೊರಟುಹೋಗುತ್ತದೆ.",
+    "Mode": "ಮೋಡ್",
+    "GitHub Releases": "GitHub ಬಿಡುಗಡೆಗಳು",
     "Hold a card to rearrange.": "ಕ್ರಮ ಬದಲಿಸಲು ಕಾರ್ಡ್ ಒತ್ತಿ ಹಿಡಿಯಿರಿ.",
     "Reset order": "ಕ್ರಮ ಮರುಹೊಂದಿಸಿ",
     "Rose": "ಗುಲಾಬಿ",
