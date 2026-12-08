@@ -256,23 +256,28 @@ cause of a regression is visible without opening the report.
 ## Cache footprint baselines
 
 The Playwright core shard records the installed Cache Storage footprint for
-all twelve locales. A normal run compares it with the latest successful
-artifact and fails when a locale grows by more than the larger of 24 KiB or
-1.5% of its previous footprint.
+all twelve locales. Every run compares it with the reviewed baseline committed
+at `scripts/locale-cache-baseline.json` and fails when a locale grows by more
+than the larger of 24 KiB or 1.5% of its baseline footprint. Because the
+baseline is in the repository, a pull request is compared with the numbers
+review already saw, and the merge to main needs no follow-up dispatch.
 
-An intentional growth needs a new baseline, not a quiet limit change. Record
-the current report with the reason and approver, then upload that file as the
-`locale-cache-footprints-*` artifact (or attach it to the approved review):
+A normal run also uploads its measured report as the
+`locale-cache-footprints-*` artifact; the drift table in the job summary names
+the class and the largest file behind any growth, so a failure explains itself
+before the artifact is opened.
+
+An intentional growth needs a new baseline, not a quiet limit change. Download
+the report from the run that measured it (or run `npx playwright test
+tests/cache-footprint.spec.js` locally), write the baseline with the reason and
+approver, and commit that file in the same pull request:
 
 ```sh
 node scripts/rebaseline-cache-footprint.mjs \
   --current test-results/<run>/locale-cache-footprints.json \
-  --output locale-cache-footprints-rebaselined.json \
   --reason "Arabic catalog grew for the accessibility copy" \
   --approved-by "release-review"
 ```
 
-In GitHub Actions, dispatch **Test** with `rebaseline_reason` (and optionally
-`rebaseline_approved_by`) filled in. The core shard records the current report
-with that metadata and uploads it as the next baseline; the drift comparison is
-skipped for that approved run, then resumes against the new artifact.
+The script defaults to `scripts/locale-cache-baseline.json`. `npm run
+rebaseline:cache` is the same command.

@@ -125,6 +125,10 @@ const ALLOWED = new Map([
     'guarded by the `Intl.Segmenter` check; the fallback splits the word by code point'
   ],
   [
+    'js/games.js:Intl.Segmenter',
+    'guarded by the `Intl.Segmenter` check; the fallback splits the What’s New sentence on its spaces'
+  ],
+  [
     'js/wordle.js:navigator.clipboard',
     'guarded by the `navigator.clipboard` check; the share card above is the working path'
   ]

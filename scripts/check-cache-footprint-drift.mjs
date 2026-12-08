@@ -54,7 +54,7 @@ function localesByCode(report, label) {
     if (locales.has(entry.locale)) {
       throw new Error('The ' + label + ' report contains duplicate locale ' + entry.locale);
     }
-    locales.set(entry.locale, entry.totalBytes);
+    locales.set(entry.locale, entry);
   }
   return locales;
 }
@@ -65,6 +65,59 @@ function kibibytes(bytes) {
 
 function allowedIncrease(previousBytes) {
   return Math.max(MIN_INCREASE_BYTES, Math.ceil(previousBytes * INCREASE_RATIO));
+}
+
+function signed(bytes) {
+  return (bytes >= 0 ? '+' : '') + kibibytes(bytes) + ' KiB';
+}
+
+/* byKind and files are optional: a report recorded before they existed still
+   compares totals. */
+function kindTotals(entry) {
+  const totals = new Map();
+  const byKind = entry && entry.byKind;
+  if (!byKind) return totals;
+  for (const [kind, bytes] of Object.entries(byKind)) {
+    if (Number.isFinite(bytes)) totals.set(kind, bytes);
+  }
+  return totals;
+}
+
+function fileTotals(entry) {
+  const totals = new Map();
+  const files = entry && entry.files;
+  if (!files) return totals;
+  for (const [file, bytes] of Object.entries(files)) {
+    if (Number.isFinite(bytes)) totals.set(file, bytes);
+  }
+  return totals;
+}
+
+/* Which class grew, and which file grew most. The locale total says that a
+   locale moved; this says whether a script, a font or the legal copy did it. */
+function growth(previousEntry, currentEntry) {
+  const kinds = [];
+  const before = kindTotals(previousEntry);
+  const after = kindTotals(currentEntry);
+  for (const [kind, bytes] of after) {
+    const delta = bytes - (before.get(kind) || 0);
+    if (delta !== 0) kinds.push({ kind, delta });
+  }
+  kinds.sort((a, b) => b.delta - a.delta);
+
+  const files = [];
+  const oldFiles = fileTotals(previousEntry);
+  const newFiles = fileTotals(currentEntry);
+  for (const [path, bytes] of newFiles) {
+    const delta = bytes - (oldFiles.get(path) || 0);
+    if (delta !== 0) files.push({ path, delta });
+  }
+  files.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  return { kinds, largest: files[0] || null };
+}
+
+function describeKinds(kinds) {
+  return kinds.slice(0, 3).map((kind) => kind.kind + ' ' + signed(kind.delta)).join(', ');
 }
 
 function summaryDrift(row) {
@@ -82,7 +135,7 @@ function summaryCeiling(row, maxLocaleBytes) {
   return 'OK';
 }
 
-function writeStepSummary({ currentPath, previousPath, maxLocaleBytes, rows, failures, nearCeiling }) {
+function writeStepSummary({ currentPath, previousPath, maxLocaleBytes, rows, failures, nearCeiling, grew }) {
   const target = process.env.GITHUB_STEP_SUMMARY;
   if (!target) return;
 
@@ -122,6 +175,24 @@ function writeStepSummary({ currentPath, previousPath, maxLocaleBytes, rows, fai
           ' KiB of headroom left below the ' + kibibytes(maxLocaleBytes) + ' KiB ceiling.'
         );
       }
+    }
+  }
+
+  if (grew.length > 0) {
+    lines.push(
+      '',
+      '### Growth by kind',
+      '',
+      'Largest classes first; the file is the biggest single change in that locale.',
+      '',
+      '| Locale | Delta | Largest kinds | Largest file |',
+      '| --- | ---: | --- | --- |'
+    );
+    for (const row of grew) {
+      lines.push(
+        '| ' + row.locale + ' | ' + signed(row.delta) + ' | ' + describeKinds(row.kinds) + ' | ' +
+        (row.largest ? row.largest.path + ' ' + signed(row.largest.delta) : 'n/a') + ' |'
+      );
     }
   }
 
@@ -168,16 +239,22 @@ function main() {
   const failures = [];
   const nearCeiling = [];
 
-  for (const [locale, currentBytes] of current) {
+  for (const [locale, currentEntry] of current) {
+    const currentBytes = currentEntry.totalBytes;
+    const previousEntry = previous.get(locale) || null;
     const near = currentBytes >= warningThreshold;
     const row = {
       locale,
       currentBytes,
-      previousBytes: previous.get(locale),
+      currentEntry,
+      previousEntry,
+      previousBytes: previousEntry ? previousEntry.totalBytes : undefined,
       delta: undefined,
       limit: undefined,
       failed: false,
-      nearCeiling: near
+      nearCeiling: near,
+      kinds: [],
+      largest: null
     };
     rows.push(row);
 
@@ -194,6 +271,9 @@ function main() {
     row.delta = currentBytes - row.previousBytes;
     row.limit = allowedIncrease(row.previousBytes);
     row.failed = row.delta > row.limit;
+    const changed = growth(row.previousEntry, row.currentEntry);
+    row.kinds = changed.kinds;
+    row.largest = changed.largest;
     if (row.failed) failures.push(row);
 
     console.log(
@@ -206,14 +286,30 @@ function main() {
     );
   }
 
+  // A locale can grow without failing; the breakdown still explains where the
+  // bytes went, which is what a review of the drift table asks next.
+  const grew = rows.filter((row) => row.delta > 0 && (row.kinds.length > 0 || row.largest));
+
   writeStepSummary({
     currentPath: args.current,
     previousPath: args.previous,
     maxLocaleBytes,
     rows,
     failures,
-    nearCeiling
+    nearCeiling,
+    grew
   });
+
+  if (grew.length > 0) {
+    console.log('');
+    console.log('Growth by kind (largest file in parentheses):');
+    for (const row of grew) {
+      console.log(
+        '  ' + row.locale.padEnd(7) + signed(row.delta).padStart(11) + '  ' + describeKinds(row.kinds) +
+        (row.largest ? '  (' + row.largest.path + ' ' + signed(row.largest.delta) + ')' : '')
+      );
+    }
+  }
 
   for (const row of nearCeiling) {
     if (row.currentBytes > maxLocaleBytes) {
@@ -241,7 +337,8 @@ function main() {
     console.log(
       '::error title=Cache footprint drift (' + failure.locale + ')::Grew ' +
       kibibytes(failure.delta) + ' KiB (' + kibibytes(failure.previousBytes) + ' -> ' +
-      kibibytes(failure.currentBytes) + ' KiB), above the ' + kibibytes(failure.limit) + ' KiB limit.'
+      kibibytes(failure.currentBytes) + ' KiB), above the ' + kibibytes(failure.limit) + ' KiB limit.' +
+      (failure.largest ? ' Largest file: ' + failure.largest.path + ' ' + signed(failure.largest.delta) + '.' : '')
     );
   }
   console.log('[cache footprint drift] ' + failures.length + ' locale(s) exceeded the allowed increase.');

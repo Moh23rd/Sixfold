@@ -14,8 +14,12 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const KIB = 1024;
 const TOTAL_BUDGET = 1600 * KIB;
+// The class budgets are per-class ceilings; TOTAL_BUDGET is the binding one.
 const CLASS_BUDGETS = {
-  documents: 208 * KIB,
+  // 224 KiB: index.html plus the two legal texts the shell ships offline
+  // (licenses.html and LICENSE). Those two are 43% of the class, so the legal
+  // copy alone left the page that is actually edited at zero headroom.
+  documents: 224 * KIB,
   css: 360 * KIB,
   // 704 KiB: the Water Sort pour now renders every tube on one canvas instead
   // of a pile of DOM glasses and CSS, and Fruit Merge paints eleven modelled
