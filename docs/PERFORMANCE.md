@@ -12,8 +12,12 @@ and how to measure a change.
 - `will-change` is attached while an element moves and removed when it stops.
   The promoted surfaces are the cover tilt, the closing sheet card, the What's
   New glide and exit, the theme cross-fade and the overscroll stretch.
-  `tests/compositor.spec.js` samples every element's `will-change` at rest and
-  fails if one survives its motion.
+  `tests/compositor.spec.js` samples the active screen at rest: it reads
+  `will-change`, the computed transform (`matrix3d` once a 3D transform
+  promotes a layer), the declared inline transform and the stylesheet rules
+  that match, because Chromium flattens `translateZ(0)` and
+  `translate3d(x, y, 0)` to a 2D matrix. Any layer still promoted at rest
+  fails.
 - Controls move in 150–250 ms and larger surfaces in 250–350 ms on ease-out
   curves. The Motion setting gates the decorative motion, and script-driven
   motion honours `prefers-reduced-motion`.
