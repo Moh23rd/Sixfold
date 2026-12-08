@@ -139,16 +139,9 @@
   // The WebView that runs the installed app has no download manager, so an
   // <a download> writes nothing at all. The app writes a real file into its
   // cache and hands it to the system share sheet instead, so a backup can go
-  // to Files, Drive or a chat.
-  function textToBase64(text) {
-    const bytes = new TextEncoder().encode(text);
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    }
-    return btoa(binary);
-  }
-
+  // to Files, Drive or a chat. The file is plain JSON (UTF-8): the restore
+  // path reads it back with FileReader.readAsText and JSON.parse, so a base64
+  // blob would be rejected as "not a valid JSON backup".
   async function saveBackupNatively(text, name) {
     const plugins = (window.Capacitor && window.Capacitor.Plugins) || {};
     const filesystem = plugins.Filesystem;
@@ -157,9 +150,9 @@
     try {
       written = await filesystem.writeFile({
         path: name,
-        data: textToBase64(text),
+        data: text,
         directory: 'CACHE',
-        encoding: 'base64'
+        encoding: 'utf8'
       });
     } catch (err) {
       status('The app could not write the backup file.');
