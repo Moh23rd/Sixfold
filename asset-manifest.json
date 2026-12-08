@@ -3,7 +3,7 @@
     {
       "path": "index.html",
       "bytes": 120494,
-      "sha256": "ffe4abb4fdb62e1f00792fe1d751cffadbc58a42da490841f3d7f11787c3610f"
+      "sha256": "d48fe225f0d083138e8b95a9e0adfdf7d40444f464b27c1b0c981a46620a7a8c"
     },
     {
       "path": "licenses.html",
@@ -87,8 +87,8 @@
     },
     {
       "path": "js/settings.js",
-      "bytes": 12320,
-      "sha256": "a91fc93d85ef4ed074fd548cf0b539020a0d5a83219486cf4a2a96e95ed130ca"
+      "bytes": 12213,
+      "sha256": "c633c569edfc32d80e0433c2acce95f68adced642f70de3bb41b89fb1e64e89b"
     },
     {
       "path": "js/sudoku.js",

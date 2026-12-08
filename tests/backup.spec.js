@@ -112,14 +112,12 @@ test('inside the app a backup is a real file, not an invisible download', async 
 
   const result = await page.evaluate(() => {
     const write = window.__writes[0];
-    const binary = atob(write.data);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
     return {
       path: write.path,
       directory: write.directory,
       encoding: write.encoding,
-      payload: JSON.parse(new TextDecoder().decode(bytes)),
+      data: write.data,
+      payload: JSON.parse(write.data),
       shares: window.__shares.slice(),
       downloads: window.__downloads.slice()
     };
@@ -127,7 +125,13 @@ test('inside the app a backup is a real file, not an invisible download', async 
 
   expect(result.path).toMatch(/^sixfold-backup-\d{4}-\d{2}-\d{2}\.json$/);
   expect(result.directory).toBe('CACHE');
-  expect(result.encoding).toBe('base64');
+  expect(result.encoding).toBe('utf8');
+  // The file the app hands to the share sheet must itself be a Sixfold backup:
+  // plain JSON that the restore path can JSON.parse without any decoding step.
+  expect(() => JSON.parse(result.data)).not.toThrow();
+  const parsed = JSON.parse(result.data);
+  expect(parsed.app).toBe('Sixfold');
+  expect(parsed.data).toEqual(expect.objectContaining(SEED));
   expect(result.payload.app).toBe('Sixfold');
   expect(result.payload.data).toEqual(expect.objectContaining(SEED));
 
