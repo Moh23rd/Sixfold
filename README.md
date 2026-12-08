@@ -2,7 +2,8 @@
 
 ![Sixfold — six games. No filler.](og-image.png)
 
-**v6.0** · the Daily Gauntlet, a local profile and a native Android shell.
+**v7.0** · feature-complete and in maintenance — the Daily Gauntlet, a local
+profile and a native Android shell, kept as they are.
 
 Six calm puzzle games in one installable, offline web app. No accounts, no ads,
 no tracking — and the interface runs in twelve languages.

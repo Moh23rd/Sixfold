@@ -99,7 +99,7 @@
       var link = document.createElement('link');
       link.rel = 'manifest';
       link.id = 'manifest-link';
-      link.href = (theme === 'dark' ? 'manifest-dark.webmanifest' : 'manifest.webmanifest') + '?v=6.0.0';
+      link.href = (theme === 'dark' ? 'manifest-dark.webmanifest' : 'manifest.webmanifest') + '?v=7.0.0';
       document.head.appendChild(link);
 
       // Capture Chrome's install event early enough that the Help panel can
@@ -497,15 +497,15 @@
       </header>
 
       <!-- Bump data-version and replace this list with each release. -->
-      <aside class="whats-new" id="whats-new" data-version="6.0" aria-labelledby="whats-new-title" hidden data-fade>
+      <aside class="whats-new" id="whats-new" data-version="7.0" aria-labelledby="whats-new-title" hidden data-fade>
         <details class="whats-new-details">
-          <summary class="whats-new-label" id="whats-new-title">What’s new in 6.0</summary>
+          <summary class="whats-new-label" id="whats-new-title">What’s new in 7.0</summary>
           <ul class="whats-new-list">
-            <li>One colour from your wallpaper: the palette now stays on that hue, with no stray purple or red.</li>
-            <li>Games and the first launch open cleanly, without flashing the screen behind them.</li>
-            <li>Every numbered cover tile opens its game; press and hold one for the hidden seventh.</li>
-            <li>A softer feel: smoother light and dark changes, refined haptics, and a calmer What’s New card.</li>
-            <li>Two ways to play: the installable web app and the direct Android APK — both on 6.0.</li>
+            <li>A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.</li>
+            <li>The What’s New list now reveals one word at a time.</li>
+            <li>The offline cache is measured against a saved baseline, so a release cannot quietly grow it.</li>
+            <li>A pin-only release is tested, so a changed file always reaches installed apps.</li>
+            <li>Two ways to play: the installable web app and the direct Android APK — both on 7.0.</li>
           </ul>
         </details>
         <button class="whats-new-close" id="whats-new-close" type="button" aria-label="Dismiss what’s new" data-fade>×</button>
@@ -749,7 +749,7 @@
               <span class="hub-link-chevron" aria-hidden="true">›</span>
             </button>
           </div>
-          <p class="hub-version" id="app-version" aria-label="Sixfold version 6.0">v6.0</p>
+          <p class="hub-version" id="app-version" aria-label="Sixfold version 7.0">v7.0</p>
         </div>
       </div>
     </div>
@@ -1430,7 +1430,7 @@
         <p class="sheet-note" data-fade>A backup is yours: export it from Look &amp; feel whenever you want a copy.</p>
         <p class="sheet-note" data-fade>Release notes live in <a class="contact-link contact-link--inline" href="https://github.com/Moh23rd/Sixfold/releases" target="_blank" rel="noopener">GitHub Releases</a>. <span>Android builds are attached there when published.</span></p>
         <p class="sheet-note" data-fade><a class="contact-link" href="licenses.html" data-fade>Licenses &amp; source</a></p>
-        <p class="sheet-note version-note" data-fade>Version 6.0</p>
+        <p class="sheet-note version-note" data-fade>Version 7.0</p>
       </section>
     </div>
   </div>
@@ -1592,7 +1592,7 @@
   <script src="js/badges.js?v=1.1.2"></script>
   <script src="js/gauntlet.js?v=1.0.3"></script>
   <script src="js/update.js?v=5.2.0"></script>
-  <script src="i18n/i18n-locale.js?v=6.0.12"></script>
+  <script src="i18n/i18n-locale.js?v=7.0.0"></script>
   <script>
     // Only the active language pack is on the first-visit critical path. Every
     // other catalog is cached when its language is selected.
@@ -1603,7 +1603,7 @@
       });
     })();
   </script>
-  <script src="i18n/i18n.js?v=6.0.12"></script>
+  <script src="i18n/i18n.js?v=7.0.0"></script>
   <script src="js/native.js?v=5.2.2"></script>
   <script src="js/wordle-loader.js?v=5.3.4-wordle"></script>
   <script>
