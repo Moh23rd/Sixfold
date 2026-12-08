@@ -4,7 +4,7 @@
 
 ## v7.0 — 8 December 2026
 
-Internal build: **7.0.0**
+Internal build: **7.0.1**
 
 7.0 adds no game, no screen and no setting. It is the release where the
 collection stops growing: the six games, the daily set, the profile, the twelve

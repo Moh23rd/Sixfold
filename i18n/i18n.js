@@ -25,6 +25,8 @@
   var catalog = { messages: {}, patterns: [] };
 
   var ES = {
+    'Hold a card to rearrange.': 'Mantén una tarjeta para reordenar.',
+    'Reset order': 'Restablecer orden',
     "Warm": "Cálido",
     "Ocean": "Océano",
     "Forest": "Bosque",

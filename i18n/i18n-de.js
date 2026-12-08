@@ -3,6 +3,8 @@
   'use strict';
 
   var M = {
+    "Hold a card to rearrange.": "Halte eine Karte gedrückt zum Umsortieren.",
+    "Reset order": "Reihenfolge zurücksetzen",
     "Rose": "Rosé",
     "Slate": "Schiefer",
     "Ink": "Tinte",

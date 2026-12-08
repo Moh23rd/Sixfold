@@ -8,6 +8,8 @@
     "ogDescription": "六款遊戲。絕不湊數。 輕點一下就能玩。進度只留在這部裝置上。"
   },
   "messages": {
+    "Hold a card to rearrange.": "長按卡片即可重新排序。",
+    "Reset order": "重設順序",
     "Rose": "玫瑰",
     "Slate": "石板",
     "Ink": "墨色",

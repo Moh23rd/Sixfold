@@ -8,6 +8,8 @@
     "ogDescription": "Seis jogos. Sem enrolação. Um toque para jogar. Seu progresso fica neste dispositivo."
   },
   "messages": {
+    "Hold a card to rearrange.": "Segure um cartão para reorganizar.",
+    "Reset order": "Restaurar ordem",
     "Rose": "Rosa",
     "Slate": "Ardósia",
     "Ink": "Tinta",

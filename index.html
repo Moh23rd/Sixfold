@@ -99,7 +99,7 @@
       var link = document.createElement('link');
       link.rel = 'manifest';
       link.id = 'manifest-link';
-      link.href = (theme === 'dark' ? 'manifest-dark.webmanifest' : 'manifest.webmanifest') + '?v=7.0.0';
+      link.href = (theme === 'dark' ? 'manifest-dark.webmanifest' : 'manifest.webmanifest') + '?v=7.0.1';
       document.head.appendChild(link);
 
       // Capture Chrome's install event early enough that the Help panel can
@@ -426,8 +426,8 @@
   </script>
   <link rel="preload" href="fonts/google-sans-flex.woff2?v=5.0.2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/styles.css?v=5.4.7" />
-  <link rel="stylesheet" href="css/games.css?v=5.3.23" />
-  <link rel="stylesheet" href="css/home.css?v=4.1.16" />
+  <link rel="stylesheet" href="css/games.css?v=5.3.24" />
+  <link rel="stylesheet" href="css/home.css?v=4.1.17" />
   <link rel="stylesheet" href="css/polish.css?v=4.0.12" />
   <link rel="stylesheet" href="css/sudoku.css?v=4.0.6" />
   <link rel="stylesheet" href="css/v5.css?v=5.6.12" />
@@ -721,6 +721,8 @@
             </span>
           </button>
         </div>
+
+        <p class="home-arrange-hint" data-fade>Hold a card to rearrange. <button class="home-arrange-reset" id="hub-order-reset" type="button" data-fade hidden>Reset order</button></p>
 
         <aside class="install-fix" id="install-fix" aria-labelledby="install-fix-title" hidden data-fade>
           <span class="install-fix-mark" aria-hidden="true">!</span>
@@ -1080,6 +1082,11 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
         <span class="play-cart" aria-hidden="true"><span class="play-cart-num">03</span><span class="play-cart-kind">Classic</span></span>
+        <!-- The rule switch rides in the cart row: a row of its own cost the
+             fixed play shell height it does not have on a 320x568 phone. -->
+        <div class="ttt-rule" id="ttt-rule">
+          <button type="button" data-ttt-rule="endless" aria-pressed="false" title="Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.">Infinite</button>
+        </div>
         </div>
         <div class="play-title-row">
           <div class="play-intro">
@@ -1586,7 +1593,7 @@
   <script src="js/game.js?v=5.3.6"></script>
   <script src="js/install.js?v=5.0.1"></script>
   <script src="js/sudoku.js?v=5.3.5"></script>
-  <script src="js/games.js?v=5.6.1"></script>
+  <script src="js/games.js?v=5.6.2"></script>
   <script src="js/daily.js?v=5.4.7"></script>
   <script src="js/profile.js?v=1.0.0"></script>
   <script src="js/badges.js?v=1.1.2"></script>

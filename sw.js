@@ -1,7 +1,7 @@
 /* Offline cache for Sixfold. VERSION names the release cache; individual asset
    pins move without it, and scripts/check-shell-pins.mjs keeps them honest. */
 // 7.0 release.
-const VERSION = 'sixfold-7.0.0';
+const VERSION = 'sixfold-7.0.1';
 // A build reuses the cache name so an installed app keeps its offline shell.
 // The staging cache is only visible during install; it never serves a page.
 const STAGING = VERSION + '-install';
@@ -25,13 +25,13 @@ const GAME_CODE = '5.3.6';
 const WORDLE_CODE = '5.3.4-wordle';
 const SUDOKU_GAME_CODE = '5.3.5';
 const LOCALE_FONT = '5.1.4';
-const GAMES_CSS = '5.3.23';
+const GAMES_CSS = '5.3.24';
 const POLISH_CSS = '4.0.12';
-const GAMES_JS = '5.6.1';
+const GAMES_JS = '5.6.2';
 const SUDOKU_CSS = '4.0.6';
 const V5_CSS = '5.6.12';
 const BLUR_CSS = '1.4.1';
-const HOME_CSS = '4.1.16';
+const HOME_CSS = '4.1.17';
 const DAILY_CODE = '5.4.7';
 const PROFILE_CODE = '1.0.0';
 const BADGES_CODE = '1.1.2';

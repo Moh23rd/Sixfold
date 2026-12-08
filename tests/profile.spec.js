@@ -71,6 +71,65 @@ test('the profile backfills per-game daily results from the daily store', async 
   await expect(page.locator('.profile-game[data-game="mines"]')).toContainText('Played 0');
 });
 
+// The reported bug: players who never opened the daily set saw "Played 0"
+// beside their wins, because only the daily round reported a completion. This
+// plays a real round of Tic Tac Toe from the hub and checks the count, the
+// daily store staying empty, and the row on the badges page.
+test('a standalone round counts as a play and never credits the daily set', async ({ page }) => {
+  await seed(page, { 'sixfold.locale.v1': 'en' });
+  await ready(page);
+  expect(await page.evaluate(() => localStorage.getItem('sixfold.daily.v1'))).toBeNull();
+
+  const filled = () =>
+    page.evaluate(
+      () =>
+        Array.from(document.querySelectorAll('#ttt-board .ttt-cell')).filter((cell) =>
+          cell.textContent.trim()
+        ).length
+    );
+
+  await page.locator('.home-game[data-game="ttt"]').click();
+  await expect(page.locator('#ttt')).toBeVisible();
+
+  // Click an empty cell, then wait for the board to change: the computer's
+  // reply is what clears `thinking`, so the next click is never swallowed.
+  for (let move = 0; move < 9; move += 1) {
+    if (await page.locator('#ttt-result').isVisible()) break;
+    const before = await filled();
+    const empty = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('#ttt-board .ttt-cell')).findIndex(
+        (cell) => !cell.textContent.trim()
+      )
+    );
+    if (empty === -1) break;
+    await page.evaluate(
+      (index) => document.querySelectorAll('#ttt-board .ttt-cell')[index].click(),
+      empty
+    );
+    await expect.poll(filled, { timeout: 5000 }).toBeGreaterThan(before);
+  }
+  await expect(page.locator('#ttt-result')).toBeVisible();
+
+  const summary = await page.evaluate(() => window.SixfoldProfile.summary());
+  expect(byGame(summary, 'ttt').plays, 'the round is counted').toBe(1);
+  expect(byGame(summary, 'ttt').done, 'and it is not a daily credit').toBe(0);
+  expect(
+    await page.evaluate(() => {
+      const daily = JSON.parse(localStorage.getItem('sixfold.daily.v1') || 'null');
+      return daily ? Object.keys(daily.days || {}).length : 0;
+    }),
+    'the daily store is untouched'
+  ).toBe(0);
+
+  // It survives a reload and reaches the badges page.
+  await page.goto('/');
+  await page.waitForFunction(() => window.SixfoldProfile);
+  expect(byGame(await page.evaluate(() => window.SixfoldProfile.summary()), 'ttt').plays).toBe(1);
+  await expect(page.locator('#boot-splash')).toBeHidden();
+  await page.locator('#hub-badges').click();
+  await expect(page.locator('.profile-game[data-game="ttt"]')).toContainText('Played 1');
+});
+
 test('a replay updates the profile without double-counting the daily', async ({ page }) => {
   await ready(page);
 

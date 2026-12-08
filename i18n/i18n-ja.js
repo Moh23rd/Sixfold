@@ -8,6 +8,8 @@
     "ogDescription": "6つのゲーム。手抜きなし。 ワンタップでプレイ。進行状況はこの端末に保存されます。"
   },
   "messages": {
+    "Hold a card to rearrange.": "カードを長押しして並べ替えます。",
+    "Reset order": "並び順をリセット",
     "Rose": "ローズ",
     "Slate": "スレート",
     "Ink": "インク",

@@ -1574,6 +1574,38 @@ html[data-theme="dark"] .ttt-cell { box-shadow: none; }
   box-shadow: none;
 }
 
+/* Infinite mode: the mark that leaves on this player's next placement. Opacity
+   only, so the board keeps its single composited layer. */
+.ttt-cell.is-leaving { opacity: 0.4; }
+
+/* The rule switch rides in the cart row, so it costs no vertical space. */
+.ttt-rule {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.ttt-rule button {
+  min-height: 25px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.ttt-rule button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+
 .ttt-board { position: relative; }
 
 .ttt-strike {
@@ -3544,8 +3576,6 @@ html[data-motion="reduced"] .coach.coach-in { animation: none; }
 
 .whats-new[hidden] { display: none; }
 
-[dir="rtl"] .whats-new { padding-right: 0; padding-left: 8px; }
-
 .whats-new-details { flex: 1; min-width: 0; }
 
 .whats-new-label {
@@ -4189,7 +4219,7 @@ html[data-motion="reduced"] .whats-new { transition: none; }
 
 .whats-new-list li::before {
   content: "";
-  inset-inline-start: 0;
+  left: 0;
   top: 0.22em;
   width: 12px;
   height: 12px;
@@ -4200,7 +4230,7 @@ html[data-motion="reduced"] .whats-new { transition: none; }
 .whats-new-list li::after {
   content: "";
   position: absolute;
-  inset-inline-start: 4px;
+  left: 4px;
   top: 0.42em;
   width: 3px;
   height: 5.5px;
@@ -4208,6 +4238,11 @@ html[data-motion="reduced"] .whats-new { transition: none; }
   border-bottom: 1.4px solid var(--t8);
   transform: rotate(42deg);
 }
+
+/* The offsets are physical so the API 30 WebView, which drops the logical
+   properties, still places the tick; the RTL page gets the mirrored pair. */
+[dir="rtl"] .whats-new-list li::before { left: auto; right: 0; }
+[dir="rtl"] .whats-new-list li::after { left: auto; right: 4px; }
 
 /* Every word is its own box and the opener gives it a delay (--d), so the
    reveal covers wrapped lines and long lists instead of stopping after the
