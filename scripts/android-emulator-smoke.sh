@@ -171,6 +171,13 @@ first_launch_counts() { # <logfile> <extended regex>
 # from before the change under test decides the wrong code, which is how a
 # missing log line here once looked like a working app, so build first and then
 # refuse to install anything this build did not write.
+if [ "${SMOKE_PREBUILT_APK:-0}" = 1 ]; then
+  # CI already built and signed the APK in the Android job and downloaded that
+  # artifact. Rebuilding here would need the signing secrets and a JDK the
+  # emulator job does not carry, so install the artifact the Android job proved.
+  [ -f "$APK" ] || die "SMOKE_PREBUILT_APK is set but $APK is missing; download the Android job's artifact"
+  note "using the debug APK built by the Android job"
+else
 command -v npm >/dev/null 2>&1 || die "npm is missing; this row builds the debug APK before it installs it"
 note "building the debug APK from the current sources"
 # Remove the last package first. Gradle skips a task whose input snapshot it has
@@ -197,6 +204,7 @@ stale=$(find js index.html licenses.html sw.js android/app/src/main/java android
   -type f -newer "$APK" -print -quit 2>/dev/null)
 [ -z "$stale" ] || die "$APK is older than $stale, which changed while the row was building it; this row will not install a build that missed an edit"
 note "the debug APK is this build's output, and no source moved while it ran"
+fi
 
 # The self-test answers the assertion's own adb calls, so it owns SMOKE_ADB.
 # Prepare it before the boot: the wrapper has to be in place for the first

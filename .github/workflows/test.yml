@@ -349,6 +349,9 @@ jobs:
           SMOKE_LAUNCH_ONLY: ${{ matrix.launch_only && '1' || '0' }}
           SMOKE_RETRY_SELF_TEST: ${{ matrix.retry_self_test && '1' || '0' }}
           SMOKE_IMAGE_TAG: ${{ matrix.image_tag || 'google_apis' }}
+          # The Android job already built and signed this artifact. Rebuilding
+          # here would need its signing secrets and a JDK this job does not set up.
+          SMOKE_PREBUILT_APK: '1'
         run: bash scripts/android-emulator-smoke.sh
       # Why this exists: docs/ANDROID.md, "CI verification". A row that failed
       # before the smoke wrote a note has nothing to add here: the failing setup

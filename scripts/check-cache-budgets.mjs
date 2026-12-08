@@ -23,17 +23,15 @@ const CLASS_BUDGETS = {
   // copy alone left the page that is actually edited at zero headroom.
   documents: 224 * KIB,
   css: 360 * KIB,
-  // 704 KiB: the Water Sort pour now renders every tube on one canvas instead
-  // of a pile of DOM glasses and CSS, and Fruit Merge paints eleven modelled
-  // fruit sprites from the same file. Both replaced per-frame work with
-  // one-time art, so the bytes bought the smoother runtime.
-  js: 704 * KIB,
+  // 720 KiB: the Water Sort pour renders every tube on one canvas, Fruit Merge
+  // paints eleven modelled fruit sprites from the same file, and the restored
+  // 6.1 Wordle and Sudoku scripts add the copy those screens need.
+  js: 720 * KIB,
   i18n: 100 * KIB,
-  // 62 KiB: the launcher mark is gradient artwork (a lit plate with six tiles
-  // and a ring) and the class is the favicon, the touch icon and the boot mark;
-  // the large install art stays out of the shell. 17 KiB over the shipped art
-  // covers another export without reserving room a script or stylesheet needs.
-  icons: 62 * KIB,
+  // 46 KiB: the 6.1 launcher mark is smaller than the 6.0 export it replaced,
+  // and the class is only the favicon, the touch icon and the boot mark; the
+  // large install art stays out of the shell.
+  icons: 46 * KIB,
   // One family file: a re-export is deliberate and small, so the ceiling keeps
   // room for one without holding a second font's worth of slack.
   fonts: 150 * KIB
