@@ -35,11 +35,12 @@ all work offline too.
 
 ```sh
 npm ci
-python3 -m http.server 8000     # then open http://localhost:8000
+python3 -m http.server 8000 --bind 127.0.0.1   # then open http://127.0.0.1:8000
 ```
 
-Serve over localhost: the service worker, offline cache and install prompt need a
-real origin.
+Serve over loopback: the service worker, offline cache and install prompt need a
+real origin. To preview uncommitted work without publishing it, `./scripts/beta.sh`
+builds a marked copy in `beta-build/` and serves it on `127.0.0.1:4173`.
 
 ## Checks
 
@@ -55,15 +56,14 @@ npm run assets:manifest:check # shell content hashes
 npm run test:shell-pins   # a shell file may not change without its ?v= pin
 npm run test:shell-pins:fixture # the guard itself, against a throwaway repo
 npm run test:cache-budget # shell bytes by asset class
-npm run preflight         # every guard CI runs, in one pass
+npm run preflight         # the static shell guards, in one pass
 npm run hooks:install     # run preflight automatically before every push
 ```
 
 The Android shell lives in `android/`; build and distribution notes are in
 [docs/ANDROID.md](docs/ANDROID.md). Reproducible font, iOS launch image,
 launcher-art and adaptive-icon builds are in [docs/ASSETS.md](docs/ASSETS.md).
-[docs/](docs/) also holds the 6.0 roadmap and the Wordle audit and source
-manifest.
+[docs/](docs/) also holds the Wordle audit and source manifest.
 
 ## Layout
 
@@ -73,7 +73,7 @@ css/                        one stylesheet per surface: shell, hub, games, polis
 js/                         one script per game plus theme, sharing, daily, i18n glue
 i18n/, fonts/, icons/, splash/, wordle-locales/   locale catalogs and bundled assets
 sw.js                       offline shell and cache
-docs/                       platform notes, roadmap, audit material
+docs/                       platform notes and audit material
 scripts/, tests/            audits and Playwright coverage
 android/                    Capacitor Android project
 ```

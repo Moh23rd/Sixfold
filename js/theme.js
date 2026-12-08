@@ -500,15 +500,6 @@
     document.querySelectorAll('[data-theme-opt]').forEach(function (btn) {
       btn.setAttribute('aria-pressed', btn.dataset.themeOpt === state.theme ? 'true' : 'false');
     });
-    // The header button is a plain light/dark switch, independent of the Auto setting.
-    const toggle = document.getElementById('theme-toggle');
-    if (toggle) {
-      const isDark = root.dataset.theme === 'dark';
-      toggle.setAttribute('aria-pressed', isDark ? 'true' : 'false');
-      const label = isDark ? 'Switch to light theme' : 'Switch to dark theme';
-      toggle.setAttribute('aria-label', label);
-      toggle.title = label;
-    }
   }
 
   // The shell's cold-start window is painted by the system from the app theme
@@ -559,43 +550,8 @@
     if (label) label.textContent = tr(activePalette().label);
   }
 
-  // Where a palette write came from, as one stack frame. Run #163's artifact
-  // showed the app back on Warm with nothing to say what put it there: the
-  // palette changed between the swatch sample and the strip check, and the
-  // capture could only show the result. The caller is the whole cause a logcat
-  // line can carry, so each write names its own. The frame after applyPalette
-  // is the caller; the two helpers themselves sit above it and are not named.
-  function paletteCaller() {
-    try {
-      const frames = String(new Error().stack || '')
-        .split('\n')
-        .map(function (line) { return line.trim().replace(/^at\s+/, ''); })
-        .filter(function (frame) { return frame && frame !== 'Error'; });
-      for (let i = 0; i < frames.length; i++) {
-        if (frames[i].indexOf('applyPalette') !== -1) return frames[i + 1] || frames[i];
-      }
-      return frames[0] || 'an unknown caller';
-    } catch (err) {
-      return 'an unknown caller';
-    }
-  }
-
   function applyPalette(id, persist, instant) {
     const palette = allPalettes().filter(function (p) { return p.id === id; })[0] || PALETTES[0];
-    // Opt-in only: the caller stack names the frame that moved the palette,
-    // but building it on every boot is not worth a release log line.
-    if (window.__sixfoldDebug) {
-      try {
-        console.log(
-          '[appearance] palette ' + state.palette +
-            (state.palette === palette.id ? ' kept' : ' -> ' + palette.id) +
-            (persist ? ', saved' : ', unsaved') +
-            ', at ' + paletteCaller()
-        );
-      } catch (err) {
-        /* a logger that is not there must not stop the switch */
-      }
-    }
     state.palette = palette.id;
     if (!instant && switchIsVisible(persist)) crossFade();
 

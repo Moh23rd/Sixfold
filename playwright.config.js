@@ -4,6 +4,8 @@ module.exports = defineConfig({
   testDir: './tests',
   timeout: 30000,
   expect: { timeout: 7000 },
+  // A stray test.only must not shrink a CI group to one test.
+  forbidOnly: !!process.env.CI,
   fullyParallel: false,
   workers: 1,
   // CI gets the annotations and the JSON report the job summary is built from;
@@ -38,7 +40,8 @@ module.exports = defineConfig({
   webServer: {
     command: 'python3 -m http.server 8000 --bind 127.0.0.1',
     url: 'http://127.0.0.1:8000',
-    reuseExistingServer: true,
+    // A runner must test this checkout; only a local run may reuse a server.
+    reuseExistingServer: !process.env.CI,
     timeout: 15000
   }
 });

@@ -869,22 +869,6 @@
     ctx.closePath();
   }
 
-  function shareColors() {
-    const styles = getComputedStyle(document.documentElement);
-    const pick = function (name, fallback) {
-      const value = styles.getPropertyValue(name).trim();
-      return value || fallback;
-    };
-    return {
-      page: pick('--page', '#f6f1e8'),
-      panel: pick('--panel', '#e4d9c7'),
-      ink: pick('--ink', '#3b3833'),
-      muted: pick('--muted', '#6f665a'),
-      tile: pick('--t2048', '#b9801a'),
-      tileInk: pick('--ink-tile-high', '#fdfbf7')
-    };
-  }
-
   // A square picture of the result, drawn with the colours in use on the page.
   async function buildResultFile(data) {
     try {
