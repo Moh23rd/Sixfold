@@ -813,7 +813,7 @@ test.describe('service worker shell update', () => {
 
     copyShell(dir);
     fs.writeFileSync(worker, [
-      "const VERSION = 'sixfold-6.1.0';",
+      "const VERSION = 'sixfold-7.0.1';",
       "self.addEventListener('install', (event) => {",
       '  event.waitUntil(caches.open(VERSION)',
       "    .then((cache) => cache.put('./old-shell.txt', new Response('old shell')))",
@@ -827,7 +827,7 @@ test.describe('service worker shell update', () => {
     try {
       await page.goto('/test-results/sw-update-shell/');
       await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller);
-      expect(await page.evaluate(() => caches.keys())).toContain('sixfold-6.1.0');
+      expect(await page.evaluate(() => caches.keys())).toContain('sixfold-7.0.1');
 
       // Same script URL, new bytes: the update every installed app takes.
       fs.copyFileSync(path.join(root, 'sw.js'), worker);
@@ -846,7 +846,7 @@ test.describe('service worker shell update', () => {
       await page.waitForFunction(() => !window.__oldShellOnScreen, null, { timeout: 20000 });
       await expect.poll(() => page.evaluate(() =>
         caches.keys().then((keys) => keys.filter((key) => key.startsWith('sixfold-')))
-      )).toEqual(['sixfold-6.0.0']);
+      )).toEqual(['sixfold-7.0.0']);
       expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
       await expect(page.locator('#hub')).toBeVisible();
     } finally {

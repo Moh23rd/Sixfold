@@ -1,6 +1,104 @@
 # Changelog
 
-> Public release label: **v6.0**.
+> Public release label: **v7.0**.
+
+## v7.0 — 8 December 2026
+
+Internal build: **7.0.0**
+
+7.0 adds no game, no screen and no setting. It is the release where the
+collection stops growing: the six games, the daily set, the profile, the twelve
+languages and the Android shell are feature-complete, and this version is about
+keeping them that way. The work went into the guards that protect the release
+rather than into the product — the offline cache now has a reviewed baseline, a
+release that changes one file is covered by a test, the compositor is audited
+instead of assumed, and dead code and duplicate Android resources are gone.
+
+Existing saves, daily history, profiles, Gauntlet runs and backups carry over
+unchanged, and every game, the daily challenge, the Daily Gauntlet, the badges
+page, the twelve languages and both deliveries (browser and APK) work exactly as
+they did in 6.0.
+
+### The release guards
+
+- **The cache baseline is a reviewed file**: `scripts/locale-cache-baseline.json`
+  records the per-locale footprint the last successful run produced, so a pull
+  request is compared with the numbers review actually saw and a merge to `main`
+  no longer needs a rebaseline dispatch. The report behind it carries per-class
+  and per-file bytes, so a drift failure names the class and the largest file
+  that grew.
+- **The footprint report warns before it fails**: successful core jobs keep the
+  per-locale report, compare it with the baseline, and warn inside the final 10%
+  of the 2 MiB budget instead of only failing at the ceiling. The drift table is
+  published in the job summary, and a focused test covers the near-ceiling
+  warning.
+- **A pin-only release is tested**: a release can move one shell file's `?v=`
+  pin without moving the cache name. The service-worker test now installs into
+  the same cache and proves the page still moves onto the new file, which is the
+  path the version-change test never exercised.
+- **The compositor is audited, not assumed**: `tests/compositor.spec.js` pins
+  which elements hold a compositor layer on the hub and in each game, a visual
+  snapshot covers the Fruit Merge and Water Sort boards, and
+  `docs/PERFORMANCE.md` records what the audit measured and why a permanent
+  `will-change` is still not allowed anywhere in the shell.
+- **Shell bytes are budgeted by class**: the cache-budget guard measures each
+  asset class against its own ceiling, so a growth in one class cannot hide
+  inside another's headroom.
+
+### The product, unchanged but tidier
+
+- **What's New reveals word by word**: the list stagger now segments Chinese,
+  Japanese and Korean sentences with `Intl.Segmenter` instead of splitting on
+  spaces, so a script without spaces still reveals its words, and the reveal is
+  re-armed on every disclosure.
+- **The dead update prompt is gone**: the banner could never act — the worker
+  calls `skipWaiting()` on install and activates into a navigation — so it, its
+  markup and its stylesheet rules were removed. The explicit
+  `registration.update()` polling and the update path itself are unchanged.
+- **Dead shell code is removed**: the unused theme-toggle branch, the unused
+  `shareColors()` helper, the dormant palette debug logger, an unused badges
+  export, rules that match no element, and the iOS scripts that pointed at a
+  project that does not exist.
+- **The Android project carries only what it uses**: the Capacitor template test
+  classes, the external-storage FileProvider root, the unused Google-services
+  wiring, the template launcher vectors and the 26 legacy full-screen splash
+  bitmaps are gone. The launch theme still resolves `@drawable/splash_icon`, so
+  the launch and fallback paths keep their art, and the adaptive icon keeps its
+  mipmap layers.
+- **The preview and test guards are tighter**: `scripts/beta.sh` is
+  version-agnostic, stays on loopback and leaves generated and local-only
+  directories out; Playwright refuses `test.only` on CI and never reuses a
+  foreign server there.
+- **The docs describe the tree that exists**: the README, the assets and Android
+  guides and the splash pin notes no longer reference removed tooling, a
+  non-existent roadmap or a broken audit link.
+
+### Release engineering
+
+- **One version across every surface**: the package and lockfile, the hub label,
+  the manifest epoch, the service-worker cache (`sixfold-7.0.0`), the locale
+  catalog epoch and the Android `versionName` move together, and the release-label
+  test checks all of them. Android moves to `versionCode 700` /
+  `versionName "7.0.0"`.
+- **The release label is 7.0, not 6.1**: this cycle started as a maintenance
+  release; it is named 7.0 because it is the first version of a settled product
+  line, and a reader should not expect 6.1 features that do not exist.
+
+### Verification
+
+- **The full Playwright suite is 399 tests across 41 files**, one worker: the
+  twelve-locale layouts and axe scans, every game, the daily set, Gauntlet,
+  profile, share and save, the cache and compositor guards, launch and motion,
+  and the shell guards. A single local run takes about 24 minutes.
+- **The shots are taken, not assumed**: the compositor spec records which
+  elements are promoted on the hub and in each game, and the visual snapshots
+  for the Fruit Merge and Water Sort boards were captured from this build.
+- **Version numbers stay out of translated sentences**: Hindi, Kannada and
+  Arabic localize digits, so a sentence that named the version rendered it as
+  `७.०`; the three What’s New lists name no numeral and their cases pass.
+- **The static guards pass**: i18n catalogs and placeholders, the WebView floor,
+  the asset manifest, the native shell pins (27 pins over 66 files, in both
+  staged copies), the cache budget by class and the shell-pin fixture.
 
 ## v6.0 — 28 November 2026
 
