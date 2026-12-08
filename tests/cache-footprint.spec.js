@@ -126,19 +126,24 @@ test('records the installed Cache Storage footprint for all twelve locales', asy
             else if (/\/wordle-locales\//.test(url.pathname)) kind = 'wordle';
             else if (/\/fonts\/sixfold-/.test(url.pathname)) kind = 'font';
             else if (/\/manifest(?:-dark)?\.webmanifest$/.test(url.pathname)) kind = 'manifest';
-            entries.push({ path: url.pathname + url.search, kind, bytes });
+            // The pin is a cache epoch, not a different file: dropping the
+            // query lets a re-pin compare equal in the drift report.
+            entries.push({ path: url.pathname, kind, bytes });
           }
         }
+        // Two compact maps, not an object per file: the report is committed as
+        // the review baseline, and its shape is read by the drift check.
         const byKind = {};
+        const files = {};
         for (const entry of entries) {
-          byKind[entry.kind] = byKind[entry.kind] || { entries: 0, bytes: 0 };
-          byKind[entry.kind].entries += 1;
-          byKind[entry.kind].bytes += entry.bytes;
+          byKind[entry.kind] = (byKind[entry.kind] || 0) + entry.bytes;
+          files[entry.path] = (files[entry.path] || 0) + entry.bytes;
         }
         return {
           entries: entries.length,
           totalBytes: entries.reduce((sum, entry) => sum + entry.bytes, 0),
-          byKind
+          byKind,
+          files
         };
       });
 
@@ -146,7 +151,8 @@ test('records the installed Cache Storage footprint for all twelve locales', asy
         locale: locale.code,
         totalBytes: footprint.totalBytes,
         entries: footprint.entries,
-        byKind: footprint.byKind
+        byKind: footprint.byKind,
+        files: footprint.files
       });
       console.log(
         '[cache footprint] ' + locale.code.padEnd(7) +

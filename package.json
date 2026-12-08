@@ -20,6 +20,7 @@
     "test:playwright-failures": "node --test scripts/lib/playwright-failures.test.mjs",
     "test:emulator-retry": "bash scripts/test-emulator-retry.sh",
     "test:cache-budget": "node scripts/check-cache-budgets.mjs",
+    "rebaseline:cache": "node scripts/rebaseline-cache-footprint.mjs",
     "test:shell-pins": "node scripts/check-shell-pins.mjs",
     "test:shell-pins:fixture": "node --test scripts/lib/shell-pins.test.mjs",
     "test:unload-bridge": "node scripts/check-unload-bridge.mjs",

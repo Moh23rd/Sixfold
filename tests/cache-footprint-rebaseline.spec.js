@@ -47,6 +47,54 @@ test('a rebaseline carries its reason and approver without changing the measured
   }
 });
 
+test('the committed baseline is a reviewed report the drift check accepts', () => {
+  const baselinePath = path.join(root, 'scripts', 'locale-cache-baseline.json');
+  expect(fs.existsSync(baselinePath), 'scripts/locale-cache-baseline.json is committed').toBe(true);
+
+  const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+  expect(baseline.locales).toHaveLength(12);
+  expect(baseline.maxLocaleBytes).toBe(2 * 1024 * 1024);
+  expect(baseline.baseline.approvedBy).toBeTruthy();
+  expect(baseline.baseline.reason.length).toBeGreaterThanOrEqual(10);
+  expect(baseline.baseline.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  for (const locale of baseline.locales) {
+    expect(locale.totalBytes).toBeGreaterThan(0);
+    expect(locale.byKind).toBeTruthy();
+    expect(Object.keys(locale.files).length).toBeGreaterThan(0);
+  }
+
+  // The workflow reads this file as the previous report; compared with itself
+  // it is zero drift, so a stale baseline cannot pass by accident.
+  const drift = spawnSync(process.execPath, [
+    path.join(root, 'scripts', 'check-cache-footprint-drift.mjs'),
+    '--current', baselinePath,
+    '--previous', baselinePath
+  ], { encoding: 'utf8' });
+  expect(drift.status, drift.stdout + drift.stderr).toBe(0);
+  expect(drift.stdout).toContain('No locale grew beyond its allowed increase.');
+});
+
+test('a rebaseline defaults to the committed baseline path', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sixfold-rebaseline-default-'));
+  const current = path.join(dir, 'current.json');
+  try {
+    fs.writeFileSync(current, JSON.stringify(report(), null, 2));
+    const result = spawnSync(process.execPath, [
+      script,
+      '--current', current,
+      '--reason', 'Default output keeps the reviewed baseline in the tree',
+      '--approved-by', 'release-review'
+    ], { encoding: 'utf8', cwd: dir });
+
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    const written = path.join(dir, 'scripts', 'locale-cache-baseline.json');
+    expect(fs.existsSync(written)).toBe(true);
+    expect(JSON.parse(fs.readFileSync(written, 'utf8')).baseline.approvedBy).toBe('release-review');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a rebaseline without a reason or approver is refused', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sixfold-rebaseline-'));
   const current = path.join(dir, 'current.json');

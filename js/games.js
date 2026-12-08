@@ -174,8 +174,19 @@
     let gliding = 0;
     let opening = false;
 
+    /* Chinese and Japanese write without spaces, so splitting on ' ' left a
+       whole sentence as one box and the reveal had nothing to stagger. A word
+       segmenter finds those boundaries; the space split stays as the fallback
+       for engines below Chromium 87 and for the scripts that use spaces. */
+    let segmenter = null;
+    try {
+      if (typeof Intl !== 'undefined' && Intl.Segmenter && document.documentElement.lang) {
+        segmenter = new Intl.Segmenter(document.documentElement.lang, { granularity: 'word' });
+      }
+    } catch (err) { segmenter = null; }
+
     /* The note is translated as whole sentences at boot, so its words are only
-       split when it first opens. One span per word with a real space between
+       split when it first opens. One span per word with the real text between
        them keeps the sentence, its wrapping and its textContent intact, and
        gives every word on every line its own place in the stagger. */
     function splitWords() {
@@ -186,18 +197,43 @@
         // The sentence is already translated; keep the i18n observer from
         // looking up each isolated word as if it were its own string.
         item.setAttribute('data-i18n-skip', '');
-        const words = text.split(' ');
         item.textContent = '';
-        words.forEach(function (word, wordIndex) {
+        let wordIndex = 0;
+        segments(text).forEach(function (part) {
+          if (!part.word) {
+            item.appendChild(document.createTextNode(part.text));
+            return;
+          }
           const span = document.createElement('span');
           span.className = 'wn-word';
-          span.textContent = word;
+          span.textContent = part.text;
           span.style.setProperty('--d', (itemIndex * 30 + Math.min(wordIndex, 10) * 7) + 'ms');
           item.appendChild(span);
-          if (wordIndex < words.length - 1) item.appendChild(document.createTextNode(' '));
+          wordIndex += 1;
         });
       });
       list.dataset.words = '1';
+    }
+
+    /* Words become boxes; the spaces, punctuation and every other run between
+       them are appended as text, so the sentence reads and wraps exactly as
+       before. */
+    function segments(text) {
+      const parts = [];
+      if (segmenter) {
+        // A Segments object is iterable, not array-like: forEach.call() would
+        // see no length and produce nothing.
+        Array.from(segmenter.segment(text)).forEach(function (part) {
+          parts.push({ text: part.segment, word: part.isWordLike === true });
+        });
+        return parts;
+      }
+      const words = text.split(' ');
+      words.forEach(function (word, index) {
+        parts.push({ text: word, word: true });
+        if (index < words.length - 1) parts.push({ text: ' ', word: false });
+      });
+      return parts;
     }
 
     /* Only the siblings that are on screen need the glide; promoting every

@@ -7,10 +7,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+const DEFAULT_OUTPUT = path.join('scripts', 'locale-cache-baseline.json');
+
 function usage() {
   console.error(
-    'Usage: node scripts/rebaseline-cache-footprint.mjs --current <report.json> --output <baseline.json> ' +
-      '--reason <why> --approved-by <name> [--previous <report.json>]'
+    'Usage: node scripts/rebaseline-cache-footprint.mjs --current <report.json> ' +
+      '[--output ' + DEFAULT_OUTPUT + '] --reason <why> --approved-by <name>'
   );
   process.exit(2);
 }
@@ -19,13 +21,14 @@ function parseArgs(argv) {
   const args = {};
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    if (!['--current', '--output', '--reason', '--approved-by', '--previous'].includes(flag)) usage();
+    if (!['--current', '--output', '--reason', '--approved-by'].includes(flag)) usage();
     if (!argv[index + 1] || argv[index + 1].startsWith('--')) usage();
     const key = flag.slice(2).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
     args[key] = argv[index + 1];
     index += 1;
   }
-  if (!args.current || !args.output || !args.reason || !args.approvedBy) usage();
+  if (!args.current || !args.reason || !args.approvedBy) usage();
+  if (!args.output) args.output = DEFAULT_OUTPUT;
   return args;
 }
 
@@ -63,15 +66,12 @@ function main() {
   }
 
   const current = readReport(args.current, 'current');
-  const previous = args.previous ? readReport(args.previous, 'previous') : null;
   const baseline = {
     ...current,
     baseline: {
       approvedBy: args.approvedBy.trim(),
       reason: args.reason.trim(),
-      createdAt: new Date().toISOString(),
-      source: path.basename(args.current),
-      previous: args.previous ? path.basename(args.previous) : null
+      createdAt: new Date().toISOString()
     }
   };
 

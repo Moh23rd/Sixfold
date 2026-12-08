@@ -72,6 +72,36 @@ test.describe('What’s New 6.0', () => {
   }
 });
 
+test('a script without spaces still staggers its reveal', async ({ page }) => {
+  // Chinese and Japanese do not separate words with spaces. Splitting on ' '
+  // left the whole sentence as one box, so the reveal had a single element to
+  // animate. The word segmenter must split it without changing the text.
+  await page.addInitScript(() => {
+    localStorage.setItem('sixfold.locale.v1', 'zh-Hans');
+    localStorage.removeItem('sixfold.whats-new.dismissed');
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => document.documentElement.lang === 'zh-Hans' && window.SixfoldI18n);
+
+  const list = page.locator('.whats-new-list');
+  await expect.poll(
+    () => list.evaluate((element) => element.dataset.words),
+    { timeout: 5000 }
+  ).toBe('1');
+
+  const split = await page.evaluate(() => Array.from(document.querySelectorAll('.whats-new-list li')).map((item) => ({
+    words: item.querySelectorAll('.wn-word').length,
+    text: item.textContent.trim()
+  })));
+  const expected = await page.evaluate((keys) => keys.map((key) => window.SixfoldI18n.t(key)), WHATS_NEW_ITEMS);
+
+  expect(split.map((item) => item.text)).toEqual(expected);
+  expect(
+    split.every((item) => item.words > 1),
+    'every item splits into words: ' + JSON.stringify(split.map((item) => item.words))
+  ).toBe(true);
+});
+
 test('dismissing the card fades it in place before hiding it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {

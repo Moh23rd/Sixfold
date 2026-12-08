@@ -5,7 +5,7 @@ on:
   # also tested the same commit on its branch, so a PR spent a second full
   # matrix run on each push and two runs reported the one commit. The push
   # trigger is only for the merge to main, where it is the run that proves
-  # main green (and the ancestor pull requests compare their footprints with).
+  # main green.
   push:
     branches: [main]
   pull_request:
@@ -14,20 +14,13 @@ on:
   # trigger the required `check` never reports there, so every queued merge
   # waits until it is dropped.
   merge_group:
+  # A manual run re-measures the branch without a push. It takes no inputs: a
+  # rebaseline is a reviewed commit to scripts/locale-cache-baseline.json, not
+  # a dispatch that replaces the artifact the next run compares against.
   workflow_dispatch:
-    inputs:
-      rebaseline_reason:
-        description: 'Reason for accepting a one-time locale-cache increase'
-        required: false
-        type: string
-      rebaseline_approved_by:
-        description: 'Name recorded as the baseline approver (defaults to the dispatcher)'
-        required: false
-        type: string
 
 permissions:
   contents: read
-  actions: read
 
 # A pull request's older run is obsolete the moment a new commit lands: the same
 # matrix starts again for the new commit while up to five Playwright rows and
@@ -121,20 +114,6 @@ jobs:
         env:
           PLAYWRIGHT_JSON: test-results/playwright-report.json
         run: node scripts/playwright-failure-summary.mjs "$PLAYWRIGHT_JSON"
-      - name: Record an approved cache-footprint baseline
-        if: success() && matrix.group == 'core' && github.event_name == 'workflow_dispatch' && inputs.rebaseline_reason != ''
-        env:
-          REASON: ${{ inputs.rebaseline_reason }}
-          APPROVER: ${{ inputs.rebaseline_approved_by || github.actor }}
-        run: |
-          set -euo pipefail
-          current=$(find test-results -name locale-cache-footprints.json -print -quit)
-          test -n "$current"
-          node scripts/rebaseline-cache-footprint.mjs \
-            --current "$current" \
-            --output "$current" \
-            --reason "$REASON" \
-            --approved-by "$APPROVER"
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -151,93 +130,21 @@ jobs:
           path: test-results/**/locale-cache-footprints.json
           if-no-files-found: error
           retention-days: 90
-      - name: Download previous locale cache footprints
-        id: previous-footprints
-        if: success() && matrix.group == 'core'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CURRENT_RUN_ID: ${{ github.run_id }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          set -euo pipefail
-          mkdir -p previous-footprints
-
-          # Prefer the latest successful run on this branch. A new branch falls
-          # back to the default branch so its first run still has a baseline.
-          find_baseline() {
-            local branch="$1"
-            local run_id artifact runs_file
-            runs_file=$(mktemp)
-            if ! gh run list --repo "$GITHUB_REPOSITORY" --workflow test.yml --branch "$branch" --status success --limit 50 \
-              --json databaseId --jq ".[] | select(.databaseId != ${CURRENT_RUN_ID}) | .databaseId" > "$runs_file"; then
-              echo "::error title=Cache footprint baseline lookup failed::Could not list successful runs on ${branch}."
-              rm -f "$runs_file"
-              return 2
-            fi
-            while read -r run_id; do
-              [ -n "$run_id" ] || continue
-              if ! artifact=$(gh api \
-                "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts?per_page=100" \
-                --jq '[.artifacts[] | select(.expired == false) | select(.name | startswith("locale-cache-footprints-"))] | sort_by(.created_at) | reverse | .[0].name // empty'); then
-                echo "::error title=Cache footprint baseline lookup failed::Could not list artifacts for run ${run_id}."
-                rm -f "$runs_file"
-                return 2
-              fi
-              if [ -n "$artifact" ]; then
-                echo "Comparing against ${artifact} from run ${run_id} on ${branch}."
-                if ! gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "$artifact" --dir previous-footprints; then
-                  echo "::error title=Cache footprint baseline lookup failed::Could not download ${artifact} from run ${run_id}."
-                  rm -f "$runs_file"
-                  return 2
-                fi
-                rm -f "$runs_file"
-                return 0
-              fi
-            done < "$runs_file"
-            rm -f "$runs_file"
-            return 1
-          }
-
-          default_branch="${DEFAULT_BRANCH:-main}"
-          if find_baseline "$BRANCH"; then
-            echo "baseline=true" >> "$GITHUB_OUTPUT"
-          else
-            branch_status=$?
-            if [ "$branch_status" -eq 2 ]; then
-              exit 1
-            fi
-            if [ "$BRANCH" != "$default_branch" ] && find_baseline "$default_branch"; then
-              echo "baseline=true" >> "$GITHUB_OUTPUT"
-            else
-              default_status=$?
-              if [ "$default_status" -eq 2 ]; then
-                exit 1
-              fi
-              echo "::warning title=Cache footprint baseline unavailable::No earlier successful run with a locale-cache-footprints artifact was found; this run establishes the baseline."
-              echo "baseline=false" >> "$GITHUB_OUTPUT"
-            fi
-          fi
+      # The baseline is a reviewed file in this repository, so a pull request is
+      # compared with the numbers review already saw, and the merge to main has
+      # nothing left to dispatch. Rebaselining is `npm run rebaseline:cache`
+      # committed in the same change (docs/ASSETS.md, "Cache footprint
+      # baselines"); the measured report this run uploads is the evidence.
       - name: Check locale cache footprint drift
-        if: success() && matrix.group == 'core' && (github.event_name != 'workflow_dispatch' || inputs.rebaseline_reason == '')
-        env:
-          BASELINE: ${{ steps.previous-footprints.outputs.baseline }}
+        if: success() && matrix.group == 'core'
         run: |
           set -euo pipefail
-          if [ "$BASELINE" != "true" ]; then
-            echo "No previous footprint artifact; baseline run only."
-            {
-              echo '## Locale cache footprint drift'
-              echo ''
-              echo 'No previous footprint artifact was available, so this run establishes the baseline.'
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           current=$(find test-results -name locale-cache-footprints.json -print -quit)
-          previous=$(find previous-footprints -name locale-cache-footprints.json -print -quit)
           test -n "$current"
-          test -n "$previous"
-          node scripts/check-cache-footprint-drift.mjs --current "$current" --previous "$previous"
+          test -f scripts/locale-cache-baseline.json
+          node scripts/check-cache-footprint-drift.mjs \
+            --current "$current" \
+            --previous scripts/locale-cache-baseline.json
 
   android:
     name: Android debug APK
