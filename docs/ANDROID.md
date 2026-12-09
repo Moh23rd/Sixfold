@@ -757,9 +757,9 @@ app never needs `INTERNET`.
 
 ## Versioning and data
 
-- `android/app/build.gradle` contains `versionCode 703` and `versionName
-  "7.0.3"`. `versionCode` is `major * 100 + minor * 10 + patch` (703 for
-  7.0.3), so it increases with every distributed build; `versionName` tracks
+- `android/app/build.gradle` contains `versionCode 704` and `versionName
+  "7.0.4"`. `versionCode` is `major * 100 + minor * 10 + patch` (704 for
+  7.0.4), so it increases with every distributed build; `versionName` tracks
   the package and changelog build version. `tests/release-labels.spec.js`
   fails when the Android name drifts from `package.json`.
 - Updates preserve app data only when the application ID and signing key match.

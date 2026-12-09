@@ -72,6 +72,17 @@ test.describe('What’s New 7.0', () => {
   }
 });
 
+// The stored key is the build, so a note dismissed under the previous build
+// returns with the refreshed copy instead of staying hidden.
+test('a note dismissed under the previous build shows again', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('sixfold.welcome.v1', '1');
+    localStorage.setItem('sixfold.whats-new.dismissed', '7.0');
+  });
+  await page.goto('/');
+  await expect(page.locator('#whats-new')).toBeVisible();
+});
+
 test('a script without spaces stays one calm block', async ({ page }) => {
   // The card no longer splits copy into words, so Chinese and Japanese read as
   // one list rather than a per-word reveal.

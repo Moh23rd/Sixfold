@@ -40,7 +40,11 @@ test('release labels, cache epochs and the Android version agree', () => {
   expect(html, 'no internal build in hub label').not.toContain('>v' + build + '</p>');
   expect(html, 'no internal build in What’s New label').not.toContain('What’s new in ' + build);
   expect(html, 'What’s New label').toContain('What’s new in ' + release);
-  expect(html, 'What’s New storage version').toContain('data-version="' + release + '"');
+  // The note shows once per stored key. The key moves with every build, so a
+  // reader who dismissed the previous build sees the refreshed note again.
+  expect(html, 'What’s New storage version').toContain('data-version="' + build + '"');
+  expect(html, 'What’s New label stays on the public release')
+    .toContain('What’s new in ' + release + '</summary>');
   expect(html, 'manifest epoch').toContain("manifest.webmanifest') + '?v=" + build);
   expect(sw, 'internal build cache').toContain("const VERSION = 'sixfold-" + build + "';");
 
