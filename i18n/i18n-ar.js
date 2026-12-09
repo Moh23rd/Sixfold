@@ -23,6 +23,7 @@
     "The hidden seventh game opens with a smooth hand-off from the six-piece cover.": "تُفتح اللعبة السابعة المخفية بانتقال سلس من غلاف القطع الست.",
     "Two ways to play: the installable web app and the direct Android APK — both on 7.0.": "طريقتان للعب: تطبيق الويب القابل للتثبيت وملف Android APK المباشر — كلاهما بالإصدار نفسه.",
     "A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.": "إصدار صيانة: لا ألعاب أو شاشات جديدة، وحفظك وسلسلة أيامك وملفك ونسخك الاحتياطية تبقى كما هي.",
+    "The 7.0 re-cut restores the save checkmark on every save button, with 3D Number Merge pieces, a full cork, a calm card and a true red.": "إصدار 7.0 الجديد يعيد علامة الحفظ إلى كل زر حفظ، مع قطع Number Merge ثلاثية الأبعاد وفلين كامل وبطاقة هادئة وأحمر حقيقي.",
     "The What’s New list now reveals one word at a time.": "قائمة «ما الجديد» تُكشف الآن كلمة بكلمة.",
     "The offline cache is measured against a saved baseline, so a release cannot quietly grow it.": "تُقارن ذاكرة التخزين دون اتصال بمرجع محفوظ، فلا يمكن لإصدار أن يزيدها بصمت.",
     "Wallpaper": "خلفية الشاشة",

@@ -2,14 +2,45 @@
 
 > Public release label: **v7.0**.
 
-## v7.0 — 8 December 2026
+## v7.0 — 9 December 2026
 
-Internal build: **7.0.1**
+Internal build: **7.0.2**
 
 7.0 ships the settled shell with the 6.1 release content. The launcher art,
 the edge glass, the Water Sort cork, the single launch screen and the 6.1
 share, Wordle and Sudoku fixes live in the same tree as the 7.0 work. The
 canvas pour, the 3D fruit and the shell cleanup stay.
+
+### The 7.0.2 re-cut
+
+- **Every save answers on the button that was tapped**: the hub, the daily
+  card, each result card and the Merge overlay show a pressed shape, then a
+  small check, and clear after 1.5 s. The shared 6.1 helpers are back, so a
+  gallery write that fails turns the check into an error instead of a false
+  confirmation. A result button reports itself, not whichever control
+  happens to have focus.
+- **Number Merge has real pieces**: the hub thumbnail is a cluster of glossy,
+  shaded number orbs, and the in-game chip has a rolled rim, a lit face, a
+  short gloss and an engraved number. Both stay sharp at 2048 px.
+- **Water Sort is a vessel, not an outline**: a full-width domed cork seals
+  every full tube, and the glass has a thick base, a rolled rim, lit and
+  shaded walls and a soft contact shadow. The pour is unchanged.
+- **What’s New is one calm card**: the word-by-word split and stagger are
+  gone. The card lifts and fades once on opening, and the list follows as a
+  single fade. Reduced motion turns both off.
+- **Red is truly red**: the palette ramp, the tiles and the custom picker use
+  one red hue from a pale wash to a deep ink, and the thumbnail samples the
+  deep steps instead of the washed end.
+- **The order reset hides at the default**: the hub compares the stored
+  order with 01–06 and drops the key when a reader drags every card home, so
+  the reset control appears only when it would change something.
+- **The licence page reads as prose**: the stray
+  `scripts/wordle-audit-policy.json docs/WORDLE-SOURCES.json` line is now two
+  labelled sentences with the paths in code style.
+- **The release moves as one**: the shell cache is `sixfold-7.0.2`, every
+  changed asset has a new pin, the manifest, locale epoch and Android
+  `versionCode 702` / `versionName "7.0.2"` agree, and the 6.1 save states
+  and the 7.0 canvas work ship together.
 
 ### Restored from 6.1
 
@@ -72,10 +103,9 @@ is audited instead of assumed.
 
 ### The product, unchanged but tidier
 
-- **What's New reveals word by word**: the list stagger now segments Chinese,
-  Japanese and Korean sentences with `Intl.Segmenter` instead of splitting on
-  spaces, so a script without spaces still reveals its words, and the reveal is
-  re-armed on every disclosure.
+- **What’s New is one calm card**: the word-by-word split and stagger are gone.
+  The card lifts and fades once, and the list follows as one block; this
+  replaces the 7.0 word segmenter and its per-word spans.
 - **The dead update prompt is gone**: the banner could never act — the worker
   calls `skipWaiting()` on install and activates into a navigation — so it, its
   markup and its stylesheet rules were removed. The explicit
@@ -101,26 +131,22 @@ is audited instead of assumed.
 ### Release engineering
 
 - **One version across every surface**: the package and lockfile, the hub label,
-  the manifest epoch, the service-worker cache (`sixfold-7.0.0`), the locale
+  the manifest epoch, the service-worker cache (`sixfold-7.0.2`), the locale
   catalog epoch and the Android `versionName` move together, and the release-label
-  test checks all of them. Android moves to `versionCode 701` /
-  `versionName "7.0.1"`.
-- **The public label stays 7.0**: the restored content ships as internal build
-  7.0.1 under the same public release line, so the page, the worker cache and
+  test checks all of them. Android moves to `versionCode 702` /
+  `versionName "7.0.2"`.
+- **The public label stays 7.0**: the rebuilt content ships as internal build
+  7.0.2 under the same public release line, so the page, the worker cache and
   the APK name one build.
 
 ### Verification
 
-- **The full Playwright suite is 399 tests across 41 files**, one worker: the
-  twelve-locale layouts and axe scans, every game, the daily set, Gauntlet,
-  profile, share and save, the cache and compositor guards, launch and motion,
-  and the shell guards. A single local run takes about 24 minutes.
+- **The full Playwright suite runs in CI shards**: the twelve-locale layouts and
+  axe scans, every game, the daily set, Gauntlet, profile, share and save, the
+  cache and compositor guards, launch and motion, and the shell guards.
 - **The shots are taken, not assumed**: the compositor spec records which
   elements are promoted on the hub and in each game, and the visual snapshots
   for the Fruit Merge and Water Sort boards were captured from this build.
-- **Version numbers stay out of translated sentences**: Hindi, Kannada and
-  Arabic localize digits, so a sentence that named the version rendered it as
-  `७.०`; the three What’s New lists name no numeral and their cases pass.
 - **The static guards pass**: i18n catalogs and placeholders, the WebView floor,
   the asset manifest, the native shell pins (27 pins over 66 files, in both
   staged copies), the cache budget by class and the shell-pin fixture.

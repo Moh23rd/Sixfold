@@ -159,7 +159,9 @@ test('dragging the same cover twice in a row does not drift the others', async (
     .map((cover) => cover.offsetTop));
   expect(boxes, 'the cards sit in reading order').toEqual([...boxes].sort((a, b) => a - b));
   expect(new Set(boxes).size, 'three rows of two').toBe(3);
-  expect((await readOrder(page)).stored).toBe(JSON.stringify(ORDER));
+  // Back at the default order, the stored arrangement is removed: a reset
+  // control would change nothing, so the hub must not offer one.
+  expect((await readOrder(page)).stored).toBeNull();
 });
 
 // Touch is the pointer this feature was built for, and Playwright's own
@@ -424,9 +426,9 @@ test('the keyboard moves a focused cover the same way', async ({ page }) => {
 
   await page.keyboard.press('Alt+ArrowUp');
   await expect.poll(async () => (await readOrder(page)).order).toEqual(ORDER);
-  // Moving all the way back leaves the default arrangement stored, not a
-  // second copy of it.
-  expect((await readOrder(page)).stored).toBe(JSON.stringify(ORDER));
+  // Moving all the way back drops the stored arrangement, so the reset
+  // control hides with it.
+  expect((await readOrder(page)).stored).toBeNull();
 });
 
 test('a saved order that no longer matches the games is ignored', async ({ page }) => {

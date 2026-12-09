@@ -9,8 +9,8 @@ const {
 } = require('./helpers');
 
 const WHATS_NEW_ITEMS = [
+  'The 7.0 re-cut restores the save checkmark on every save button, with 3D Number Merge pieces, a full cork, a calm card and a true red.',
   'A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.',
-  'The What’s New list now reveals one word at a time.',
   'The offline cache is measured against a saved baseline, so a release cannot quietly grow it.',
   'A pin-only release is tested, so a changed file always reaches installed apps.',
   'Two ways to play: the installable web app and the direct Android APK — both on 7.0.'
@@ -29,7 +29,7 @@ test.describe('What’s New 7.0', () => {
       const panel = page.locator('#whats-new');
       await expect(panel).toBeVisible();
       const rendered = await panel.locator('.whats-new-list li').evaluateAll((items) => items.map((item) => item.textContent.trim()));
-      const expected = await page.evaluate((keys) => keys.map((key) => window.SixfoldI18n.t(key)), WHATS_NEW_ITEMS);
+      const expected = await page.evaluate((keys) => keys.map((key) => window.SixfoldI18n.number(window.SixfoldI18n.t(key))), WHATS_NEW_ITEMS);
       expect(rendered).toEqual(expected);
 
       const heading = (await panel.locator('.whats-new-label').textContent()).trim();
@@ -72,10 +72,9 @@ test.describe('What’s New 7.0', () => {
   }
 });
 
-test('a script without spaces still staggers its reveal', async ({ page }) => {
-  // Chinese and Japanese do not separate words with spaces. Splitting on ' '
-  // left the whole sentence as one box, so the reveal had a single element to
-  // animate. The word segmenter must split it without changing the text.
+test('a script without spaces stays one calm block', async ({ page }) => {
+  // The card no longer splits copy into words, so Chinese and Japanese read as
+  // one list rather than a per-word reveal.
   await page.addInitScript(() => {
     localStorage.setItem('sixfold.locale.v1', 'zh-Hans');
     localStorage.removeItem('sixfold.whats-new.dismissed');
@@ -83,23 +82,15 @@ test('a script without spaces still staggers its reveal', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => document.documentElement.lang === 'zh-Hans' && window.SixfoldI18n);
 
+  await page.locator('.whats-new-details summary').click();
   const list = page.locator('.whats-new-list');
-  await expect.poll(
-    () => list.evaluate((element) => element.dataset.words),
-    { timeout: 5000 }
-  ).toBe('1');
+  await expect(list).toBeVisible();
+  await expect(list.locator('.wn-word')).toHaveCount(0);
+  expect(await list.getAttribute('data-words')).toBeNull();
 
-  const split = await page.evaluate(() => Array.from(document.querySelectorAll('.whats-new-list li')).map((item) => ({
-    words: item.querySelectorAll('.wn-word').length,
-    text: item.textContent.trim()
-  })));
-  const expected = await page.evaluate((keys) => keys.map((key) => window.SixfoldI18n.t(key)), WHATS_NEW_ITEMS);
-
-  expect(split.map((item) => item.text)).toEqual(expected);
-  expect(
-    split.every((item) => item.words > 1),
-    'every item splits into words: ' + JSON.stringify(split.map((item) => item.words))
-  ).toBe(true);
+  const rendered = await list.locator('li').evaluateAll((items) => items.map((item) => item.textContent.trim()));
+  const expected = await page.evaluate((keys) => keys.map((key) => window.SixfoldI18n.number(window.SixfoldI18n.t(key))), WHATS_NEW_ITEMS);
+  expect(rendered).toEqual(expected);
 });
 
 test('dismissing the card fades it in place before hiding it', async ({ page }) => {
@@ -173,7 +164,7 @@ test('the list reveal replays after the note is closed and opened again', async 
   // starts where they land: animationstart runs while the stagger is on, and
   // only a start inside the opening details is one the opening armed.
   await recordTransient(page, 'reveal', {
-    animation: 'whats-new-item',
+    animation: 'whatsNewListIn',
     scope: '.whats-new-details.is-opening'
   });
   const reveals = async () => (await readTransient(page, 'reveal')).count;

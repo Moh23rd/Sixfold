@@ -698,7 +698,7 @@
     });
     const shareBtn = $('daily-share');
     if (shareBtn) shareBtn.addEventListener('click', function () {
-      if (window.MergeShare && window.MergeShare.daily) window.MergeShare.daily();
+      if (window.MergeShare && window.MergeShare.daily) window.MergeShare.daily(shareBtn);
     });
     const sheet = $('daily-calendar');
     if (sheet) {

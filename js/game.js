@@ -959,13 +959,18 @@
     return window.SixfoldI18n.number ? window.SixfoldI18n.number(translated) : translated;
   }
 
-  function flashSave(label) {
+  // The label alone was the only confirmation here; the ring on a child layer
+  // gives the tap a shape before the flash reads, on the same 1.6 s beat.
+  function flashSave(label, saved) {
+    if (saved) overlaySave.dataset.save = 'done';
+    else delete overlaySave.dataset.save;
     overlaySave.textContent = label;
     overlaySave.disabled = true;
     window.clearTimeout(saveFlashTimer);
     saveFlashTimer = window.setTimeout(function () {
       overlaySave.textContent = 'Save image';
       overlaySave.disabled = false;
+      delete overlaySave.dataset.save;
     }, 1600);
   }
 
@@ -974,11 +979,19 @@
   async function saveResultImage() {
     const file = resultFile || (resultFilePromise ? await resultFilePromise : null);
     if (!file || !window.MergeShareCard || !window.MergeShareCard.save) {
-      flashSave(localizeShare('Couldn’t save'));
+      flashSave(localizeShare('Couldn’t save'), false);
       return;
     }
-    const saved = await window.MergeShareCard.save(file);
-    flashSave(saved ? localizeShare('Saved') : localizeShare('Couldn’t save'));
+    // The pressed shape lands before the gallery write, so the tap answers at
+    // once instead of only after a large card has been filed.
+    overlaySave.dataset.save = 'busy';
+    let saved = false;
+    try {
+      saved = await window.MergeShareCard.save(file);
+    } catch (err) {
+      saved = false;
+    }
+    flashSave(localizeShare(saved ? 'Saved' : 'Couldn’t save'), saved);
   }
 
   overlaySave.addEventListener('click', saveResultImage);

@@ -2,13 +2,13 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 120891,
-      "sha256": "e84cf704f2d541fa19f05fc04a0be787b14534c1d3ddf840f99bdcc734089869"
+      "bytes": 121333,
+      "sha256": "ca4168eda89bae898d3cbf2e3f020ee60f141bab7be08d01df2b31b64d84fcc1"
     },
     {
       "path": "licenses.html",
-      "bytes": 57478,
-      "sha256": "519b188aa9dd72c2b868eccb4bc04c65a113b6475c56783c2cb46f30933bfdec"
+      "bytes": 57524,
+      "sha256": "d44c7f19ef3091d5cba8922b1bc4d961f508ffc5db42bc5308695c42ea5f1a5c"
     },
     {
       "path": "LICENSE",
@@ -22,13 +22,13 @@
     },
     {
       "path": "js/theme.js",
-      "bytes": 58012,
-      "sha256": "87ffa4e12b258e36f739ff5b3e9cb9863324baef11b8e1ec46b8d748125c829d"
+      "bytes": 59865,
+      "sha256": "7738610ae69b2c80d879e84f5e4c0168daaedce76bf2fbaea86ae33ae09f6617"
     },
     {
       "path": "js/game.js",
-      "bytes": 46516,
-      "sha256": "7d62a4c4eee4895e55bc51d7931dd5e77583915c54bc253428fcea087375412a"
+      "bytes": 47064,
+      "sha256": "6d5970d5326edccebedd13cfe69017e87f8c7cd8bd2ffde177cb37b5c132cf73"
     },
     {
       "path": "js/haptics.js",
@@ -57,8 +57,8 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 108461,
-      "sha256": "a5e9a09ceb03242d4db2cf9b0ad0b5030595821cedda1bfb6370047340b5e5f8"
+      "bytes": 114963,
+      "sha256": "94b4cf916ed941e03a44fcef43f05cb1c1cce4a39a30ecc51907839d0a96795d"
     },
     {
       "path": "css/home.css",
@@ -92,18 +92,18 @@
     },
     {
       "path": "js/sudoku.js",
-      "bytes": 49571,
-      "sha256": "d6481a5470df830d3bec44e557cf29fbf797c4d9d62c1da288e35d909b24236d"
+      "bytes": 49584,
+      "sha256": "5c14efed2075f8271c660494b1864cbd3a6823fcfdb5693f5438367fa3fddae0"
     },
     {
       "path": "js/games.js",
-      "bytes": 249146,
-      "sha256": "e617f074af51ef393baa05ba7f3947af4fd46c3948002917e424088ae1ff7dd0"
+      "bytes": 253411,
+      "sha256": "7b191349a7e6364e57fc8eec3837cb0fbb46754cc1a4156abccb38d1cbae49aa"
     },
     {
       "path": "js/daily.js",
-      "bytes": 26851,
-      "sha256": "29555d53ca1f61b3f4ee692185341f8b3758809e6f52f6907a1025b3fa723416"
+      "bytes": 26859,
+      "sha256": "cf590ed5364b82d2463e48538f654c62dbb533bc109c268364349d6ce950625f"
     },
     {
       "path": "js/profile.js",
@@ -128,12 +128,12 @@
     {
       "path": "i18n/i18n-locale.js",
       "bytes": 2942,
-      "sha256": "469d5196590b9e0d4c0399875832e79e331caf79d49b67fb75bfcb7c0c355b25"
+      "sha256": "21315e4202a9ecef552aabbc30340538c8c8900f5df9a22bc9fc4aefc94213e1"
     },
     {
       "path": "i18n/i18n.js",
-      "bytes": 73521,
-      "sha256": "c3ea5cabc10ed09874aa71c530283eec7118f09fd69d0546e71f32d4430a13f7"
+      "bytes": 73824,
+      "sha256": "832c88ca094ec3578fcb3818bb7a5e9d67987f7e13dcaf6c87f7546ed651c54b"
     },
     {
       "path": "js/native.js",
@@ -143,7 +143,7 @@
     {
       "path": "js/wordle-loader.js",
       "bytes": 4740,
-      "sha256": "dcea0d0c98346b7a7cfd02780155af2ff60a7ad89e67a451ab57d0c6e568f10e"
+      "sha256": "93826fcdd593a3248dbd0ba6fdb80cf2e2f4afea7a7aafcd57c61ca55bf751ae"
     },
     {
       "path": "js/wordle-words.js",
@@ -157,8 +157,8 @@
     },
     {
       "path": "js/wordle.js",
-      "bytes": 27751,
-      "sha256": "3adf3fb3600f0377206ab5bd36eaf385615b40f592c8c0cdc0c92cbe76abf87e"
+      "bytes": 27764,
+      "sha256": "f91cf1329b61c2daf474a8d9846cff4707327ffc8cf43f69d9d6d10b421f1be0"
     },
     {
       "path": "icons/icon-180.png",

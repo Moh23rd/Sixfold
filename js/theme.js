@@ -19,10 +19,20 @@
 
   // Red is a hand-tuned ramp rather than a hue-shifted Warm ramp: the deepest
   // Warm tiles are gold, and shifting them by a few degrees left them orange.
+  // Every step is a true red (green equals blue), so even the pale end reads
+  // as red rather than salmon, and each step is at least as deep as the ramp
+  // it replaced, which keeps the white tile numbers legible.
   const RED = [
-    '#f8e9e5', '#f4d3cc', '#f0b0a4', '#ec8c7c', '#e86b5b', '#e24b46',
-    '#d6383a', '#c42b32', '#ab222b', '#8f1a23', '#70131b'
+    '#fdecec', '#fad4d4', '#f4adad', '#ea8282', '#dd5c5c', '#cf3d3d',
+    '#bb2a2a', '#a31f1f', '#891717', '#701111', '#570d0d'
   ];
+
+  // The thumbnail samples the board's vivid middle, not its pale end. Red uses
+  // the deeper steps: its two lightest tiles are deliberately blush, and a
+  // thumbnail built from them read as pink, not as the Red choice.
+  function swatchSteps(palette) {
+    return palette && palette.id === 'red' ? [4, 6, 8] : [2, 6, 10];
+  }
 
   // The seven accent colours the collection games use for tubes, fruit, marks
   // and mine numbers. They follow the selected palette just like the tiles.
@@ -276,12 +286,17 @@
     if (!palette.ramp && !palette.shift && !palette.satScale && !palette.lightShift) return value;
 
     const alpha = match[2] ? match[2].toLowerCase() : '';
+    const key = '#' + match[1].toLowerCase();
     const n = parseInt(match[1], 16);
     const hsl = rgbToHsl((n >> 16) & 255, (n >> 8) & 255, n & 255);
     if (palette.ramp) {
-      const warmIndex = WARM.indexOf(match[1].toLowerCase());
+      // WARM and GAME_ACCENTS store the leading '#', so the lookup has to use
+      // the full colour. Comparing the bare hex never matched, which left Red
+      // on the hue-shifted Warm ramp (salmon and orange) everywhere that asked
+      // recolor() instead of reading the --t variables directly.
+      const warmIndex = WARM.indexOf(key);
       if (warmIndex !== -1) return palette.ramp[warmIndex] + alpha;
-      const accentIndex = GAME_ACCENTS.indexOf(match[1].toLowerCase());
+      const accentIndex = GAME_ACCENTS.indexOf(key);
       if (accentIndex !== -1 && palette.accents) return palette.accents[accentIndex] + alpha;
     }
     const hue = hsl[0] + (palette.shift || 0);
@@ -583,6 +598,7 @@
     }
     syncPaletteButtons();
     syncHubPalette();
+    syncColourInputs();
     refreshPage();
     announceAppearance();
   }
@@ -605,7 +621,7 @@
 
     const sw = document.createElement('span');
     sw.className = 'swatches';
-    [2, 6, 10].forEach(function (i) {
+    swatchSteps(palette).forEach(function (i) {
       const dot = document.createElement('span');
       dot.style.background = recolor(WARM[i], palette);
       sw.appendChild(dot);
@@ -624,9 +640,29 @@
   function paintSwatchDots(btn, palette) {
     if (!btn || !palette) return;
     const dots = btn.querySelectorAll('.swatches span');
-    [2, 6, 10].forEach(function (i, index) {
+    swatchSteps(palette).forEach(function (i, index) {
       if (dots[index]) dots[index].style.background = recolor(WARM[i], palette);
     });
+  }
+
+  // The custom controls are the reader's next colour, so they preview the one
+  // on screen: choosing Red lands on its true mid red instead of keeping the
+  // old orange seed in the picker. Custom keeps the reader's own hex, and
+  // Wallpaper keeps the phone's seed.
+  function syncColourInputs() {
+    const picker = document.getElementById('colour-picker');
+    const field = document.getElementById('colour-hex');
+    if (!picker || !field) return;
+    const palette = activePalette();
+    const hex = palette.id === 'custom' ? state.custom
+      : palette.id === 'wallpaper' ? state.wallpaper
+        : recolor(WARM[5], palette);
+    picker.value = hex;
+    field.value = hex.toUpperCase();
+    const preview = document.getElementById('colour-custom-preview');
+    const printed = document.getElementById('colour-custom-hex');
+    if (preview) preview.style.background = hex;
+    if (printed) printed.textContent = hex.toUpperCase();
   }
 
   function wallpaperPlugin() {

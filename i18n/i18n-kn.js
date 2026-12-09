@@ -23,6 +23,7 @@
     "The hidden seventh game opens with a smooth hand-off from the six-piece cover.": "ಮರೆಯಾದ ಏಳನೇ ಆಟ ಆರು ತುಣುಕುಗಳ ಮುಖಪುಟದಿಂದ ನಯವಾಗಿ ತೆರೆಯುತ್ತದೆ.",
     "Two ways to play: the installable web app and the direct Android APK — both on 7.0.": "ಆಡಲು ಎರಡು ದಾರಿಗಳು: ಸ್ಥಾಪಿಸಬಹುದಾದ ವೆಬ್ ಆ್ಯಪ್ ಮತ್ತು ನೇರ Android APK — ಎರಡೂ ಒಂದೇ ಆವೃತ್ತಿಯಲ್ಲಿವೆ.",
     "A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.": "ಇದು ನಿರ್ವಹಣಾ ಬಿಡುಗಡೆ: ಹೊಸ ಆಟಗಳಾಗಲಿ ಪರದೆಗಳಾಗಲಿ ಇಲ್ಲ, ಮತ್ತು ನಿಮ್ಮ ಉಳಿಸಿದ ಆಟಗಳು, ದೈನಂದಿನ ಶ್ರೇಣಿ, ಪ್ರೊಫೈಲ್ ಮತ್ತು ಬ್ಯಾಕಪ್ ಹಾಗೆಯೇ ಉಳಿಯುತ್ತವೆ.",
+    "The 7.0 re-cut restores the save checkmark on every save button, with 3D Number Merge pieces, a full cork, a calm card and a true red.": "7.0 ರ ಪುನರ್ ಬಿಡುಗಡೆ ಪ್ರತಿ ಉಳಿಸುವ ಬಟನ್‌ನಲ್ಲಿ ಟಿಕ್ ಮರಳಿಸುತ್ತದೆ, ಜೊತೆಗೆ Number Merge ನ 3D ತುಣುಕುಗಳು, ಪೂರ್ಣ ಕಾರ್ಕ್, ಶಾಂತ ಕಾರ್ಡ್ ಮತ್ತು ನಿಜವಾದ ಕೆಂಪು ಇವೆ.",
     "The What’s New list now reveals one word at a time.": "“ಹೊಸದೇನಿದೆ” ಪಟ್ಟಿ ಈಗ ಒಂದೊಂದು ಪದವಾಗಿ ಕಾಣಿಸುತ್ತದೆ.",
     "The offline cache is measured against a saved baseline, so a release cannot quietly grow it.": "ಆಫ್‌ಲೈನ್ ಕ್ಯಾಶ್ ಅನ್ನು ಉಳಿಸಿದ ಆಧಾರದೊಂದಿಗೆ ಹೋಲಿಸಲಾಗುತ್ತದೆ, ಹಾಗಾಗಿ ಬಿಡುಗಡೆಯೊಂದು ಅದನ್ನು ಮೌನವಾಗಿ ಬೆಳೆಸಲಾರದು.",
     "Wallpaper": "ವಾಲ್‌ಪೇಪರ್",

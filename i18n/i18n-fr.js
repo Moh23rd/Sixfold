@@ -18,6 +18,7 @@
     "The hidden seventh game opens with a smooth hand-off from the six-piece cover.": "Le septième jeu caché s’ouvre avec une transition fluide depuis la couverture à six pièces.",
     "Two ways to play: the installable web app and the direct Android APK — both on 7.0.": "Deux façons de jouer : l’application web installable et l’APK Android direct — les deux en 7.0.",
     "A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.": "Une version de maintenance : aucun jeu ni écran nouveau, et vos sauvegardes, votre série quotidienne, votre profil et vos copies restent intacts.",
+    "The 7.0 re-cut restores the save checkmark on every save button, with 3D Number Merge pieces, a full cork, a calm card and a true red.": "La nouvelle version de 7.0 remet la coche d’enregistrement sur chaque bouton, avec des pièces 3D dans Number Merge, un bouchon complet, une carte apaisée et un rouge véritable.",
     "The What’s New list now reveals one word at a time.": "La liste des nouveautés se révèle désormais mot à mot.",
     "The offline cache is measured against a saved baseline, so a release cannot quietly grow it.": "Le cache hors ligne est comparé à une référence enregistrée : une version ne peut plus le faire grossir sans qu’on le voie.",
     "Wallpaper": "Fond d’écran",
