@@ -983,7 +983,7 @@ across the hub, games and generated share cards.
   entries, duplicate-free arrays, answer/guess consistency, IME mode and
   keyboard-row coverage, then reports provenance and answer-pool policy
   findings from a reviewed denylist. It runs in CI; `--strict` additionally
-  gates the known review findings. See [WORDLE-AUDIT.md](docs/WORDLE-AUDIT.md).
+  gates the known review findings. See [WORDLE-AUDIT.md](WORDLE-AUDIT.md).
 - **Wordle all-locale matrix**: the Playwright suite now wins a Wordle round in
   every interface language, covering native IME entry, Arabic RTL, localized
   Arabic/Hindi digits and the copied share text. The matrix takes about 1.3

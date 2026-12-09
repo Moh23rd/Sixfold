@@ -64,20 +64,41 @@ npm run hooks:install     # run preflight automatically before every push
 The Android shell lives in `android/`; build and distribution notes are in
 [docs/ANDROID.md](docs/ANDROID.md). Reproducible font, iOS launch image,
 launcher-art and adaptive-icon builds are in [docs/ASSETS.md](docs/ASSETS.md).
-[docs/](docs/) also holds the Wordle audit and source manifest.
+[docs/](docs/) also holds the Wordle audit, the source manifest and the
+release history.
 
 ## Layout
 
+GitHub Pages serves the repository root, and the APK copies the same files, so
+the entry files stay there. Everything else sits in the folder that says what
+it is.
+
 ```text
 index.html, licenses.html   hub, game screens and the licence page
+sw.js                       offline shell and cache
+manifest*.webmanifest       install metadata, cream and dark
+og-image.png                link preview and README banner
+LICENSE                     GPL text, also cached for offline reading
+asset-manifest.json         shell content hashes
+capacitor.config.json       native shell configuration
+package.json, package-lock.json   scripts and pinned tool versions
+playwright.config.js        browser test entry
+AGENTS.md                   animation and publication rules
 css/                        one stylesheet per surface: shell, hub, games, polish
 js/                         one script per game plus theme, sharing, daily, i18n glue
-i18n/, fonts/, icons/, splash/, wordle-locales/   locale catalogs and bundled assets
-sw.js                       offline shell and cache
-docs/                       platform notes and audit material
-scripts/, tests/            audits and Playwright coverage
+i18n/                       interface catalogs, one file per language
+wordle-locales/             Wordle dictionaries, one pack per language
+fonts/, icons/, splash/     bundled type, launcher art, boot and launch images
+assets/                     icon master art and its pixel snapshots
+docs/                       platform notes, release history, Wordle audit
+tests/                      Playwright coverage and visual baselines
+scripts/                    build, audit and guard scripts
 android/                    Capacitor Android project
 ```
+
+The release history is [docs/CHANGELOG.md](docs/CHANGELOG.md): no page or APK
+build loads it, so it lives with the other notes. The root holds only files
+that Pages, npm, Playwright, Capacitor or the offline shell open by path.
 
 Published with GitHub Pages from the `main` branch root. No build step.
 
@@ -90,6 +111,6 @@ under the [SIL Open Font License 1.1](fonts/OFL.txt). Full attributions are on
 Wordle dictionaries are adapted from **Wordle Global**, **wordfreq**, **Wordle JP**
 and **Wordle Kannada**; revisions and hashes are pinned in
 [docs/WORDLE-SOURCES.json](docs/WORDLE-SOURCES.json). Release history is in
-[CHANGELOG.md](CHANGELOG.md).
+[docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 Questions or bug reports: [open an issue](https://github.com/Moh23rd/Sixfold/issues/new/choose).

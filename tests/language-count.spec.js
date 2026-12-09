@@ -34,7 +34,7 @@ test('public language copy matches the twelve supported locales', () => {
   expect(picker, 'language picker includes Kannada').toContain('kn');
   expect(html, 'What’s New is the current release').toContain('What’s new in 7.0');
 
-  const changelog = read('CHANGELOG.md');
+  const changelog = read('docs/CHANGELOG.md');
   expect(changelog, 'changelog language count').toMatch(/all twelve interface\s+languages/);
   expect(changelog, 'changelog dictionary count').toContain('all twelve locale dictionaries');
   expect(changelog, 'changelog language picker').toContain('twelve languages in a responsive grid');
