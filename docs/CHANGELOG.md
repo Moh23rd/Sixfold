@@ -4,152 +4,63 @@
 
 ## v7.0 — 9 December 2026
 
-Internal build: **7.0.2**
+Internal build: **7.0.3**
 
-7.0 ships the settled shell with the 6.1 release content. The launcher art,
-the edge glass, the Water Sort cork, the single launch screen and the 6.1
-share, Wordle and Sudoku fixes live in the same tree as the 7.0 work. The
-canvas pour, the 3D fruit and the shell cleanup stay.
+7.0 is the settled release: six calm puzzle games in one installable, offline
+app, with the daily challenge, the resumable Daily Gauntlet, a local profile and
+a native Android shell. No accounts, no ads, no tracking and no server.
 
-### The 7.0.2 re-cut
+### The six games
 
-- **Every save answers on the button that was tapped**: the hub, the daily
-  card, each result card and the Merge overlay show a pressed shape, then a
-  small check, and clear after 1.5 s. The shared 6.1 helpers are back, so a
-  gallery write that fails turns the check into an error instead of a false
-  confirmation. A result button reports itself, not whichever control
-  happens to have focus.
-- **Number Merge has real pieces**: the hub thumbnail is a cluster of glossy,
-  shaded number orbs, and the in-game chip has a rolled rim, a lit face, a
-  short gloss and an engraved number. Both stay sharp at 2048 px.
-- **Water Sort is a vessel, not an outline**: a full-width domed cork seals
-  every full tube, and the glass has a thick base, a rolled rim, lit and
-  shaded walls and a soft contact shadow. The pour is unchanged.
-- **What’s New is one calm card**: the word-by-word split and stagger are
-  gone. The card lifts and fades once on opening, and the list follows as a
-  single fade. Reduced motion turns both off.
-- **Red is truly red**: the palette ramp, the tiles and the custom picker use
-  one red hue from a pale wash to a deep ink, and the thumbnail samples the
-  deep steps instead of the washed end.
-- **The order reset hides at the default**: the hub compares the stored
-  order with 01–06 and drops the key when a reader drags every card home, so
-  the reset control appears only when it would change something.
-- **The licence page reads as prose**: the stray
-  `scripts/wordle-audit-policy.json docs/WORDLE-SOURCES.json` line is now two
-  labelled sentences with the paths in code style.
-- **The release moves as one**: the shell cache is `sixfold-7.0.2`, every
-  changed asset has a new pin, the manifest, locale epoch and Android
-  `versionCode 702` / `versionName "7.0.2"` agree, and the 6.1 save states
-  and the 7.0 canvas work ship together.
+- **Merge**: 2048 on a 4 × 4 board, with 3 × 3 and 5 × 5 variants.
+- **Sudoku**: four difficulties, with notes, hints, undo and a saved time.
+- **Tic Tac Toe**: two players or three computer levels, up to Infinite.
+- **Minesweeper**: beginner, intermediate and expert fields with flags and chording.
+- **Water Sort**: eight fixed levels, poured on one canvas.
+- **Fruit Merge**: a Suika-style board with eleven 3D fruits.
+- **The hidden seventh game**: a five-letter Wordle that opens with a hold on the
+  six-piece cover.
 
-### Restored from 6.1
+### One habit, one place
 
-- **The launcher art is the clean 6.1 mark**: the flat plate with no cream
-  ring, the full-bleed adaptive layer, the maskable and iOS art, the boot
-  mark and the share card. The old 6.0 mark is gone.
-- **Edge glass is back**: three cross-dissolved blur passes and a
-  page-coloured veil per edge, with a painted fallback in lite mode, on an
-  engine without `backdrop-filter`, and under Reduce Transparency. The
-  legal page links the same stylesheet.
-- **A full Water Sort tube is sealed**: the cork drops, flashes once and
-  stays, through a reload too. The 7.0 canvas pour is unchanged.
-- **The Android shell launches on one screen**: the platform splash is
-  held until the page has painted, and the page keeps only its surface
-  behind it.
-- **The 6.1 scripts are back**: the share card, Wordle, Sudoku, the native
-  bridge and the Android back and night-mode fixes.
-- **All twelve languages carry the restored labels**: Infinite, Mode,
-  GitHub Releases and the full Infinite Tic Tac Toe title.
+- **Daily Sixfold**: one fresh puzzle in every game, and a streak that survives a
+  reload.
+- **Daily Gauntlet**: all six daily challenges in one run, which can be left and
+  resumed at any round with one finish time.
+- **A local profile**: daily and replay counts, bests and finished runs on the
+  badges page, stored on the device.
+- **Saves, backups and restores**: boards, scores, settings and streaks stay in
+  local storage, and the JSON backup moves them between the browser and the APK.
 
-### Kept from 7.0
+### Appearance and the shell
 
-- The Water Sort canvas pour, the Fruit Merge 3D redraw, the cache and
-  compositor guards, the dead-code cleanup and the release checks are
-  unchanged. Every pin, the asset manifest and both native copies move
-  with the restored files.
+- **Twelve languages**, including Arabic right-to-left, with translated palette
+  names and digits.
+- **Warm, Ocean, Forest, Berry, Dusk and Red**, a custom hex and, on Android, the
+  wallpaper palette. The page, the boards and the game accents follow the choice;
+  the hub's cover thumbnails keep the fixed Warm ramp, so one wallpaper hue cannot
+  flatten six covers into the same shade.
+- **Light, dark and auto**, a calm palette fade, reduced motion and high contrast.
+- **A native Android shell**: its own splash screen, edge-to-edge bars, the system
+  back gesture and gallery saves.
+- **Every save answers on its button**: a pressed shape, then a check, and an
+  error state when the gallery write fails.
 
-Existing saves, daily history, profiles, Gauntlet runs and backups carry over
-unchanged, and every game, the daily challenge, the Daily Gauntlet, the badges
-page, the twelve languages and both deliveries (browser and APK) keep working.
-The guards that protect the release are still in place: the offline cache has a
-reviewed baseline, a pin-only release is covered by a test, and the compositor
-is audited instead of assumed.
-
-### The release guards
-
-- **The cache baseline is a reviewed file**: `scripts/locale-cache-baseline.json`
-  records the per-locale footprint the last successful run produced, so a pull
-  request is compared with the numbers review actually saw and a merge to `main`
-  no longer needs a rebaseline dispatch. The report behind it carries per-class
-  and per-file bytes, so a drift failure names the class and the largest file
-  that grew.
-- **The footprint report warns before it fails**: successful core jobs keep the
-  per-locale report, compare it with the baseline, and warn inside the final 10%
-  of the 2 MiB budget instead of only failing at the ceiling. The drift table is
-  published in the job summary, and a focused test covers the near-ceiling
-  warning.
-- **A pin-only release is tested**: a release can move one shell file's `?v=`
-  pin without moving the cache name. The service-worker test now installs into
-  the same cache and proves the page still moves onto the new file, which is the
-  path the version-change test never exercised.
-- **The compositor is audited, not assumed**: `tests/compositor.spec.js` pins
-  which elements hold a compositor layer on the hub and in each game, a visual
-  snapshot covers the Fruit Merge and Water Sort boards, and
-  `docs/PERFORMANCE.md` records what the audit measured and why a permanent
-  `will-change` is still not allowed anywhere in the shell.
-- **Shell bytes are budgeted by class**: the cache-budget guard measures each
-  asset class against its own ceiling, so a growth in one class cannot hide
-  inside another's headroom.
-
-### The product, unchanged but tidier
-
-- **What’s New is one calm card**: the word-by-word split and stagger are gone.
-  The card lifts and fades once, and the list follows as one block; this
-  replaces the 7.0 word segmenter and its per-word spans.
-- **The dead update prompt is gone**: the banner could never act — the worker
-  calls `skipWaiting()` on install and activates into a navigation — so it, its
-  markup and its stylesheet rules were removed. The explicit
-  `registration.update()` polling and the update path itself are unchanged.
-- **Dead shell code is removed**: the unused theme-toggle branch, the unused
-  `shareColors()` helper, the dormant palette debug logger, an unused badges
-  export, rules that match no element, and the iOS scripts that pointed at a
-  project that does not exist.
-- **The Android project carries only what it uses**: the Capacitor template test
-  classes, the external-storage FileProvider root, the unused Google-services
-  wiring, the template launcher vectors and the 26 legacy full-screen splash
-  bitmaps are gone. The launch theme still resolves `@drawable/splash_icon`, so
-  the launch and fallback paths keep their art, and the adaptive icon keeps its
-  mipmap layers.
-- **The preview and test guards are tighter**: `scripts/beta.sh` is
-  version-agnostic, stays on loopback and leaves generated and local-only
-  directories out; Playwright refuses `test.only` on CI and never reuses a
-  foreign server there.
-- **The docs describe the tree that exists**: the README, the assets and Android
-  guides and the splash pin notes no longer reference removed tooling, a
-  non-existent roadmap or a broken audit link.
-
-### Release engineering
+### Release guards
 
 - **One version across every surface**: the package and lockfile, the hub label,
-  the manifest epoch, the service-worker cache (`sixfold-7.0.2`), the locale
-  catalog epoch and the Android `versionName` move together, and the release-label
-  test checks all of them. Android moves to `versionCode 702` /
-  `versionName "7.0.2"`.
-- **The public label stays 7.0**: the rebuilt content ships as internal build
-  7.0.2 under the same public release line, so the page, the worker cache and
-  the APK name one build.
+  the manifest epoch, the service-worker cache (`sixfold-7.0.3`), the locale
+  catalog epoch and the Android `versionName` move together, and the
+  release-label test checks all of them. Android uses `versionCode 703`.
+- **The offline cache has a reviewed baseline**: the shell bytes by asset class
+  are compared with a checked-in file, so a release cannot quietly grow it.
+- **A pin-only release is tested**, so a changed file always reaches installed
+  apps.
+- **The static guards pass in one preflight**: i18n catalogs and placeholders, the
+  WebView floor, the asset manifest, the shell pins and the native pins.
 
-### Verification
-
-- **The full Playwright suite runs in CI shards**: the twelve-locale layouts and
-  axe scans, every game, the daily set, Gauntlet, profile, share and save, the
-  cache and compositor guards, launch and motion, and the shell guards.
-- **The shots are taken, not assumed**: the compositor spec records which
-  elements are promoted on the hub and in each game, and the visual snapshots
-  for the Fruit Merge and Water Sort boards were captured from this build.
-- **The static guards pass**: i18n catalogs and placeholders, the WebView floor,
-  the asset manifest, the native shell pins (27 pins over 66 files, in both
-  staged copies), the cache budget by class and the shell-pin fixture.
+Existing saves, daily history, profiles, Gauntlet runs and backups carry over
+unchanged, and the browser and the APK ship the same tree.
 
 ## v6.0 — 28 November 2026
 

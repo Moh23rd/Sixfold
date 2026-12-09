@@ -22,8 +22,6 @@
     "The welcome guide now lands before the hub, so a first launch never flashes the collection.": "欢迎指南现在先于主页出现，首次启动不再闪现游戏合集。",
     "The hidden seventh game opens with a smooth hand-off from the six-piece cover.": "隐藏的第七款游戏从六格封面平滑过渡进入。",
     "Two ways to play: the installable web app and the direct Android APK — both on 7.0.": "两种玩法：可安装的网页应用和直接下载的 Android APK，都已是 7.0。",
-    "A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.": "维护版本：没有新的游戏或界面，存档、每日连续记录、个人资料和备份都照常保留。",
-    "The 7.0 re-cut restores the save checkmark on every save button, with 3D Number Merge pieces, a full cork, a calm card and a true red.": "7.0 重新发布，在每个保存按钮上恢复了对勾，并带来 Number Merge 的 3D 棋子、完整软木塞、平静的卡片和真正的红色。",
     "The What’s New list now reveals one word at a time.": "“新内容”列表现在逐词显示。",
     "The offline cache is measured against a saved baseline, so a release cannot quietly grow it.": "离线缓存会与保存的基准比较，版本不会再悄悄让它变大。",
     "Wallpaper": "壁纸",

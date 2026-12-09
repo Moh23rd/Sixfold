@@ -1787,10 +1787,12 @@
       const game = order[index];
       if (!game) return;
       piece.dataset.game = game;
-      const card = (typeof coverFor === 'function') ? coverFor(game) : null;
-      const art = card && card.querySelector('.home-game-art');
-      if (art) piece.style.background = getComputedStyle(art).backgroundColor;
     });
+    // The colour comes from the data-game rule in css/home.css, so a palette
+    // switch repaints every piece with the fade. Copying the card's computed
+    // colour here read the old value at the start of that fade and pinned it
+    // inline, which is why the six tiles kept the previous palette until a
+    // restart.
   }
   syncSixPieces();
   try { window.addEventListener('sixfold:hub-order', syncSixPieces); } catch (err) {}

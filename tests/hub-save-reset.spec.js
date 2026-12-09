@@ -16,6 +16,9 @@ test('the hub save button shows a check, then returns to its icon', async ({ pag
   await share.click();
   await expect(share).toHaveAttribute('data-save', 'done');
   await expect(share.locator('.share-check')).toHaveCSS('opacity', '1');
+  // The filled square keeps its save glyph. A blank fill with only the corner
+  // tab read as a broken button.
+  await expect(share.locator('.share-icon')).toHaveCSS('opacity', '1');
   await expect(share).not.toHaveAttribute('data-save', 'done', { timeout: 3200 });
   await expect(share.locator('.share-check')).toHaveCSS('opacity', '0');
 });

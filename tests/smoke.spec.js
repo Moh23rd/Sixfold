@@ -846,7 +846,7 @@ test.describe('service worker shell update', () => {
       await page.waitForFunction(() => !window.__oldShellOnScreen, null, { timeout: 20000 });
       await expect.poll(() => page.evaluate(() =>
         caches.keys().then((keys) => keys.filter((key) => key.startsWith('sixfold-')))
-      )).toEqual(['sixfold-7.0.2']);
+      )).toEqual(['sixfold-7.0.3']);
       expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
       await expect(page.locator('#hub')).toBeVisible();
     } finally {

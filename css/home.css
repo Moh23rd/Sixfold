@@ -10,6 +10,31 @@
   --home-stage: color-mix(in srgb, var(--page) 82%, var(--t2));
   --home-accent-ink: #211d18;
   --home-hard: rgba(59, 56, 51, 0.15);
+
+  /* What the hub's cover thumbnails paint with. The pair mirrors the page and
+     the tile ramp until theme.js writes the fixed Warm ramp for the wallpaper
+     palette, which is chosen for the page rather than for the artwork. */
+  --cover-page: var(--page);
+  --cover-panel: var(--panel);
+  --cover-t2: var(--t2);
+  --cover-t4: var(--t4);
+  --cover-t8: var(--t8);
+  --cover-t16: var(--t16);
+  --cover-t32: var(--t32);
+  --cover-t64: var(--t64);
+  --cover-t128: var(--t128);
+  --cover-t256: var(--t256);
+  --cover-t512: var(--t512);
+  --cover-t1024: var(--t1024);
+  --cover-t2048: var(--t2048);
+  --cover-g1: var(--g1);
+  --cover-g2: var(--g2);
+  --cover-g3: var(--g3);
+  --cover-g4: var(--g4);
+  --cover-g5: var(--g5);
+  --cover-g6: var(--g6);
+  --cover-g7: var(--g7);
+  --cover-ink-tile-low: var(--ink-tile-low);
 }
 
 html[data-theme="dark"] {
@@ -468,6 +493,16 @@ html[data-motion="full"] .home-game.is-picked { animation: cardPicked 430ms cubi
 .six-5 { grid-area: 4 / 3 / 5 / 4; --six-x: 12px; --six-y: 0px; --six-r: 2deg; background: var(--six-5); animation-delay: 640ms; }
 .six-6 { grid-area: 5 / 1 / 6 / 4; --six-x: 0px; --six-y: 14px; --six-r: -1deg; background: var(--six-6); animation-delay: 700ms; }
 
+/* Each piece takes the colour its card's art does. The map lives here, not in
+   a copied computed colour: a palette switch then repaints the pieces with the
+   rest of the fade, and the wallpaper palette keeps them on the fixed ramp. */
+.home-six-piece[data-game="merge"] { background: var(--cover-g1); }
+.home-six-piece[data-game="sudoku"] { background: var(--cover-t8); }
+.home-six-piece[data-game="ttt"] { background: var(--cover-t256); }
+.home-six-piece[data-game="mines"] { background: var(--cover-g3); }
+.home-six-piece[data-game="water"] { background: var(--cover-g4); }
+.home-six-piece[data-game="fruit"] { background: var(--cover-g5); }
+
 .home-six-caption {
   display: flex;
   align-items: baseline;
@@ -826,6 +861,34 @@ html[data-motion="full"] .home-arrange-reset:active { transition-duration: var(-
   flex: none;
   padding: 8px;
   background: var(--game-accent);
+  /* A cover is a thumbnail of a game, not a window onto the page. The wallpaper
+     palette keeps its page tint but leaves these covers on the fixed Warm ramp
+     (theme.js writes the pair), so six games do not collapse into one hue; the
+     stage and the panels behind it come from the untinted base for the same
+     reason. Every other palette paints the cover exactly as it paints the
+     board. */
+  --page: var(--cover-page);
+  --panel: var(--cover-panel);
+  --t2: var(--cover-t2);
+  --t4: var(--cover-t4);
+  --t8: var(--cover-t8);
+  --t16: var(--cover-t16);
+  --t32: var(--cover-t32);
+  --t64: var(--cover-t64);
+  --t128: var(--cover-t128);
+  --t256: var(--cover-t256);
+  --t512: var(--cover-t512);
+  --t1024: var(--cover-t1024);
+  --t2048: var(--cover-t2048);
+  --g1: var(--cover-g1);
+  --g2: var(--cover-g2);
+  --g3: var(--cover-g3);
+  --g4: var(--cover-g4);
+  --g5: var(--cover-g5);
+  --g6: var(--cover-g6);
+  --g7: var(--cover-g7);
+  --ink-tile-low: var(--cover-ink-tile-low);
+  --home-stage: color-mix(in srgb, var(--cover-page) 82%, var(--t2));
 }
 
 .home-game-stage {

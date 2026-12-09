@@ -24,9 +24,9 @@ const CLASS_BUDGETS = {
   documents: 224 * KIB,
   css: 360 * KIB,
   // 728 KiB: the Water Sort pour renders every tube on one canvas, Fruit Merge
-  // paints eleven modelled fruit sprites from the same file, the restored 6.1
-  // Wordle and Sudoku scripts add their copy, and the 7.0.2 re-cut restores the
-  // shared save states and the second glass pass.
+  // paints eleven modelled fruit sprites from the same file, and the Wordle and
+  // Sudoku scripts add their copy, the shared save states and the second glass
+  // pass.
   js: 728 * KIB,
   i18n: 100 * KIB,
   // 46 KiB: the 6.1 launcher mark is smaller than the 6.0 export it replaced,
