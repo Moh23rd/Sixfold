@@ -3503,19 +3503,28 @@ try {
       " if (!button) return 'the reset sheet has no confirm button'; button.click(); return ''; })()"
   );
   if (waterResetConfirm) fail(waterResetConfirm);
+  // 7.0 paints the liquid on one canvas, so a fresh board is a level label,
+  // its tubes and a canvas with liquid pixels, not DOM bands.
+  function waterPainted() {
+    return evaluate(
+      "(() => { const sheet = document.getElementById('reset-sheet');" +
+        ' if (sheet && !sheet.hidden) return null;' +
+        " const level = document.getElementById('water-level');" +
+        " if (!level || level.textContent.trim() !== '1') return null;" +
+        ' const tubes = document.querySelectorAll("#water-tubes .water-tube");' +
+        " const canvas = document.getElementById('water-canvas');" +
+        ' if (tubes.length < 4 || !canvas || !canvas.width || !canvas.height) return null;' +
+        " const ctx = canvas.getContext('2d'); if (!ctx) return null;" +
+        ' const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;' +
+        ' let painted = 0;' +
+        ' for (let i = 3; i < data.length; i += 4 * 97) if (data[i] > 0) painted += 1;' +
+        ' if (!painted) return null;' +
+        ' return { tubes: tubes.length, painted: painted }; })()'
+    );
+  }
   const water = await until(
-    'a fresh Water Sort level with its bands laid out',
-    () =>
-      evaluate(
-        "(() => { const sheet = document.getElementById('reset-sheet');" +
-          ' if (sheet && !sheet.hidden) return null;' +
-          " const level = document.getElementById('water-level');" +
-          " if (!level || level.textContent.trim() !== '1') return null;" +
-          ' const tubes = document.querySelectorAll("#water-tubes .water-tube");' +
-          ' const bands = document.querySelectorAll("#water-tubes .water-seg");' +
-          ' if (tubes.length < 4 || bands.length < 8) return null;' +
-          ' return { tubes: tubes.length, bands: bands.length }; })()'
-      ),
+    'a fresh Water Sort level with its canvas painted',
+    waterPainted,
     20000,
     200
   );
@@ -3529,16 +3538,18 @@ try {
       "   const open = colour.indexOf('('); if (open === -1) return 1;" +
       "   const parts = colour.slice(open + 1, -1).split(',');" +
       '   return parts.length > 3 ? parseFloat(parts[3]) : 1; };' +
-      ' const bands = [].slice.call(document.querySelectorAll("#water-tubes .water-seg"));' +
-      ' const dropped = bands.filter(function (band) {' +
-      '   const bandStyle = getComputedStyle(band);' +
-      "   return bandStyle.backgroundImage.indexOf('linear-gradient') === -1; }).length;" +
+      ' const canvas = document.getElementById(\'water-canvas\');' +
+      ' const ctx = canvas && canvas.getContext(\'2d\');' +
+      ' if (!ctx) return { problem: \'the Water Sort board has no canvas\' };' +
+      ' const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;' +
+      ' let painted = 0;' +
+      ' for (let i = 3; i < pixels.length; i += 4 * 97) if (pixels[i] > 0) painted += 1;' +
       ' tube.click();' +
       ' return { flat: flat, borderStyle: style.borderTopStyle,' +
       '   borderTop: parseFloat(style.borderTopWidth), borderSide: parseFloat(style.borderLeftWidth),' +
       '   borderColour: style.borderTopColor, borderAlpha: alpha(style.borderTopColor),' +
       '   tint: style.backgroundColor, background: style.backgroundImage,' +
-      "   bands: bands.length, dropped: dropped, problem: '' }; })()"
+      "   painted: painted, problem: '' }; })()"
   );
   if (waterPaint.problem) fail(waterPaint.problem);
   if (
@@ -3555,12 +3566,7 @@ try {
   if (waterPaint.background.indexOf('linear-gradient') === -1 || waterPaint.tint === 'rgba(0, 0, 0, 0)') {
     fail(`the Water Sort glass paints no tint (${waterPaint.tint}, ${waterPaint.background})`);
   }
-  if (waterPaint.dropped) {
-    fail(
-      `${waterPaint.dropped} of ${waterPaint.bands} Water Sort bands have no liquid ramp` +
-        ' (background-image was dropped)'
-    );
-  }
+  if (!waterPaint.painted) fail('the Water Sort canvas painted no liquid');
   if (waterPaint.flat && waterPaint.borderAlpha < 0.25) {
     fail(
       'the flat-palette fallback did not paint the Water Sort glass:' +
@@ -3594,8 +3600,8 @@ try {
   if (waterRing.pressed !== 'true') fail('the selected Water Sort tube is not pressed for assistive tech');
   log(
     `Water Sort paints from the ${waterPaint.flat ? 'flat fallback' : 'color-mix path'}:` +
-      ` ${waterPaint.borderTop}/${waterPaint.borderSide}px glass border, ${water.bands} bands,` +
-      ` ${waterRing.targets} target ring(s)`
+      ` ${waterPaint.borderTop}/${waterPaint.borderSide}px glass border, ${water.tubes} tubes,` +
+      ` ${waterPaint.painted} painted canvas samples, ${waterRing.targets} target ring(s)`
   );
   await backToHub('after the Water Sort check');
 
