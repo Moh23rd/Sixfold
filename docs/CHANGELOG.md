@@ -4,7 +4,7 @@
 
 ## v7.0 — 9 December 2026
 
-Internal build: **7.0.3**
+Internal build: **7.0.4**
 
 7.0 is the settled release: six calm puzzle games in one installable, offline
 app, with the daily challenge, the resumable Daily Gauntlet, a local profile and
@@ -49,9 +49,9 @@ a native Android shell. No accounts, no ads, no tracking and no server.
 ### Release guards
 
 - **One version across every surface**: the package and lockfile, the hub label,
-  the manifest epoch, the service-worker cache (`sixfold-7.0.3`), the locale
+  the manifest epoch, the service-worker cache (`sixfold-7.0.4`), the locale
   catalog epoch and the Android `versionName` move together, and the
-  release-label test checks all of them. Android uses `versionCode 703`.
+  release-label test checks all of them. Android uses `versionCode 704`.
 - **The offline cache has a reviewed baseline**: the shell bytes by asset class
   are compared with a checked-in file, so a release cannot quietly grow it.
 - **A pin-only release is tested**, so a changed file always reaches installed
