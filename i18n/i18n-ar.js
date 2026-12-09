@@ -146,7 +146,7 @@
     "Fill every row, column and box with 1–9.": "املأ كل صف وعمود ومربع بالأرقام 1–9.",
     "4 levels · one solution": "4 مستويات · حل واحد",
     "Outplay the computer. Or a friend.": "تغلّب على الكمبيوتر. أو على صديق.",
-    "3 levels · 2 players": "3 مستويات · لاعبان",
+    "3 levels · Infinite · 2 players": "3 مستويات · لانهائي · لاعبان",
     "Read the numbers. Clear the field.": "اقرأ الأرقام. نظّف الحقل.",
     "3 levels": "3 مستويات",
     "Pour every colour into its own tube.": "صبّ كل لون في أنبوبه الخاص.",

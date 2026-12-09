@@ -146,7 +146,7 @@
     "Fill every row, column and box with 1–9.": "हर पंक्ति, स्तंभ और बॉक्स को 1–9 से भरें।",
     "4 levels · one solution": "4 स्तर · एक हल",
     "Outplay the computer. Or a friend.": "कंप्यूटर को हराएँ। या किसी दोस्त को।",
-    "3 levels · 2 players": "3 स्तर · 2 खिलाड़ी",
+    "3 levels · Infinite · 2 players": "3 स्तर · अनंत · 2 खिलाड़ी",
     "Read the numbers. Clear the field.": "अंक पढ़ें। माइनफ़ील्ड साफ़ करें।",
     "3 levels": "3 स्तर",
     "Pour every colour into its own tube.": "हर रंग को उसकी अपनी ट्यूब में डालें।",

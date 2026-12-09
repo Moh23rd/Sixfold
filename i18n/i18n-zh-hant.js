@@ -146,7 +146,7 @@
     "Fill every row, column and box with 1–9.": "在每一行、每一列與每個宮格填入 1–9。",
     "4 levels · one solution": "4 個難度 · 唯一解",
     "Outplay the computer. Or a friend.": "贏過電腦，或贏過朋友。",
-    "3 levels · 2 players": "3 個難度 · 2 人對戰",
+    "3 levels · Infinite · 2 players": "3 個難度 · 無限 · 2 人對戰",
     "Read the numbers. Clear the field.": "讀懂數字，清空雷區。",
     "3 levels": "3 個難度",
     "Pour every colour into its own tube.": "把每種顏色倒進各自的試管。",

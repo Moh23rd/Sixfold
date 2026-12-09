@@ -1,7 +1,7 @@
 /* Offline cache for Sixfold. VERSION names the release cache; individual asset
    pins move without it, and scripts/check-shell-pins.mjs keeps them honest. */
 // 7.0 release.
-const VERSION = 'sixfold-7.0.5';
+const VERSION = 'sixfold-7.0.6';
 // A build reuses the cache name so an installed app keeps its offline shell.
 // The staging cache is only visible during install; it never serves a page.
 const STAGING = VERSION + '-install';
@@ -36,7 +36,7 @@ const DAILY_CODE = '5.4.8';
 const PROFILE_CODE = '1.0.1';
 const BADGES_CODE = '1.1.3';
 const GAUNTLET_CODE = '1.0.3';
-const I18N_CODE = '7.0.5';
+const I18N_CODE = '7.0.6';
 
 // Runtime assets are deliberately small. The shell is protected separately,
 // so this budget caps everything the app can add after install.
@@ -120,11 +120,11 @@ const SHELL = [
   './js/wordle-words.js?v=' + WORDLE_CODE,
   './i18n/wordle-i18n.js?v=' + WORDLE_CODE,
   './js/wordle.js?v=' + WORDLE_CODE,
-  './icons/icon-180.png?v=7.0.5',
-  './icons/icon-192.png?v=7.0.5',
+  './icons/icon-180.png?v=7.0.6',
+  './icons/icon-192.png?v=7.0.6',
   // The boot splash draws the mark at up to 152 CSS px; its own 456px WebP
   // keeps that crisp at 3x for about 8 KiB.
-  './icons/mark-456.webp?v=7.0.5',
+  './icons/mark-456.webp?v=7.0.6',
   // The 512px and 1024px icons are install/manifest art, not shell UI. The
   // manifest fetches them when needed; keeping the large gradient art out of
   // the offline shell leaves room for the sixfold scripts and fonts.

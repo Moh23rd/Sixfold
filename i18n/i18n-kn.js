@@ -146,7 +146,7 @@
     "Fill every row, column and box with 1–9.": "ಪ್ರತಿ ಸಾಲು, ಕಾಲಮ್ ಮತ್ತು ಬಾಕ್ಸ್ ಅನ್ನು 1–9ರಿಂದ ತುಂಬಿಸಿ.",
     "4 levels · one solution": "4 ಹಂತಗಳು · ಒಂದೇ ಪರಿಹಾರ",
     "Outplay the computer. Or a friend.": "ಕಂಪ್ಯೂಟರ್ ಅಥವಾ ಸ್ನೇಹಿತರನ್ನು ಸೋಲಿಸಿ.",
-    "3 levels · 2 players": "3 ಹಂತಗಳು · 2 ಆಟಗಾರರು",
+    "3 levels · Infinite · 2 players": "3 ಹಂತಗಳು · ಅನಂತ · 2 ಆಟಗಾರರು",
     "Read the numbers. Clear the field.": "ಸಂಖ್ಯೆಗಳನ್ನು ಗಮನಿಸಿ. ಕ್ಷೇತ್ರ ತೆರವು ಮಾಡಿ.",
     "3 levels": "3 ಹಂತಗಳು",
     "Pour every colour into its own tube.": "ಪ್ರತಿ ಬಣ್ಣವನ್ನು ಅದರದೇ ಟ್ಯೂಬ್‌ಗೆ ಸುರಿಯಿರಿ.",

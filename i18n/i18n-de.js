@@ -141,7 +141,7 @@
     "Fill every row, column and box with 1–9.": "Fülle jede Reihe, Spalte und jeden Block mit 1–9.",
     "4 levels · one solution": "4 Stufen · eine Lösung",
     "Outplay the computer. Or a friend.": "Spiele den Computer aus. Oder einen Freund.",
-    "3 levels · 2 players": "3 Stufen · 2 Spieler",
+    "3 levels · Infinite · 2 players": "3 Stufen · Unendlich · 2 Spieler",
     "Read the numbers. Clear the field.": "Lies die Zahlen. Räume das Feld.",
     "3 levels": "3 Stufen",
     "Pour every colour into its own tube.": "Gieße jede Farbe in ihr eigenes Röhrchen.",
