@@ -3,7 +3,7 @@
     {
       "path": "index.html",
       "bytes": 121349,
-      "sha256": "1ce3bdc2ff8ad38dba63f90031c8fb219b229314147670ccf1c0e78c4c9781f8"
+      "sha256": "b56c02f4feff8cc366cf7fde222c71c6624114e233f7c941438c93becfd8d047"
     },
     {
       "path": "licenses.html",
@@ -67,8 +67,8 @@
     },
     {
       "path": "css/polish.css",
-      "bytes": 48142,
-      "sha256": "ce79a34032b742d772542a8f0bb5e6869412c372eea1e2439e6226dbdfdaf36b"
+      "bytes": 48474,
+      "sha256": "52ca21b7aa3b6f2683e2c457d6068e10518aea17bf0f18c9c6af748279a5d9ca"
     },
     {
       "path": "css/sudoku.css",
