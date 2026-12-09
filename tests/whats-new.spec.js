@@ -9,11 +9,11 @@ const {
 } = require('./helpers');
 
 const WHATS_NEW_ITEMS = [
-  'Six games, one place. Everything saves on this device.',
-  'Daily Gauntlet: play all six daily challenges in one run, leave and resume at any round, and keep one finish time.',
-  'A local profile on the badges page: daily and replay counts, bests, and every finished Gauntlet — stored on this device.',
-  'A calmer finish: light, dark and palette changes fade smoothly, hidden games stop redrawing, and reduced motion still switches instantly.',
-  'Two ways to play: the installable web app and the direct Android APK — both on 7.0.'
+  'Arrange the hub your way: hold a card to lift it, the other cards step aside, and your order is saved.',
+  'Tic Tac Toe has real opponents and an Infinite board: three marks a side, and the fourth pushes the oldest off.',
+  'Water Sort pours on one canvas, with glass, tilt, stream and a cork that seals a full tube.',
+  'Fruit Merge paints eleven fruits with layered shading, and draws each one as a sprite so the board stays smooth.',
+  'Daily Gauntlet, a local profile, twelve languages and a native Android shell are all here too.'
 ];
 
 test.describe('What’s New 7.0', () => {
