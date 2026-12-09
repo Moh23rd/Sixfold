@@ -2,13 +2,13 @@
   "shell": [
     {
       "path": "index.html",
-      "bytes": 121333,
-      "sha256": "ca4168eda89bae898d3cbf2e3f020ee60f141bab7be08d01df2b31b64d84fcc1"
+      "bytes": 121337,
+      "sha256": "8c785948f46362f95f31601f78756d193a364100665f21476c4978b90439ca25"
     },
     {
       "path": "licenses.html",
       "bytes": 57524,
-      "sha256": "d44c7f19ef3091d5cba8922b1bc4d961f508ffc5db42bc5308695c42ea5f1a5c"
+      "sha256": "bfdb9acf33388f187ffb18b6755e074e99b480c6e1091fb8d3f31c34d3726b86"
     },
     {
       "path": "LICENSE",
@@ -22,8 +22,8 @@
     },
     {
       "path": "js/theme.js",
-      "bytes": 59865,
-      "sha256": "7738610ae69b2c80d879e84f5e4c0168daaedce76bf2fbaea86ae33ae09f6617"
+      "bytes": 61464,
+      "sha256": "5cb38b97b89d6bfd800772955294c1f5dee5f34a956b6925f3fbf6e8a77218a4"
     },
     {
       "path": "js/game.js",
@@ -57,13 +57,13 @@
     },
     {
       "path": "css/games.css",
-      "bytes": 114963,
-      "sha256": "94b4cf916ed941e03a44fcef43f05cb1c1cce4a39a30ecc51907839d0a96795d"
+      "bytes": 115064,
+      "sha256": "6f60eb55e76a5e0605094fd7478b1d0f494517d65c25fa56e8e50df7a0dfb173"
     },
     {
       "path": "css/home.css",
-      "bytes": 35419,
-      "sha256": "db2354cb7db8d07c10657b48ee0213cb31a5ea30b316c975116d7ef3c7fce3d5"
+      "bytes": 37950,
+      "sha256": "961754765cf0433345c6a27d36f7bca67a1ef8e426942c3701ff4e9dc827c512"
     },
     {
       "path": "css/polish.css",
@@ -97,8 +97,8 @@
     },
     {
       "path": "js/games.js",
-      "bytes": 253411,
-      "sha256": "7b191349a7e6364e57fc8eec3837cb0fbb46754cc1a4156abccb38d1cbae49aa"
+      "bytes": 253517,
+      "sha256": "0469308368c1a7a13a7f4cdab65d6524a65664dacba226fb4c8c658085d1af65"
     },
     {
       "path": "js/daily.js",
@@ -128,12 +128,12 @@
     {
       "path": "i18n/i18n-locale.js",
       "bytes": 2942,
-      "sha256": "21315e4202a9ecef552aabbc30340538c8c8900f5df9a22bc9fc4aefc94213e1"
+      "sha256": "88a387eb81e8cbe54ed8eb4b630ece5c5f4a56c448a4fb7483b8c186b4311f9c"
     },
     {
       "path": "i18n/i18n.js",
-      "bytes": 73824,
-      "sha256": "832c88ca094ec3578fcb3818bb7a5e9d67987f7e13dcaf6c87f7546ed651c54b"
+      "bytes": 73252,
+      "sha256": "30f934691fa8beb3c9346f4adc42ca35dcfdc42fe76b1607fab738b998a6b04f"
     },
     {
       "path": "js/native.js",

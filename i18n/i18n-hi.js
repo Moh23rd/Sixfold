@@ -22,8 +22,6 @@
     "The welcome guide now lands before the hub, so a first launch never flashes the collection.": "स्वागत गाइड अब हब से पहले दिखती है, इसलिए पहली बार ऐप खोलने पर कलेक्शन नहीं झलकता।",
     "The hidden seventh game opens with a smooth hand-off from the six-piece cover.": "छिपा सातवाँ खेल छह टुकड़ों वाले कवर से सहज संक्रमण के साथ खुलता है।",
     "Two ways to play: the installable web app and the direct Android APK — both on 7.0.": "खेलने के दो तरीके: इंस्टॉल होने वाला वेब ऐप और सीधा Android APK — दोनों एक ही संस्करण पर।",
-    "A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.": "यह एक रखरखाव रिलीज़ है: कोई नया खेल या स्क्रीन नहीं, और आपके सेव, दैनिक सिलसिले, प्रोफ़ाइल और बैकअप जैसे हैं वैसे ही रहते हैं।",
-    "The 7.0 re-cut restores the save checkmark on every save button, with 3D Number Merge pieces, a full cork, a calm card and a true red.": "7.0 का नया संस्करण हर सेव बटन पर चेकमार्क लौटाता है, साथ में Number Merge के 3D टुकड़े, पूरा कॉर्क, शांत कार्ड और सच्चा लाल है।",
     "The What’s New list now reveals one word at a time.": "“नया क्या है” सूची अब एक-एक शब्द करके दिखती है।",
     "The offline cache is measured against a saved baseline, so a release cannot quietly grow it.": "ऑफ़लाइन कैश की तुलना सहेजे गए आधार से होती है, इसलिए कोई रिलीज़ उसे चुपचाप बड़ा नहीं कर सकता।",
     "Wallpaper": "वॉलपेपर",

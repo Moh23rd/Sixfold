@@ -9,10 +9,10 @@ const {
 } = require('./helpers');
 
 const WHATS_NEW_ITEMS = [
-  'The 7.0 re-cut restores the save checkmark on every save button, with 3D Number Merge pieces, a full cork, a calm card and a true red.',
-  'A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.',
-  'The offline cache is measured against a saved baseline, so a release cannot quietly grow it.',
-  'A pin-only release is tested, so a changed file always reaches installed apps.',
+  'Six games, one place. Everything saves on this device.',
+  'Daily Gauntlet: play all six daily challenges in one run, leave and resume at any round, and keep one finish time.',
+  'A local profile on the badges page: daily and replay counts, bests, and every finished Gauntlet — stored on this device.',
+  'A calmer finish: light, dark and palette changes fade smoothly, hidden games stop redrawing, and reduced motion still switches instantly.',
   'Two ways to play: the installable web app and the direct Android APK — both on 7.0.'
 ];
 

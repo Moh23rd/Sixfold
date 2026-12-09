@@ -42,8 +42,6 @@
     "The welcome guide now lands before the hub, so a first launch never flashes the collection.": "La guía de bienvenida aparece antes del inicio, así que la primera apertura ya no muestra la colección.",
     "The hidden seventh game opens with a smooth hand-off from the six-piece cover.": "El séptimo juego oculto se abre con un tránsito fluido desde la portada de seis piezas.",
     "Two ways to play: the installable web app and the direct Android APK — both on 7.0.": "Dos formas de jugar: la app web instalable y el APK directo de Android, ambas en 7.0.",
-    "A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.": "Una versión de mantenimiento: sin juegos ni pantallas nuevas, y tus partidas, tu racha diaria, tu perfil y tus copias siguen como están.",
-    "The 7.0 re-cut restores the save checkmark on every save button, with 3D Number Merge pieces, a full cork, a calm card and a true red.": "La nueva versión de 7.0 devuelve la marca de guardado a cada botón, con piezas 3D en Number Merge, corcho completo, una tarjeta serena y un rojo de verdad.",
     "The What’s New list now reveals one word at a time.": "La lista de novedades ahora se revela palabra a palabra.",
     "The offline cache is measured against a saved baseline, so a release cannot quietly grow it.": "La caché sin conexión se compara con una referencia guardada, así que una versión no puede aumentarla sin que se note.",
     "Wallpaper": "Fondo de pantalla",

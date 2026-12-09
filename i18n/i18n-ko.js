@@ -22,8 +22,6 @@
     "The welcome guide now lands before the hub, so a first launch never flashes the collection.": "환영 안내가 허브보다 먼저 나타나 첫 실행에서 컬렉션이 깜빡이지 않습니다.",
     "The hidden seventh game opens with a smooth hand-off from the six-piece cover.": "숨겨진 일곱 번째 게임이 여섯 조각 표지에서 매끄럽게 이어집니다.",
     "Two ways to play: the installable web app and the direct Android APK — both on 7.0.": "두 가지 방법으로 즐기세요. 설치형 웹 앱과 직접 받는 Android APK, 모두 7.0입니다.",
-    "A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.": "유지보수 릴리스입니다. 새 게임이나 화면은 없으며 저장 기록, 연속 기록, 프로필, 백업은 그대로 이어집니다.",
-    "The 7.0 re-cut restores the save checkmark on every save button, with 3D Number Merge pieces, a full cork, a calm card and a true red.": "7.0 재배포로 모든 저장 버튼에 체크 표시가 돌아왔고, Number Merge의 3D 조각, 가득 찬 코르크, 차분한 카드, 진짜 빨강이 함께합니다.",
     "The What’s New list now reveals one word at a time.": "새 소식 목록이 이제 단어 하나씩 나타납니다.",
     "The offline cache is measured against a saved baseline, so a release cannot quietly grow it.": "오프라인 캐시를 저장된 기준과 비교하므로, 릴리스가 캐시를 조용히 늘릴 수 없습니다.",
     "Wallpaper": "배경화면",
