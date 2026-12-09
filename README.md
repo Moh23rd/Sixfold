@@ -2,8 +2,8 @@
 
 ![Sixfold — six games. No filler.](og-image.png)
 
-**v7.0** · six games, a daily challenge, the Daily Gauntlet, a local profile
-and a native Android shell — all on this device.
+**v7.0** · six games, an arrangeable hub, a daily challenge, the Daily
+Gauntlet, a local profile and a native Android shell — all on this device.
 
 Six calm puzzle games in one installable, offline web app. No accounts, no ads,
 no tracking — and the interface runs in twelve languages.
@@ -23,10 +23,11 @@ Gauntlet, streaks, badges, profile, appearance and settings.
 
 - **Merge** — 2048 on a 4 × 4 board, with 3 × 3 and 5 × 5 variants.
 - **Sudoku** — 9 × 9 in four difficulties, with notes, hints, undo and saved times.
-- **Tic Tac Toe** — two players or three computer levels, up to an unbeatable one.
+- **Tic Tac Toe** — two players, three computer levels (Easy, Sharp and Perfect)
+  and an Infinite mode where the fourth mark pushes the oldest off.
 - **Minesweeper** — beginner, intermediate and expert fields with flags and chording.
-- **Water Sort** — eight fixed levels, pour one colour at a time.
-- **Fruit Merge** — a Suika-style drop-and-merge board with eleven fruits.
+- **Water Sort** — eight fixed levels, poured on one canvas; a cork seals a full tube.
+- **Fruit Merge** — a Suika-style drop-and-merge board with eleven shaded 3D fruits.
 
 Every game saves its board, score and progress on the device. The daily challenge,
 Daily Gauntlet, profile, streaks, badges and Wordle (the hidden seventh game)
