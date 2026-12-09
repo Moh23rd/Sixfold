@@ -166,7 +166,7 @@
     'Fill every row, column and box with 1–9.': 'Rellena cada fila, columna y caja con 1–9.',
     '4 levels · one solution': '4 niveles · una solución',
     'Outplay the computer. Or a friend.': 'Gana a la máquina. O a un amigo.',
-    '3 levels · 2 players': '3 niveles · 2 jugadores',
+    '3 levels · Infinite · 2 players': '3 niveles · Infinito · 2 jugadores',
     'Read the numbers. Clear the field.': 'Lee los números. Despeja el campo.',
     '3 levels': '3 niveles',
     'Pour every colour into its own tube.': 'Vierte cada color en su propio tubo.',

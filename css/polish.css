@@ -1346,6 +1346,14 @@ html.home-build .home-six-caption { animation-delay: 340ms; }
   text-wrap: balance;
 }
 
+/* Card metadata is the tightest line in the collection: on a narrow card the
+   mode list wraps, and `pretty` leaves "2 players" whole on the second line
+   instead of splitting the number from its noun. Engines without it keep the
+   default wrap, which still fits. */
+.home-game-meta > span:first-child {
+  text-wrap: pretty;
+}
+
 /* Longer settings copy reads better with a short final line avoided. */
 .sheet-note {
   text-wrap: pretty;

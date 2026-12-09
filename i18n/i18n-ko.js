@@ -146,7 +146,7 @@
     "Fill every row, column and box with 1–9.": "모든 행, 열, 박스에 1–9를 채우세요.",
     "4 levels · one solution": "4단계 · 해답 하나",
     "Outplay the computer. Or a friend.": "컴퓨터를 이겨 보세요. 친구와도.",
-    "3 levels · 2 players": "3단계 · 2인 플레이",
+    "3 levels · Infinite · 2 players": "3단계 · 무한 · 2인 플레이",
     "Read the numbers. Clear the field.": "숫자를 읽고 지뢰밭을 정리하세요.",
     "3 levels": "3단계",
     "Pour every colour into its own tube.": "모든 색을 각자의 튜브에 담으세요.",

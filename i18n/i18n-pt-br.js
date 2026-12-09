@@ -146,7 +146,7 @@
     "Fill every row, column and box with 1–9.": "Preencha cada linha, coluna e bloco com 1–9.",
     "4 levels · one solution": "4 níveis · uma solução",
     "Outplay the computer. Or a friend.": "Vença o computador. Ou um amigo.",
-    "3 levels · 2 players": "3 níveis · 2 jogadores",
+    "3 levels · Infinite · 2 players": "3 níveis · Infinito · 2 jogadores",
     "Read the numbers. Clear the field.": "Leia os números. Limpe o campo.",
     "3 levels": "3 níveis",
     "Pour every colour into its own tube.": "Coloque cada cor no seu próprio tubo.",

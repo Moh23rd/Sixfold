@@ -146,7 +146,7 @@
     "Fill every row, column and box with 1–9.": "すべての行、列、ボックスを1〜9で埋めます。",
     "4 levels · one solution": "4レベル · 解は1つ",
     "Outplay the computer. Or a friend.": "コンピューターに勝とう。友達とも。",
-    "3 levels · 2 players": "3レベル · 2人プレイ",
+    "3 levels · Infinite · 2 players": "3レベル · 無限 · 2人プレイ",
     "Read the numbers. Clear the field.": "数字を読んで、地雷原を片づけよう。",
     "3 levels": "3レベル",
     "Pour every colour into its own tube.": "すべての色をそれぞれのチューブに注ぎます。",
