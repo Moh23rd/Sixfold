@@ -587,6 +587,9 @@
       resultShare.setAttribute('aria-label', shareLabel);
       resultShare.setAttribute('title', shareLabel);
     }
+    // The picture the Save button writes is on the card, drawn from the same
+    // facts, so the reader sees it before tapping.
+    if (window.MergeShare && window.MergeShare.preview) window.MergeShare.preview(resultEl, shareCard(won));
     if (document.body.dataset.screen === 'wordle') {
       // Focus the dialog, not the New word button, so Enter cannot start a
       // fresh round before the result has been seen.
@@ -656,6 +659,19 @@
     try { (imeInput || boardEl).focus({ preventScroll: true }); } catch (err) {}
   }
 
+  // The card's data, shared by the Save button and the picture beside it.
+  function shareCard(won) {
+    const score = won ? String(state.guesses.length) : 'X';
+    const streak = stats.streak ? tr('dayStreak', { n: stats.streak }) : tr('noStreak');
+    return {
+      game: 'Wordle', number: '??', kind: tr('shareGuesses'),
+      title: won ? tr('shareSolved') : tr('shareLost'),
+      score: score + '/6', label: tr('shareGuesses'),
+      meta: [tr('wordWas', { word: displayWord(state.answer) }), streak],
+      accent: shareAccent('#9a6bb5')
+    };
+  }
+
   function shareResult() {
     const pattern = state.guesses.map(function (guess) {
       return scoreGuess(guess, state.answer).map(function (score) {
@@ -664,17 +680,9 @@
     }).join('\n');
     const score = state.status === 'won' ? String(state.guesses.length) : 'X';
     const text = 'Sixfold — Wordle ' + score + '/6\n\n' + pattern;
-    const win = state.status === 'won';
-    const streak = stats.streak ? tr('dayStreak', { n: stats.streak }) : tr('noStreak');
     // Wordle uses the same saved image card as every other finished game.
     if (window.MergeShare && window.MergeShare.result) {
-      window.MergeShare.result('Sixfold — Wordle', text, {
-        game: 'Wordle', number: '??', kind: tr('shareGuesses'),
-        title: win ? tr('shareSolved') : tr('shareLost'),
-        score: score + '/6', label: tr('shareGuesses'),
-        meta: [tr('wordWas', { word: displayWord(state.answer) }), streak],
-        accent: shareAccent('#9a6bb5')
-      });
+      window.MergeShare.result('Sixfold — Wordle', text, shareCard(state.status === 'won'));
       return;
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {

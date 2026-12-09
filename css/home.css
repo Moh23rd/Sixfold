@@ -658,6 +658,87 @@ html.perf-lite .home-ticker-track { animation: none; transform: none; }
   margin-top: 16px;
 }
 
+.home-arrange-hint {
+  margin: 10px 2px 0;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  text-align: right;
+}
+
+/* The way back, on the same line that announces the arrangement. It is only
+   in the page while the reader's own order is: a reset that does nothing is
+   worse than no reset. */
+.home-arrange-reset {
+  margin-left: 6px;
+  padding: 2px 7px;
+  border: 1px solid var(--home-rule);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.home-arrange-reset[hidden] { display: none; }
+.home-arrange-reset:hover { background: var(--card); }
+.home-arrange-reset:active { transform: scale(0.96); }
+html[data-motion="reduced"] .home-arrange-reset { transition: none; }
+html[data-motion="full"] .home-arrange-reset:active { transition-duration: var(--motion-tap); }
+
+/* Touch-and-hold arrangement: the lifted card leaves the paper and follows the
+   finger, and the five behind it step aside with transforms. */
+.home-game.is-lifted,
+.home-game.is-lifted:hover,
+.home-game.is-lifted:active {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  transform-origin: center;
+  cursor: grabbing;
+  border-color: var(--ink);
+  box-shadow:
+    0 20px 34px -14px rgba(0, 0, 0, 0.38),
+    0 3px 0 var(--home-hard);
+  animation: none;
+  transition: none;
+}
+
+.home-game-ghost {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
+  pointer-events: none;
+}
+
+.home-game.is-settling {
+  position: relative;
+  z-index: 5;
+  border-color: var(--ink);
+  box-shadow:
+    0 20px 34px -14px rgba(0, 0, 0, 0.38),
+    0 3px 0 var(--home-hard);
+}
+
+.home-game.is-lifted::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--page);
+}
+
 .home-game {
   --game-accent: var(--six-1);
   display: flex;

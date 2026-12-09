@@ -8,6 +8,12 @@
     "ogDescription": "Seis jogos. Sem enrolação. Um toque para jogar. Seu progresso fica neste dispositivo."
   },
   "messages": {
+    "Infinite": "Infinito",
+    "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "Jogo da velha infinito: três marcas de cada lado — a quarta empurra a mais antiga para fora do tabuleiro.",
+    "Mode": "Modo",
+    "GitHub Releases": "Versões do GitHub",
+    "Hold a card to rearrange.": "Segure um cartão para reorganizar.",
+    "Reset order": "Restaurar ordem",
     "Rose": "Rosa",
     "Slate": "Ardósia",
     "Ink": "Tinta",

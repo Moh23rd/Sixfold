@@ -3,6 +3,12 @@
   'use strict';
 
   var M = {
+"Infinite": "Unendlich",
+"Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "Unendliches Tic-Tac-Toe: drei Steine pro Seite – der vierte schiebt den ältesten vom Brett.",
+"Mode": "Modus",
+"GitHub Releases": "GitHub-Releases",
+    "Hold a card to rearrange.": "Halte eine Karte gedrückt zum Umsortieren.",
+    "Reset order": "Reihenfolge zurücksetzen",
     "Rose": "Rosé",
     "Slate": "Schiefer",
     "Ink": "Tinte",

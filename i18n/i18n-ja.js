@@ -8,6 +8,12 @@
     "ogDescription": "6つのゲーム。手抜きなし。 ワンタップでプレイ。進行状況はこの端末に保存されます。"
   },
   "messages": {
+    "Infinite": "無限",
+    "Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "無限ティックタコ：各3つまで。4つ目を置くと一番古い印が盤から外れます。",
+    "Mode": "モード",
+    "GitHub Releases": "GitHub リリース",
+    "Hold a card to rearrange.": "カードを長押しして並べ替えます。",
+    "Reset order": "並び順をリセット",
     "Rose": "ローズ",
     "Slate": "スレート",
     "Ink": "インク",

@@ -3,6 +3,12 @@
   'use strict';
 
   var M = {
+"Infinite": "Infini",
+"Infinite Tic Tac Toe: three marks each — your fourth pushes the oldest off the board.": "Morpion infini : trois pions chacun — le quatrième pousse le plus ancien hors du plateau.",
+"Mode": "Mode",
+"GitHub Releases": "Versions de GitHub",
+    "Hold a card to rearrange.": "Maintenez une carte pour réorganiser.",
+    "Reset order": "Rétablir l’ordre",
     "Rose": "Rose",
     "Slate": "Ardoise",
     "Ink": "Encre",

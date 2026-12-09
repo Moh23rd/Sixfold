@@ -1062,9 +1062,548 @@
     else if (PUBLIC_GAMES.indexOf(initial) !== -1) openGame(initial);
   }
 
+  let suppressHubClick = 0;
   cards.forEach(function (card) {
-    card.addEventListener('click', function () { openGame(card.dataset.game); });
+    card.addEventListener('click', function () {
+      if (Date.now() < suppressHubClick) return;
+      openGame(card.dataset.game);
+    });
   });
+
+  /* ---------- arranging the collection ---------- */
+  // The six covers keep the reader's own order, and their numbers follow it:
+  // a card that reads 05 in the first slot would make the layout look broken.
+  // Only the order is stored. A saved list that no longer matches the six
+  // games is ignored, so a removed or renamed game cannot blank the grid.
+  const HUB_ORDER_KEY = 'sixfold.hub.order.v1';
+  const HOLD_MS = 420;
+  const grid = document.querySelector('.home-grid');
+  const covers = grid ? Array.from(grid.querySelectorAll('.home-game[data-game]')) : [];
+  const coverIds = covers.map(function (cover) { return cover.dataset.game; });
+
+  function validOrder(value) {
+    if (!Array.isArray(value) || value.length !== coverIds.length) return null;
+    const seen = [];
+    for (let i = 0; i < value.length; i += 1) {
+      if (coverIds.indexOf(value[i]) === -1 || seen.indexOf(value[i]) !== -1) return null;
+      seen.push(value[i]);
+    }
+    return seen;
+  }
+
+  function coverFor(id) {
+    for (let i = 0; i < covers.length; i += 1) {
+      if (covers[i].dataset.game === id) return covers[i];
+    }
+    return null;
+  }
+
+  function currentOrder() {
+    return Array.from(grid.querySelectorAll('.home-game[data-game]')).map(function (cover) {
+      return cover.dataset.game;
+    });
+  }
+
+  // Two digits, so a card's number keeps its width when it moves: 01 through
+  // 06, and the zero-padded form is what every existing cover already shows.
+  // Only the card that is out of place is moved, never all six: re-inserting a
+  // card restarts its entrance animation, and a drag would make the collection
+  // flicker back to its loading state.
+  function paintNumber(id, index) {
+    const cover = coverFor(id);
+    const num = cover && cover.querySelector('.home-game-num');
+    if (num) num.textContent = (index < 9 ? '0' : '') + (index + 1);
+  }
+
+  function paintOrder(order) {
+    order.forEach(function (id, index) {
+      const cover = coverFor(id);
+      if (!cover) return;
+      const at = grid.children[index];
+      if (at !== cover) grid.insertBefore(cover, at || null);
+      paintNumber(id, index);
+    });
+  }
+
+  if (grid && covers.length) {
+    const savedOrder = validOrder(load(HUB_ORDER_KEY, null));
+    if (savedOrder) paintOrder(savedOrder);
+  }
+
+  /* ---------- undoing the arrangement ---------- */
+  // The line under the collection carries the way back to 01-06 whenever the
+  // reader has an order of their own, and nothing at all when they do not: a
+  // reset that resets nothing is worse than no reset.
+  const orderReset = $('hub-order-reset');
+
+  function hasOwnOrder() {
+    return Boolean(validOrder(load(HUB_ORDER_KEY, null)));
+  }
+
+  function syncOrderReset() {
+    if (orderReset) orderReset.hidden = !hasOwnOrder();
+  }
+
+  function resetOrder() {
+    try { localStorage.removeItem(HUB_ORDER_KEY); } catch (err) {}
+    // The launch stagger finished long ago; putting six cards back must not
+    // replay it, so the collection is marked settled first.
+    document.documentElement.classList.add('hub-settled');
+    paintOrder(coverIds.slice());
+    syncOrderReset();
+    // The six-piece mark mirrors the collection, so the shortcut pieces have to
+    // follow the order back as well.
+    try { window.dispatchEvent(new CustomEvent('sixfold:hub-order')); } catch (err) {}
+    if (window.MergeHaptics && window.MergeHaptics.tap) window.MergeHaptics.tap();
+    // The control leaves the page as it is used; hand focus to the first card,
+    // which is where the reset has just put the collection.
+    if (orderReset && orderReset.hidden && covers[0]) covers[0].focus({ preventScroll: true });
+  }
+
+  if (orderReset) {
+    orderReset.addEventListener('click', resetOrder);
+    syncOrderReset();
+  }
+
+  /* ---------- arranging the collection ---------- */
+  // A held card is lifted out of the grid: it becomes a fixed-position copy
+  // that follows the pointer, and a placeholder takes its slot, so the grid
+  // never reflows around the finger. The other five cards are FLIPped from
+  // where they are painted to the slot they step into, which keeps a fast drag
+  // from measuring its own half-finished animations and drifting. Only
+  // transforms run; the placeholder is the one thing that changes layout, and
+  // it moves at most once per slot.
+  if (grid && covers.length > 1) {
+    let hold = null;
+
+    function persist() {
+      save(HUB_ORDER_KEY, currentOrder());
+      syncOrderReset();
+      // The six-piece mark is the same collection, so the shortcut piece in a
+      // slot has to follow the card that landed there.
+      try { window.dispatchEvent(new CustomEvent('sixfold:hub-order')); } catch (err) {}
+    }
+
+    // The box a card sits in with its transform taken off: layout, not paint.
+    function layoutBox(el) {
+      const transform = el.style.transform;
+      if (!transform) return el.getBoundingClientRect();
+      el.style.transform = 'none';
+      const box = el.getBoundingClientRect();
+      el.style.transform = transform;
+      return box;
+    }
+
+    // Everything that owns a slot: the five resting cards plus the placeholder.
+    // The lifted card is fixed, so it is not one of them.
+    function slotChildren() {
+      return Array.prototype.filter.call(grid.children, function (el) {
+        return el !== hold.cover;
+      });
+    }
+
+    function slotBoxes() {
+      return slotChildren().map(function (el) { return layoutBox(el); });
+    }
+
+    function slotIndex() {
+      return slotChildren().indexOf(hold.ghost);
+    }
+
+    // The arrangement the reader is looking at: the placeholder stands in for
+    // the held card, so its slot is the slot the card will land in.
+    function slotOrder() {
+      return slotChildren().map(function (el) {
+        return el === hold.ghost ? hold.cover.dataset.game : el.dataset.game;
+      });
+    }
+
+    // Numbers follow the cards, not the slots: a card that reads 03 keeps
+    // reading 03 when it is the third cover, and it does so while the finger is
+    // still moving it.
+    function paintSlotNumbers() {
+      slotOrder().forEach(paintNumber);
+    }
+
+    function place() {
+      const x = hold.x - hold.offsetX - hold.start.left;
+      const y = hold.y - hold.offsetY - hold.start.top;
+      hold.cover.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) scale(1.02)';
+    }
+
+    // The slot the pointer is inside wins; in the gaps between cards the
+    // nearest centre does. A card only changes slot once the finger is inside
+    // another one, so two slots cannot trade it back and forth on alternate
+    // frames — the flicker that made the old drag feel broken.
+    function slotAtPointer() {
+      const boxes = hold.slots;
+      for (let i = 0; i < boxes.length; i += 1) {
+        const box = boxes[i];
+        if (hold.x >= box.left && hold.x <= box.right && hold.y >= box.top && hold.y <= box.bottom) {
+          return i;
+        }
+      }
+      let nearest = -1;
+      let closest = Infinity;
+      for (let i = 0; i < boxes.length; i += 1) {
+        const box = boxes[i];
+        const dx = hold.x - (box.left + box.width / 2);
+        const dy = hold.y - (box.top + box.height / 2);
+        const distance = dx * dx + dy * dy;
+        if (distance < closest) {
+          closest = distance;
+          nearest = i;
+        }
+      }
+      return nearest;
+    }
+
+    function clearCard(cover) {
+      cover.style.transition = '';
+      cover.style.willChange = '';
+    }
+
+    // One release per painted frame, however many slots the finger crossed
+    // since the last one: every card queued here eases from the offset it was
+    // just given.
+    function releaseQueued() {
+      const queued = hold.pending;
+      hold.pending = [];
+      hold.release = 0;
+      queued.forEach(function (cover) {
+        cover.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+        cover.style.transform = '';
+        window.setTimeout(function () {
+          if (cover.style.transform) return;
+          clearCard(cover);
+        }, 260);
+      });
+    }
+
+    function queueRelease(cover) {
+      hold.pending.push(cover);
+      if (hold.release) return;
+      hold.release = window.requestAnimationFrame(function () {
+        if (hold) releaseQueued();
+      });
+    }
+
+    // Move the placeholder, then bring every card from where it is painted to
+    // the slot it just gained.
+    function moveSlotTo(index) {
+      const cards = slotChildren().filter(function (el) { return el !== hold.ghost; });
+      const painted = new Map();
+      cards.forEach(function (cover) { painted.set(cover, cover.getBoundingClientRect()); });
+      grid.insertBefore(hold.ghost, cards[index] || null);
+      hold.slots = slotBoxes();
+      paintSlotNumbers();
+      const calm = calmMotion();
+      cards.forEach(function (cover) {
+        const was = painted.get(cover);
+        const now = layoutBox(cover);
+        const dx = was.left - now.left;
+        const dy = was.top - now.top;
+        if (!dx && !dy) return;
+        cover.style.transition = 'none';
+        cover.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+        cover.style.willChange = 'transform';
+        if (calm) {
+          cover.style.transform = '';
+          clearCard(cover);
+          return;
+        }
+        queueRelease(cover);
+      });
+    }
+
+    // The lifted card is fixed, so the collection slides underneath it: the
+    // slot boxes have to be re-read whenever the scroller moves, and the hub
+    // (not the page) is what scrolls here.
+    function scroller() {
+      if (hub && hub.scrollHeight > hub.clientHeight + 1) return hub;
+      return document.scrollingElement || document.documentElement;
+    }
+
+    function scrolledBy() {
+      const el = scroller();
+      return el === document.scrollingElement || el === document.documentElement
+        ? (window.pageYOffset || 0)
+        : el.scrollTop;
+    }
+
+    function scrollStep(dy) {
+      const el = scroller();
+      if (el === document.scrollingElement || el === document.documentElement) window.scrollBy(0, dy);
+      else el.scrollTop += dy;
+    }
+
+    // Hold a card near an edge and the collection keeps scrolling, so a card
+    // can be carried further than one screen without letting go.
+    function edgeScroll() {
+      const edge = 88;
+      const height = window.innerHeight;
+      if (hold.y < edge) {
+        scrollStep(-Math.max(3, Math.ceil((edge - hold.y) / 5)));
+        return true;
+      }
+      if (hold.y > height - edge) {
+        scrollStep(Math.max(3, Math.ceil((hold.y - (height - edge)) / 5)));
+        return true;
+      }
+      return false;
+    }
+
+    function dragFrame() {
+      if (!hold || !hold.lifted) return;
+      hold.frame = window.requestAnimationFrame(dragFrame);
+      const scrolled = edgeScroll();
+      if (scrolled || scrolledBy() !== hold.scroll) {
+        hold.scroll = scrolledBy();
+        hold.slots = slotBoxes();
+      }
+      place();
+      const index = slotAtPointer();
+      if (index !== -1 && index !== slotIndex()) moveSlotTo(index);
+    }
+
+    function lift() {
+      const cover = hold.cover;
+      // The entrance stagger belongs to the launch; arranging the collection
+      // happens after it, and moving a card must not replay it.
+      document.documentElement.classList.add('hub-settled');
+      const box = cover.getBoundingClientRect();
+      hold.start = box;
+      hold.offsetX = hold.startX - box.left;
+      hold.offsetY = hold.startY - box.top;
+      hold.scroll = scrolledBy();
+      hold.pending = [];
+
+      const ghost = document.createElement('div');
+      ghost.className = 'home-game-ghost';
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.style.width = box.width + 'px';
+      ghost.style.height = box.height + 'px';
+      grid.insertBefore(ghost, cover);
+      hold.ghost = ghost;
+
+      cover.classList.add('is-lifted');
+      cover.style.width = box.width + 'px';
+      cover.style.height = box.height + 'px';
+      cover.style.left = box.left + 'px';
+      cover.style.top = box.top + 'px';
+      cover.style.margin = '0';
+      cover.style.transition = 'none';
+      cover.style.willChange = 'transform';
+      hold.slots = slotBoxes();
+      place();
+      if (window.MergeHaptics && window.MergeHaptics.tap) window.MergeHaptics.tap();
+      hold.frame = window.requestAnimationFrame(dragFrame);
+    }
+
+    function settle() {
+      if (!hold) return;
+      window.clearTimeout(hold.timer);
+      if (hold.frame) window.cancelAnimationFrame(hold.frame);
+      if (hold.release) window.cancelAnimationFrame(hold.release);
+      if (hold.blockScroll) window.removeEventListener('touchmove', hold.blockScroll);
+      document.removeEventListener('pointermove', hold.move);
+      document.removeEventListener('pointerup', hold.end);
+      document.removeEventListener('pointercancel', hold.end);
+      document.removeEventListener('keydown', hold.escape);
+      window.removeEventListener('blur', hold.interrupted);
+      document.removeEventListener('visibilitychange', hold.interrupted);
+      window.removeEventListener('pagehide', hold.interrupted);
+      const cover = hold.cover;
+      const lifted = hold.lifted;
+      const moved = hold.moved;
+      const ghost = hold.ghost;
+      const queued = hold.pending.slice();
+      const calm = calmMotion();
+      hold = null;
+
+      // The untransformed cards were still stepping aside when the finger let
+      // go. Let them finish their step instead of cancelling it mid-paint.
+      queued.forEach(function (other) {
+        if (!other.style.transform) { clearCard(other); return; }
+        other.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+        other.style.transform = '';
+        window.setTimeout(function () {
+          if (other.style.transform) return;
+          clearCard(other);
+        }, 260);
+      });
+
+      // A gesture can end without its pointer: the app is backgrounded mid-drag,
+      // the system takes the touch for a gesture, or the page is hidden. The
+      // card is put back either way — a released card must never keep the fixed
+      // layer, and a placeholder must never outlive the drag that made it.
+      if (!lifted && !cover.classList.contains('is-lifted') && !ghost) return;
+
+      // The card takes the placeholder's place, then eases the last few pixels
+      // from wherever the finger let go into that slot. The offset is a
+      // transform, so the drop never animates layout.
+      const floating = cover.getBoundingClientRect();
+      // The placeholder can be gone already: a repaint that rebuilt the grid, a
+      // second settle, or a gesture interrupted before the lift finished. The
+      // card still has to land in the slot it is standing in, so fall back to
+      // its recorded position and to the end of the grid.
+      if (ghost && ghost.parentNode === grid) grid.insertBefore(cover, ghost);
+      else if (cover.parentNode !== grid) grid.appendChild(cover);
+      if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+      // A placeholder from an earlier gesture that never settled would hold a
+      // slot for a card nobody is holding; the grid is swept once per release.
+      Array.prototype.slice.call(grid.querySelectorAll('.home-game-ghost')).forEach(function (stray) {
+        if (stray !== ghost) stray.parentNode.removeChild(stray);
+      });
+      cover.style.position = '';
+      cover.style.left = '';
+      cover.style.top = '';
+      cover.style.width = '';
+      cover.style.height = '';
+      cover.style.margin = '';
+      cover.style.transition = 'none';
+      cover.style.transform = '';
+      cover.classList.remove('is-lifted');
+      const landing = cover.getBoundingClientRect();
+      const dx = floating.left - landing.left;
+      const dy = floating.top - landing.top;
+      if (!calm && (dx > 0.5 || dx < -0.5 || dy > 0.5 || dy < -0.5)) {
+        cover.classList.add('is-settling');
+        cover.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+        cover.style.willChange = 'transform';
+        window.requestAnimationFrame(function () {
+          cover.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+          cover.style.transform = '';
+          window.setTimeout(function () {
+            if (cover.style.transform) return;
+            clearCard(cover);
+            cover.classList.remove('is-settling');
+          }, 260);
+        });
+      } else {
+        cover.classList.remove('is-settling');
+        clearCard(cover);
+        cover.style.transition = '';
+      }
+
+      if (moved) persist();
+      // A card that was picked up is not a card that was pressed: releasing it
+      // must not open the game underneath the finger.
+      suppressHubClick = Date.now() + 400;
+    }
+
+    function onPointerDown(event) {
+      if (hold || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      const cover = event.currentTarget;
+      hold = {
+        cover: cover,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        x: event.clientX,
+        y: event.clientY,
+        offsetX: 0,
+        offsetY: 0,
+        start: null,
+        slots: [],
+        scroll: 0,
+        ghost: null,
+        pending: [],
+        moved: false,
+        lifted: false,
+        timer: 0,
+        frame: 0,
+        release: 0,
+        blockScroll: null,
+        move: null,
+        end: null
+      };
+      hold.timer = window.setTimeout(function () {
+        if (!hold) return;
+        hold.lifted = true;
+        lift();
+      }, HOLD_MS);
+
+      hold.move = function (moveEvent) {
+        if (!hold || moveEvent.pointerId !== hold.pointerId) return;
+        // A second finger is not this card's pointer: it must not move the card,
+        // and it must not drop it either. The card stays with the finger that
+        // lifted it, and the platform's pointercancel ends the drag if the
+        // second finger turns the gesture into a pinch.
+        if (moveEvent.pointerType === 'touch' && moveEvent.isPrimary === false) return;
+        hold.x = moveEvent.clientX;
+        hold.y = moveEvent.clientY;
+        if (!hold.lifted) {
+          // A finger that slides before the hold finishes is scrolling the
+          // hub, not arranging it.
+          if (Math.abs(hold.x - hold.startX) > 8 || Math.abs(hold.y - hold.startY) > 8) {
+            window.clearTimeout(hold.timer);
+            settle();
+          }
+          return;
+        }
+        hold.moved = true;
+      };
+
+      // Only the pointer that lifted the card can put it down. A release from
+      // anywhere else — another finger, a stylus, a synthetic event — used to
+      // end the drag under the finger that was still moving it.
+      hold.end = function (endEvent) {
+        if (endEvent && endEvent.pointerId !== undefined && endEvent.pointerId !== hold.pointerId) return;
+        settle();
+      };
+
+      // ...and if that pointer never comes back, the app leaving the foreground
+      // or the page being hidden has to put the card down. A lost window focus
+      // is the app switch, a notification shade, a permission prompt; the page
+      // being hidden is the WebView going to the background for real.
+      hold.interrupted = function (event) {
+        if (event && event.type === 'visibilitychange' && document.visibilityState !== 'hidden') return;
+        settle();
+      };
+
+      hold.escape = function (keyEvent) {
+        if (keyEvent.key === 'Escape') settle();
+      };
+
+      // While a card is off the grid the page must not scroll under it, and
+      // touch scrolling would otherwise take the gesture away from us.
+      hold.blockScroll = function (touchEvent) {
+        if (hold && hold.lifted) touchEvent.preventDefault();
+      };
+      document.addEventListener('touchmove', hold.blockScroll, { passive: false });
+      document.addEventListener('pointermove', hold.move);
+      document.addEventListener('pointerup', hold.end);
+      document.addEventListener('pointercancel', hold.end);
+      document.addEventListener('keydown', hold.escape);
+      window.addEventListener('blur', hold.interrupted);
+      document.addEventListener('visibilitychange', hold.interrupted);
+      window.addEventListener('pagehide', hold.interrupted);
+    }
+
+    // Keyboard parity: a focused cover moves with Alt and an arrow key.
+    function onKeyDown(event) {
+      if (!event.altKey) return;
+      const step = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1
+        : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : 0;
+      if (!step) return;
+      const order = currentOrder();
+      const index = order.indexOf(event.currentTarget.dataset.game);
+      const next = index + step;
+      if (index === -1 || next < 0 || next >= order.length) return;
+      event.preventDefault();
+      order.splice(index, 1);
+      order.splice(next, 0, event.currentTarget.dataset.game);
+      paintOrder(order);
+      persist();
+      event.currentTarget.focus({ preventScroll: true });
+    }
+
+    covers.forEach(function (cover) {
+      cover.addEventListener('pointerdown', onPointerDown);
+      cover.addEventListener('keydown', onKeyDown);
+    });
+  }
 
   /* "Choose a game" used to jump the hash and snap the list. Scroll the hub
      instead and keep the URL on the hub route. */
@@ -1250,9 +1789,25 @@
       }, calmMotion() ? 80 : 320);
     }, 650);
   }
+  function syncSixPieces() {
+    if (typeof currentOrder !== 'function') return;
+    const order = currentOrder();
+    sixPieces.forEach(function (piece, index) {
+      const game = order[index];
+      if (!game) return;
+      piece.dataset.game = game;
+      const card = (typeof coverFor === 'function') ? coverFor(game) : null;
+      const art = card && card.querySelector('.home-game-art');
+      if (art) piece.style.background = getComputedStyle(art).backgroundColor;
+    });
+  }
+  syncSixPieces();
+  try { window.addEventListener('sixfold:hub-order', syncSixPieces); } catch (err) {}
+  try { window.addEventListener('merge:appearance', syncSixPieces); } catch (err) {}
+
   function openSixGame(index) {
     if (sixLocked) return;
-    const game = SIX_GAMES[index];
+    const game = (typeof currentOrder === 'function' ? currentOrder()[index] : null) || SIX_GAMES[index];
     if (game) openGame(game);
   }
   // The build animation used to hold its final transform until the class was
@@ -1742,7 +2297,7 @@
         glass.dataset.fade = '';
         button.appendChild(glass);
         tubesEl.appendChild(button);
-        tubeViews.push({ button: button, glass: glass, marks: [] });
+        tubeViews.push({ button: button, glass: glass, marks: [], cork: null });
         changed = true;
       }
       while (tubeViews.length > tubes.length) {
@@ -1768,6 +2323,73 @@
         if (mark.dataset.symbol !== symbol) mark.dataset.symbol = symbol;
         const bottom = ((layer + 0.5) * (100 / CAP)) + '%';
         if (mark.style.bottom !== bottom) mark.style.bottom = bottom;
+      });
+    }
+
+    /* A full tube is sealed while it holds four matching bands. The cork is a
+       DOM mark over the painted glass, not part of the canvas: the pour still
+       runs on the compositor, and the seal survives a reload. */
+    function isCorked(tube) {
+      if (!tube || tube.length !== CAP) return false;
+      for (let i = 1; i < tube.length; i += 1) {
+        if (tube[i] !== tube[0]) return false;
+      }
+      return true;
+    }
+
+    function removeCork(view) {
+      if (view.cork) {
+        view.cork.remove();
+        view.cork = null;
+      }
+    }
+
+    function animateCork(view) {
+      if (!view.cork || reducedMotion()) return;
+      const cork = view.cork;
+      const glass = view.glass;
+      const flash = document.createElement('span');
+      flash.className = 'water-cork-flash';
+      flash.setAttribute('aria-hidden', 'true');
+      glass.appendChild(flash);
+      glass.classList.add('is-cork-flashing');
+      cork.style.willChange = 'transform, opacity';
+      const drop = cork.animate([
+        { transform: 'translate(-50%, -40px) rotate(-2deg)', opacity: 0 },
+        { transform: 'translate(-50%, 2px) rotate(3deg)', opacity: 1, offset: 0.55 },
+        { transform: 'translate(-50%, -4px) rotate(-2.4deg)', offset: 0.74 },
+        { transform: 'translate(-50%, 1px) rotate(1.6deg)', offset: 0.88 },
+        { transform: 'translate(-50%, 0) rotate(0deg)', opacity: 1 }
+      ], { duration: 350, easing: 'ease-out', fill: 'both' });
+      let settled = false;
+      function settle() {
+        if (settled) return;
+        settled = true;
+        if (drop.playState !== 'idle') drop.cancel();
+        cork.style.willChange = '';
+        glass.classList.remove('is-cork-flashing');
+        flash.remove();
+        if (boardEl) boardEl.classList.remove('is-corking');
+      }
+      drop.onfinish = settle;
+      window.setTimeout(settle, 430);
+    }
+
+    function ensureCork(view, animate) {
+      if (!view.cork) {
+        const cork = document.createElement('span');
+        cork.className = 'water-cork';
+        cork.setAttribute('aria-hidden', 'true');
+        view.glass.appendChild(cork);
+        view.cork = cork;
+      }
+      if (animate) animateCork(view);
+    }
+
+    function syncCorks(animateIndex) {
+      tubeViews.forEach(function (view, index) {
+        if (isCorked(tubes[index])) ensureCork(view, animateIndex === index);
+        else removeCork(view);
       });
     }
 
@@ -1805,7 +2427,7 @@
         });
       });
 
-      if (!anim) syncFills();
+      if (!anim) { syncFills(); syncCorks(); }
       refreshCanvas();
     }
 
@@ -2568,6 +3190,7 @@
       tubeSprites = null;
       root.classList.remove('is-pouring');
       busy = false;
+      syncCorks(done.to);
       kick(done.to, 3.4, 0);
       kick(done.from, 1.6, 0);
       render();
@@ -2694,6 +3317,7 @@
       if (solved) {
         if (window.MergeCoach) window.MergeCoach.complete('water');
         if (dailyActive && window.SixfoldDaily) window.SixfoldDaily.complete('water', null, dailyDate);
+        else if (window.SixfoldProfile && window.SixfoldProfile.recordPlay) window.SixfoldProfile.recordPlay('water');
         status('Level clear. Every colour has its own tube.');
         if (window.MergeHaptics) window.MergeHaptics.win();
         if (window.MergeCelebrate) {
@@ -2936,6 +3560,7 @@
     const againBtn = $('ttt-again');
     const newBtn = $('ttt-new');
     const difficultyEl = $('ttt-difficulty');
+    const ruleEl = $('ttt-rule');
     const winsEl = $('ttt-wins');
     const drawsEl = $('ttt-draws');
     const lossesEl = $('ttt-losses');
@@ -2950,6 +3575,13 @@
     const TWO_STATS_KEY = 'merge-games.ttt.two.v2';
     const DIFFICULTY_KEY = 'merge-games.ttt.difficulty.v2';
     const MODE_KEY = 'merge-games.ttt.mode.v1';
+    // Infinite Tic Tac Toe: the three-piece rule. Each side keeps at most three
+    // marks on the 3x3 board; placing a fourth takes that side's oldest mark
+    // off first, so a round is never a draw and can run as long as the players
+    // let it. The square the mark leaves is never a legal target, because the
+    // mark is still on the board when its owner chooses the move.
+    const RULE_KEY = 'merge-games.ttt.infinite.v1';
+    const KEEP = 3;
     const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
     const AI_STYLES = {
       easy: { note: 'Easy computer: loose and forgiving.', status: 'Loose and forgiving.' },
@@ -2960,6 +3592,7 @@
     const savedTwoStats = load(TWO_STATS_KEY, null);
     const savedDifficulty = load(DIFFICULTY_KEY, null);
     const savedMode = load(MODE_KEY, null);
+    const savedRule = load(RULE_KEY, null);
     let stats = {
       wins: savedStats && Number.isInteger(savedStats.wins) ? savedStats.wins : 0,
       draws: savedStats && Number.isInteger(savedStats.draws) ? savedStats.draws : 0,
@@ -2978,8 +3611,11 @@
     let dailySeed = '';
     let normalMode = mode;
     let normalDifficulty = difficulty;
+    let endless = Boolean(savedRule && savedRule.endless === true);
+    let normalEndless = endless;
     let aiRandom = Math.random;
     let board = Array(9).fill('');
+    let history = { X: [], O: [] };
     let turn = 'X';
     let over = false;
     let winner = '';
@@ -3002,6 +3638,10 @@
 
     function saveMode() {
       save(MODE_KEY, { mode: mode });
+    }
+
+    function saveRule() {
+      save(RULE_KEY, { endless: endless });
     }
 
     function status(message) {
@@ -3035,9 +3675,11 @@
         ? 'Two players · one phone'
         : 'You are X · ' + difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
       if (subEl) subEl.textContent = mode === 'two' ? 'Take turns. X starts.' : 'Beat the computer to three in a row.';
-      if (noteEl) noteEl.textContent = mode === 'two'
-        ? 'X and O take turns. Tap a level to play the computer.'
-        : AI_STYLES[difficulty].note;
+      if (noteEl) noteEl.textContent = endless
+        ? 'Infinite: three marks each. Your fourth pushes your oldest off the board — no draws.'
+        : mode === 'two'
+          ? 'X and O take turns. Tap a level to play the computer.'
+          : AI_STYLES[difficulty].note;
       if (difficultyEl) {
         Array.from(difficultyEl.querySelectorAll('[data-ttt-difficulty]')).forEach(function (button) {
           button.setAttribute('aria-pressed', mode === 'computer' && button.dataset.tttDifficulty === difficulty ? 'true' : 'false');
@@ -3047,13 +3689,21 @@
           button.setAttribute('aria-pressed', button.dataset.tttMode === mode ? 'true' : 'false');
         });
       }
+      if (ruleEl) {
+        const ruleButton = ruleEl.querySelector('[data-ttt-rule]');
+        if (ruleButton) ruleButton.setAttribute('aria-pressed', endless ? 'true' : 'false');
+      }
       cells.forEach(function (cell, index) {
         const mark = board[index];
         cell.textContent = mark;
         cell.disabled = Boolean(mark) || over || thinking;
+        // The mark that this side's next placement will push off the board.
+        const leaving = endless && mark && history[mark].length >= KEEP &&
+          history[mark][0] === index;
         cell.className = 'ttt-cell' +
           (mark === 'X' ? ' is-x' : mark === 'O' ? ' is-o' : '') +
-          (winLine && winLine.indexOf(index) !== -1 ? ' is-win' : '');
+          (winLine && winLine.indexOf(index) !== -1 ? ' is-win' : '') +
+          (leaving ? ' is-leaving' : '');
         const row = Math.floor(index / 3) + 1;
         const col = (index % 3) + 1;
         cell.setAttribute('aria-label', 'Row ' + row + ', column ' + col + ', ' + (mark || 'empty'));
@@ -3101,6 +3751,8 @@
       if (window.MergeCoach) window.MergeCoach.complete('ttt');
       if (dailyActive && mode === 'computer' && mark === 'X' && window.SixfoldDaily) {
         window.SixfoldDaily.complete('ttt', { difficulty: difficulty }, dailyDate);
+      } else if (window.SixfoldProfile && window.SixfoldProfile.recordPlay) {
+        window.SixfoldProfile.recordPlay('ttt');
       }
       winLine = line;
       if (mode === 'two') {
@@ -3143,6 +3795,12 @@
     function applyMove(index, mark) {
       if (board[index] || over) return;
       board[index] = mark;
+      if (endless) {
+        // Place, then pop: the mark that leaves is the oldest of the previous
+        // three, so it can never be the square just played.
+        history[mark].push(index);
+        if (history[mark].length > KEEP) board[history[mark].shift()] = '';
+      }
       // Each square that lands gets the same short tick as a keypress in the
       // other games. The computer's reply stays silent: it is not a move the
       // player made.
@@ -3175,10 +3833,10 @@
       }
     }
 
-    function randomMove(state) {
+    function randomMove(state, random) {
       const empty = [];
       state.forEach(function (mark, index) { if (!mark) empty.push(index); });
-      return empty.length ? empty[Math.floor(aiRandom() * empty.length)] : null;
+      return empty.length ? empty[Math.floor(random() * empty.length)] : null;
     }
 
     function winningMove(state, mark) {
@@ -3214,48 +3872,114 @@
       return best;
     }
 
-    function chooseMove() {
-      if (difficulty === 'easy') {
-        // Easy mostly plays the first square it likes. It can take a win now
-        // and then, but it does not look for a block.
-        if (aiRandom() < 0.22) {
-          const win = winningMove(board.slice(), 'O');
-          if (win !== null) return win;
-        }
-        return randomMove(board);
-      }
-      if (difficulty === 'sharp') {
-        const win = winningMove(board.slice(), 'O');
-        if (win !== null) return win;
-        const block = winningMove(board.slice(), 'X');
-        if (block !== null) return block;
-        // Sharp takes the middle or a corner, with the occasional human-like
-        // lapse onto a side so every round does not follow the same script.
-        if (aiRandom() < 0.12) return randomMove(board);
-        const strong = [];
-        if (!board[4]) strong.push(4);
-        [0, 2, 6, 8].forEach(function (index) { if (!board[index]) strong.push(index); });
-        if (strong.length) return strong[Math.floor(aiRandom() * strong.length)];
-        return randomMove(board);
-      }
-      // Perfect play can still vary: choose randomly between equally optimal
-      // moves, so the board does not follow the same script every round.
-      let bestScore = -Infinity;
-      let bestMoves = [];
+    /* The squares where `mark` would be one move from two separate wins. A fork
+       is what separates a player who reacts from one that builds: take it and
+       the opponent can answer one threat and still lose to the other. */
+    function forkMoves(state) {
+      const forks = [];
       for (let i = 0; i < 9; i += 1) {
-        if (board[i]) continue;
-        board[i] = 'O';
-        const score = minimax(board, false, 1, -Infinity, Infinity);
-        board[i] = '';
-        if (score > bestScore) {
-          bestScore = score;
-          bestMoves = [i];
-        } else if (score === bestScore) {
-          bestMoves.push(i);
+        if (state[i]) continue;
+        state[i] = 'O';
+        let threats = 0;
+        for (let j = 0; j < 9 && threats < 2; j += 1) {
+          if (state[j]) continue;
+          state[j] = 'O';
+          if (findWinner(state)) threats += 1;
+          state[j] = '';
         }
+        state[i] = '';
+        if (threats >= 2) forks.push(i);
       }
-      return bestMoves.length ? bestMoves[Math.floor(aiRandom() * bestMoves.length)] : null;
+      return forks;
     }
+
+    /* A quiet move is drawn from the squares a person would weigh: the centre
+       counts three times, a corner twice, a side once. */
+    function weightedMove(state, random) {
+      const pool = [];
+      for (let i = 0; i < 9; i += 1) {
+        if (state[i]) continue;
+        const weight = i === 4 ? 3 : i % 2 === 0 ? 2 : 1;
+        for (let n = 0; n < weight; n += 1) pool.push(i);
+      }
+      return pool.length ? pool[Math.floor(random() * pool.length)] : null;
+    }
+
+    /* One policy per level, all driven by the injected random so a test can pin
+       the sequence while the app varies it. */
+    function chooseFor(state, level, random, vanish) {
+      // The square this move pushes off the board in infinite mode, else null.
+      const leaving = Number.isInteger(vanish) ? vanish : null;
+
+      if (level === 'perfect' && leaving === null) {
+        // Perfect play can still vary: pick at random between equally optimal
+        // moves, so the board does not follow the same script every round.
+        let bestScore = -Infinity;
+        let bestMoves = [];
+        for (let i = 0; i < 9; i += 1) {
+          if (state[i]) continue;
+          state[i] = 'O';
+          const score = minimax(state, false, 1, -Infinity, Infinity);
+          state[i] = '';
+          if (score > bestScore) {
+            bestScore = score;
+            bestMoves = [i];
+          } else if (score === bestScore) {
+            bestMoves.push(i);
+          }
+        }
+        return bestMoves.length ? bestMoves[Math.floor(random() * bestMoves.length)] : null;
+      }
+
+      // A win is only a win on the board the turn leaves behind: in infinite
+      // mode the oldest mark leaves after this move, so a line through it is
+      // not a line.
+      const wins = [];
+      for (let i = 0; i < 9; i += 1) {
+        if (state[i]) continue;
+        const next = state.slice();
+        next[i] = 'O';
+        if (leaving !== null) next[leaving] = '';
+        const result = findWinner(next);
+        if (result && result.mark === 'O') wins.push(i);
+      }
+      const block = winningMove(state.slice(), 'X');
+
+      if (level === 'easy') {
+        // The skipped win and the missed block are the whole difficulty: it sees
+        // both, and takes them only some of the time.
+        if (wins.length && random() < 0.8) return wins[Math.floor(random() * wins.length)];
+        if (block !== null && random() < 0.45) return block;
+        if (random() < 0.2 && leaving === null) {
+          const forks = forkMoves(state.slice());
+          if (forks.length) return forks[Math.floor(random() * forks.length)];
+        }
+        return weightedMove(state, random);
+      }
+
+      if (wins.length) return wins[Math.floor(random() * wins.length)];
+      if (block !== null) return block;
+      // A human-like lapse, so a round does not always read as a script.
+      if (leaving === null && random() < 0.12) return randomMove(state, random);
+      const forks = leaving === null ? forkMoves(state.slice()) : [];
+      if (forks.length) return forks[Math.floor(random() * forks.length)];
+      return weightedMove(state, random);
+    }
+
+    function chooseMove() {
+      // Infinite mode has no terminal positions — the tree cycles — so minimax
+      // has nothing to solve and "perfect" plays the sharp policy there. The
+      // vanish is passed either way, so no level aims at a line whose mark is
+      // about to leave the board.
+      const level = endless && difficulty === 'perfect' ? 'sharp' : difficulty;
+      const vanish = endless && history.O.length >= KEEP ? history.O[0] : null;
+      return chooseFor(board, level, aiRandom, vanish);
+    }
+
+    // The level policies are pure given a board and a random source, so the
+    // tests can pin the sequence and check them over hundreds of positions
+    // without driving the screen.
+    window.SixfoldTttAi = { choose: chooseFor };
 
     function scheduleAI() {
       if (mode !== 'computer') return;
@@ -3278,6 +4002,7 @@
         aiRandom = window.SixfoldDaily.seededRandom(dailySeed + '|round');
       }
       board = Array(9).fill('');
+      history = { X: [], O: [] };
       turn = 'X';
       over = false;
       winner = '';
@@ -3329,6 +4054,23 @@
         status('New round. ' + AI_STYLES[difficulty].status);
       });
     }
+    if (ruleEl) {
+      ruleEl.addEventListener('click', function (event) {
+        if (!event.target.closest('[data-ttt-rule]')) return;
+        // The daily round is a fixed classic puzzle; the rule belongs to the
+        // rounds the player starts.
+        if (dailyActive) {
+          status('The daily round is classic.');
+          return;
+        }
+        endless = !endless;
+        saveRule();
+        newRound();
+        status(endless
+          ? 'Infinite. Three marks each; the fourth pushes the oldest off.'
+          : 'Classic. Three in a row on the full board.');
+      });
+    }
     againBtn.addEventListener('click', newRound);
     newBtn.addEventListener('click', newRound);
 
@@ -3361,7 +4103,9 @@
       if (!dailyActive) {
         normalMode = mode;
         normalDifficulty = difficulty;
+        normalEndless = endless;
       }
+      endless = false;
       dailyActive = true;
       dailyDate = dateKey || '';
       dailySeed = seed;
@@ -3380,6 +4124,7 @@
       aiRandom = Math.random;
       mode = normalMode;
       difficulty = normalDifficulty;
+      endless = normalEndless;
       newRound();
     }
 
@@ -3958,6 +4703,7 @@
       over = true;
       if (window.MergeCoach) window.MergeCoach.complete('fruit');
       if (dailyActive && window.SixfoldDaily) window.SixfoldDaily.complete('fruit', { score: score }, dailyDate);
+      else if (window.SixfoldProfile && window.SixfoldProfile.recordPlay) window.SixfoldProfile.recordPlay('fruit');
       if (overlay) overlay.hidden = false;
       if (finalScore) finalScore.textContent = String(score);
       if (finalBest) finalBest.textContent = String(best);
@@ -5389,6 +6135,7 @@
       won = win;
       if (window.MergeCoach) window.MergeCoach.complete('mines');
       if (win && dailyActive && window.SixfoldDaily) window.SixfoldDaily.complete('mines', null, dailyDate);
+      else if (window.SixfoldProfile && window.SixfoldProfile.recordPlay) window.SixfoldProfile.recordPlay('mines');
       explodedIndex = win ? -1 : (Number.isInteger(exploded) ? exploded : -1);
       if (win) {
         cells.forEach(function (cell) {
