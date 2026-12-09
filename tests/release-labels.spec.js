@@ -29,7 +29,7 @@ test('release labels, cache epochs and the Android version agree', () => {
   const release = pkg.release;
   const html = read('index.html');
   const sw = read('sw.js');
-  const changelog = read('CHANGELOG.md');
+  const changelog = read('docs/CHANGELOG.md');
 
   expect(lock.version, 'lockfile version').toBe(build);
   expect(lock.packages[''].version, 'lockfile package version').toBe(build);
