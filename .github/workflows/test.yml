@@ -39,7 +39,13 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A row with a warm browser cache takes about 11 minutes against this suite
+    # (8.4 of them the responsive group's tests). A runner whose cache is cold
+    # spent 11.5 minutes downloading the browser alone, so the 20-minute limit
+    # cancelled the run at the instant the last test passed. The limit is 25 to
+    # hold one cold download plus the full suite; the cache step below keeps
+    # that cold run to the first row after a Playwright bump.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -107,7 +113,21 @@ jobs:
         run: npm run test:test-sleeps:fixture
       - name: Test what the flake issue reads out of a report
         run: npm run test:playwright-failures
-      - run: npx playwright install --with-deps chromium
+      # The browser download, not the OS libraries, is what took 11.5 minutes on
+      # one runner: `--with-deps` checks the libraries in about 15 seconds on an
+      # image that has them. The cache keys on the lockfile, so a Playwright bump
+      # downloads once, and every row restores the same chromium afterwards.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          # A stale browser set is still better than none: `install` downloads
+          # only the build this Playwright version asks for and leaves the rest.
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Install Chromium and its system dependencies
+        run: npx playwright install --with-deps chromium
       - run: npx playwright test ${{ matrix.files }}
       - name: Name the failing specs in the job summary
         if: failure()
