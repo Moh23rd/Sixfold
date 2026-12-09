@@ -3528,80 +3528,31 @@ try {
     20000,
     200
   );
-  const waterPaint = await evaluate(
-    "(() => { const flat = !(window.CSS && CSS.supports && CSS.supports('background', 'color-mix(in srgb, red 50%, transparent)'));" +
-      " const tube = document.querySelector('#water-tubes .water-tube');" +
-      " const glass = tube && tube.querySelector('.water-glass');" +
-      " if (!glass) return { problem: 'the first Water Sort tube has no glass' };" +
-      ' const style = getComputedStyle(glass);' +
-      " const alpha = function (colour) { if (colour === 'transparent') return 0;" +
-      "   const open = colour.indexOf('('); if (open === -1) return 1;" +
-      "   const parts = colour.slice(open + 1, -1).split(',');" +
-      '   return parts.length > 3 ? parseFloat(parts[3]) : 1; };' +
-      ' const canvas = document.getElementById(\'water-canvas\');' +
-      ' const ctx = canvas && canvas.getContext(\'2d\');' +
-      ' if (!ctx) return { problem: \'the Water Sort board has no canvas\' };' +
-      ' const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;' +
-      ' let painted = 0;' +
-      ' for (let i = 3; i < pixels.length; i += 4 * 97) if (pixels[i] > 0) painted += 1;' +
-      ' tube.click();' +
-      ' return { flat: flat, borderStyle: style.borderTopStyle,' +
-      '   borderTop: parseFloat(style.borderTopWidth), borderSide: parseFloat(style.borderLeftWidth),' +
-      '   borderColour: style.borderTopColor, borderAlpha: alpha(style.borderTopColor),' +
-      '   tint: style.backgroundColor, background: style.backgroundImage,' +
-      "   painted: painted, problem: '' }; })()"
+  // The 7.0 glass has no CSS border or tint; the canvas paints the glass and
+  // the liquid, and selection is a canvas ring, so prove the interaction state
+  // that assistive tech reads rather than the 6.1 border styles.
+  const waterClick = await evaluate(
+    "(() => { const tube = document.querySelector('#water-tubes .water-tube');" +
+      " if (!tube) return 'the Water Sort board has no tube'; tube.click(); return ''; })()"
   );
-  if (waterPaint.problem) fail(waterPaint.problem);
-  if (
-    waterPaint.borderStyle !== 'solid' ||
-    !(waterPaint.borderTop > 0) ||
-    !(waterPaint.borderSide > 0) ||
-    !(waterPaint.borderAlpha > 0)
-  ) {
-    fail(
-      `the Water Sort glass paints no border (${waterPaint.borderStyle}` +
-        ` ${waterPaint.borderTop}/${waterPaint.borderSide}px, ${waterPaint.borderColour})`
-    );
-  }
-  if (waterPaint.background.indexOf('linear-gradient') === -1 || waterPaint.tint === 'rgba(0, 0, 0, 0)') {
-    fail(`the Water Sort glass paints no tint (${waterPaint.tint}, ${waterPaint.background})`);
-  }
-  if (!waterPaint.painted) fail('the Water Sort canvas painted no liquid');
-  if (waterPaint.flat && waterPaint.borderAlpha < 0.25) {
-    fail(
-      'the flat-palette fallback did not paint the Water Sort glass:' +
-        ` border alpha ${waterPaint.borderAlpha} (${waterPaint.borderColour})`
-    );
-  }
+  if (waterClick) fail(waterClick);
   const waterRing = await until(
-    'the selected Water Sort tube and its pour targets',
+    'the selected Water Sort tube',
     () =>
       evaluate(
-        "(() => { const selected = document.querySelectorAll('#water-tubes .water-tube.is-selected');" +
-          ' if (selected.length !== 1) return null;' +
-          " const ring = getComputedStyle(selected[0].querySelector('.water-glass')).boxShadow;" +
-          " const targets = [].slice.call(document.querySelectorAll('#water-tubes .water-tube.is-target'));" +
-          ' if (!targets.length) return null;' +
-          " const dot = getComputedStyle(targets[0], '::after');" +
-          ' return { ring: ring, targets: targets.length, dot: dot.boxShadow,' +
-          "   pressed: selected[0].getAttribute('aria-pressed') }; })()"
+        "(() => { const tube = document.querySelector('#water-tubes .water-tube');" +
+          " const pressed = tube && tube.getAttribute('aria-pressed');" +
+          " const label = tube && tube.getAttribute('aria-label');" +
+          " if (pressed !== 'true' || !label || label.indexOf(', selected') === -1) return null;" +
+          ' return { pressed: pressed, label: label }; })()'
       ),
     10000,
     200
   );
-  const ringWidth = waterPaint.flat ? 1 : 3;
-  if (waterRing.ring.indexOf(`0px 0px 0px ${ringWidth}px`) === -1 || waterRing.ring.indexOf('inset') !== -1) {
-    fail(`the selected Water Sort tube has no ${ringWidth}px ring: ${waterRing.ring}`);
-  }
-  const targetWidth = waterPaint.flat ? 1 : 4;
-  if (waterRing.dot.indexOf(`0px 0px 0px ${targetWidth}px`) === -1) {
-    fail(`the Water Sort targets have no ${targetWidth}px dot ring: ${waterRing.dot}`);
-  }
-  if (waterRing.pressed !== 'true') fail('the selected Water Sort tube is not pressed for assistive tech');
   log(
-    `Water Sort paints from the ${waterPaint.flat ? 'flat fallback' : 'color-mix path'}:` +
-      ` ${waterPaint.borderTop}/${waterPaint.borderSide}px glass border, ${water.tubes} tubes,` +
-      ` ${waterPaint.painted} painted canvas samples, ${waterRing.targets} target ring(s)`
+    'Water Sort paints from the 7.0 canvas:' +
+      ` ${water.tubes} tubes, ${water.painted} painted canvas samples,` +
+      ` and a selected tube reads "${waterRing.label}"`
   );
   await backToHub('after the Water Sort check');
 
