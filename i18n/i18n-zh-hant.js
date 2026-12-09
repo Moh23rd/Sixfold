@@ -23,6 +23,7 @@
     "The hidden seventh game opens with a smooth hand-off from the six-piece cover.": "隱藏的第七款遊戲從六格封面平滑過渡進入。",
     "Two ways to play: the installable web app and the direct Android APK — both on 7.0.": "兩種玩法：可安裝的網頁應用程式與直接下載的 Android APK，都已是 7.0。",
     "A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.": "維護版本：沒有新的遊戲或畫面，存檔、每日連續紀錄、個人檔案與備份都照常保留。",
+    "The 7.0 re-cut restores the save checkmark on every save button, with 3D Number Merge pieces, a full cork, a calm card and a true red.": "7.0 重新發佈，在每個儲存按鈕上恢復了勾選，並帶來 Number Merge 的 3D 棋子、完整軟木塞、平靜的卡片和真正的紅色。",
     "The What’s New list now reveals one word at a time.": "「新內容」清單現在會逐字顯示。",
     "The offline cache is measured against a saved baseline, so a release cannot quietly grow it.": "離線快取會與儲存的基準比較，版本不會再悄悄讓它變大。",
     "Wallpaper": "桌布",

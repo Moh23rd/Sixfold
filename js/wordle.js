@@ -682,7 +682,7 @@
     const text = 'Sixfold — Wordle ' + score + '/6\n\n' + pattern;
     // Wordle uses the same saved image card as every other finished game.
     if (window.MergeShare && window.MergeShare.result) {
-      window.MergeShare.result('Sixfold — Wordle', text, shareCard(state.status === 'won'));
+      window.MergeShare.result('Sixfold — Wordle', text, shareCard(state.status === 'won'), resultShare);
       return;
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {

@@ -23,6 +23,7 @@
     "The hidden seventh game opens with a smooth hand-off from the six-piece cover.": "隠された7つ目のゲームが、6ピースのカバーから滑らかにつながって開きます。",
     "Two ways to play: the installable web app and the direct Android APK — both on 7.0.": "遊び方は二通り：インストールできるウェブアプリと直接配布の Android APK、どちらも 7.0 です。",
     "A maintenance release: no new games or screens, and your saves, daily streak, profile and backups carry on as they are.": "メンテナンス版です。新しいゲームや画面はなく、セーブ、連続記録、プロフィール、バックアップはそのまま引き継がれます。",
+    "The 7.0 re-cut restores the save checkmark on every save button, with 3D Number Merge pieces, a full cork, a calm card and a true red.": "7.0 の再リリースで、すべての保存ボタンにチェックが戻り、Number Merge の 3D ピース、口いっぱいのコルク、静かなカード、真の赤が加わりました。",
     "The What’s New list now reveals one word at a time.": "「新着情報」のリストは、単語ごとに現れるようになりました。",
     "The offline cache is measured against a saved baseline, so a release cannot quietly grow it.": "オフラインキャッシュは保存された基準値と比較されるため、リリースで黙って増えることはありません。",
     "Wallpaper": "壁紙",

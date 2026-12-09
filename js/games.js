@@ -91,7 +91,47 @@
     }, 2300);
   }
 
-  async function saveCard(data) {
+  // The button that asked for the save answers the tap itself: a pressed shape
+  // lands with the tap, then a check confirms the gallery write. A result card
+  // passes no source, so the focused control is the button that was tapped.
+  function shareButton(source) {
+    if (source && source.closest) {
+      const direct = source.closest('.hub-share, .result-share, .daily-share, .overlay-save');
+      if (direct) return direct;
+    }
+    const active = document.activeElement;
+    return active && active.closest
+      ? active.closest('.hub-share, .result-share, .daily-share, .overlay-save')
+      : null;
+  }
+
+  const SAVE_CONFIRM_MS = 1500;
+  const saveTimers = new WeakMap();
+
+  function saveState(button, state, hold) {
+    if (!button) return;
+    const pending = saveTimers.get(button);
+    if (pending) {
+      window.clearTimeout(pending);
+      saveTimers.delete(button);
+    }
+    if (state) button.dataset.save = state;
+    else delete button.dataset.save;
+    if (state === 'busy') button.setAttribute('aria-busy', 'true');
+    else button.removeAttribute('aria-busy');
+    if (!hold) return;
+    saveTimers.set(button, window.setTimeout(function () {
+      saveTimers.delete(button);
+      if (!button.isConnected) return;
+      delete button.dataset.save;
+      button.removeAttribute('aria-busy');
+    }, hold));
+  }
+
+  async function saveCard(data, source) {
+    const button = shareButton(source);
+    saveState(button, 'busy');
+    if (button && window.MergeHaptics && window.MergeHaptics.tap) window.MergeHaptics.tap();
     let file = null;
     try {
       // The async path waits for the card's launcher mark to decode, so a save
@@ -103,21 +143,30 @@
       file = null;
     }
     if (!file || !window.MergeShareCard || !window.MergeShareCard.save) {
+      saveState(button, 'error', SAVE_CONFIRM_MS);
       toast(localize('Couldn’t save the image.'));
       return;
     }
+    // The card is built, so the confirmation does not wait for the gallery
+    // write. A native save can take a second on a large card; a failure takes
+    // the check back down and replaces the message.
+    const success = isNativeShell() ? 'Saved to your gallery.' : 'Image downloaded.';
+    saveState(button, 'done', SAVE_CONFIRM_MS);
+    toast(localize(success));
     window.MergeShareCard.save(file).then(function (saved) {
-      const message = saved
-        ? (isNativeShell() ? 'Saved to your gallery.' : 'Image downloaded.')
-        : 'Couldn’t save the image.';
-      toast(localize(message));
+      if (saved) return;
+      saveState(button, 'error', SAVE_CONFIRM_MS);
+      toast(localize('Couldn’t save the image.'));
+    }).catch(function () {
+      saveState(button, 'error', SAVE_CONFIRM_MS);
+      toast(localize('Couldn’t save the image.'));
     });
   }
 
   // Every game keeps calling MergeShare.result; it now writes the card to the
   // gallery instead of opening the share sheet.
-  function shareResult(title, text, data) {
-    saveCard(data);
+  function shareResult(title, text, data, source) {
+    saveCard(data, source);
   }
 
   function shareAppData() {
@@ -135,13 +184,13 @@
     return { app: true, file: 'sixfold-collection', title: 'Sixfold', badge: badge };
   }
 
-  function shareApp() {
-    saveCard(shareAppData());
+  function shareApp(source) {
+    saveCard(shareAppData(), source);
   }
 
-  function shareDaily() {
+  function shareDaily(source) {
     if (!window.SixfoldDaily || !window.SixfoldDaily.shareData) return;
-    saveCard(window.SixfoldDaily.shareData());
+    saveCard(window.SixfoldDaily.shareData(), source);
   }
 
   window.MergeShare = {
@@ -166,6 +215,13 @@
     try { dismissed = localStorage.getItem(KEY); } catch (err) {}
     if (dismissed === version) return;
     panel.hidden = false;
+    // The card enters as one object: a short lift and fade, never a per-word
+    // reveal. The class is removed on the animation's own end, so no
+    // compositor layer outlives the motion.
+    panel.classList.add('is-entering');
+    panel.addEventListener('animationend', function (event) {
+      if (event.target === panel) panel.classList.remove('is-entering');
+    });
 
     const details = panel.querySelector('.whats-new-details');
     const list = panel.querySelector('.whats-new-list');
@@ -173,68 +229,6 @@
     let measured = false;
     let gliding = 0;
     let opening = false;
-
-    /* Chinese and Japanese write without spaces, so splitting on ' ' left a
-       whole sentence as one box and the reveal had nothing to stagger. A word
-       segmenter finds those boundaries; the space split stays as the fallback
-       for engines below Chromium 87 and for the scripts that use spaces. */
-    let segmenter = null;
-    try {
-      if (typeof Intl !== 'undefined' && Intl.Segmenter && document.documentElement.lang) {
-        segmenter = new Intl.Segmenter(document.documentElement.lang, { granularity: 'word' });
-      }
-    } catch (err) { segmenter = null; }
-
-    /* The note is translated as whole sentences at boot, so its words are only
-       split when it first opens. One span per word with the real text between
-       them keeps the sentence, its wrapping and its textContent intact, and
-       gives every word on every line its own place in the stagger. */
-    function splitWords() {
-      if (!list || list.dataset.words === '1') return;
-      Array.prototype.forEach.call(list.children, function (item, itemIndex) {
-        const text = item.textContent.replace(/\s+/g, ' ').trim();
-        if (!text) return;
-        // The sentence is already translated; keep the i18n observer from
-        // looking up each isolated word as if it were its own string.
-        item.setAttribute('data-i18n-skip', '');
-        item.textContent = '';
-        let wordIndex = 0;
-        segments(text).forEach(function (part) {
-          if (!part.word) {
-            item.appendChild(document.createTextNode(part.text));
-            return;
-          }
-          const span = document.createElement('span');
-          span.className = 'wn-word';
-          span.textContent = part.text;
-          span.style.setProperty('--d', (itemIndex * 30 + Math.min(wordIndex, 10) * 7) + 'ms');
-          item.appendChild(span);
-          wordIndex += 1;
-        });
-      });
-      list.dataset.words = '1';
-    }
-
-    /* Words become boxes; the spaces, punctuation and every other run between
-       them are appended as text, so the sentence reads and wraps exactly as
-       before. */
-    function segments(text) {
-      const parts = [];
-      if (segmenter) {
-        // A Segments object is iterable, not array-like: forEach.call() would
-        // see no length and produce nothing.
-        Array.from(segmenter.segment(text)).forEach(function (part) {
-          parts.push({ text: part.segment, word: part.isWordLike === true });
-        });
-        return parts;
-      }
-      const words = text.split(' ');
-      words.forEach(function (word, index) {
-        parts.push({ text: word, word: true });
-        if (index < words.length - 1) parts.push({ text: ' ', word: false });
-      });
-      return parts;
-    }
 
     /* Only the siblings that are on screen need the glide; promoting every
        section below the fold would cost layers for motion nobody can see. */
@@ -286,22 +280,9 @@
       }, 240);
     }
 
-    // Move the one-time split off the tap once the translation pass is done: a
-    // fresh visit then opens as smoothly as a second opening. If the reader
-    // gets there first, armOpen() still splits on demand.
-    (function primeWords() {
-      if (document.readyState !== 'complete') {
-        window.addEventListener('load', primeWords, { once: true });
-        return;
-      }
-      if ('requestIdleCallback' in window) window.requestIdleCallback(splitWords);
-      else window.setTimeout(splitWords, 0);
-    })();
-
     function armOpen() {
-      splitWords();
       details.classList.remove('is-opening');
-      // Re-adding the class restarts the reveal on a second opening.
+      // Re-adding the class restarts the whole-list fade on a second opening.
       void details.offsetWidth;
       details.classList.add('is-opening');
       opening = true;
@@ -1137,7 +1118,12 @@
   const orderReset = $('hub-order-reset');
 
   function hasOwnOrder() {
-    return Boolean(validOrder(load(HUB_ORDER_KEY, null)));
+    const saved = validOrder(load(HUB_ORDER_KEY, null));
+    // A stored list that matches 01-06 is the default order, not an
+    // arrangement: a reader who drags a card out and back must not keep a
+    // reset control for an order the reset would not change.
+    if (!saved) return false;
+    return saved.some(function (id, index) { return id !== coverIds[index]; });
   }
 
   function syncOrderReset() {
@@ -1177,7 +1163,12 @@
     let hold = null;
 
     function persist() {
-      save(HUB_ORDER_KEY, currentOrder());
+      const order = currentOrder();
+      const isDefault = order.every(function (id, index) { return id === coverIds[index]; });
+      try {
+        if (isDefault) localStorage.removeItem(HUB_ORDER_KEY);
+        else save(HUB_ORDER_KEY, order);
+      } catch (err) {}
       syncOrderReset();
       // The six-piece mark is the same collection, so the shortcut piece in a
       // slot has to follow the card that landed there.
@@ -1677,7 +1668,7 @@
 
   const hubShare = $('hub-share');
   if (hubShare) {
-    hubShare.addEventListener('click', shareApp);
+    hubShare.addEventListener('click', function () { shareApp(hubShare); });
   }
 
   const surpriseBtn = $('home-surprise');
@@ -2735,35 +2726,105 @@
     }
 
     function paintGlass(width, height) {
+      // The body and the thick base sit behind the liquid. The front wall is
+      // painted after the liquid, or the bands would hide every depth cue.
       glassPath(width, height, 0.9);
-      ctx.globalAlpha = ui.dark ? 0.10 : 0.26;
-      ctx.fillStyle = '#ffffff';
+      const body = ctx.createLinearGradient(0, -height, 0, 0);
+      body.addColorStop(0, ui.dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.42)');
+      body.addColorStop(0.55, ui.dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.16)');
+      body.addColorStop(1, ui.dark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.08)');
+      ctx.fillStyle = body;
       ctx.fill();
-      ctx.globalAlpha = 1;
+
       const side = ctx.createLinearGradient(-width / 2, 0, width / 2, 0);
-      side.addColorStop(0, 'rgba(255,255,255,0.44)');
-      side.addColorStop(0.18, 'rgba(255,255,255,0.06)');
-      side.addColorStop(0.74, 'rgba(255,255,255,0)');
-      side.addColorStop(1, 'rgba(0,0,0,0.10)');
+      side.addColorStop(0, 'rgba(255,255,255,0.62)');
+      side.addColorStop(0.10, 'rgba(255,255,255,0.22)');
+      side.addColorStop(0.42, 'rgba(255,255,255,0)');
+      side.addColorStop(0.80, 'rgba(0,0,0,0.09)');
+      side.addColorStop(0.93, 'rgba(0,0,0,0.20)');
+      side.addColorStop(1, 'rgba(0,0,0,0.32)');
       ctx.fillStyle = side;
       ctx.fill();
+
+      // The base is a glass slab seen through the front wall.
+      ctx.save();
       glassPath(width, height, 0.9);
-      ctx.lineWidth = ui.contrast ? 2 : 1.35;
-      ctx.globalAlpha = ui.contrast ? 1 : 0.44;
+      ctx.clip();
+      ctx.beginPath();
+      ctx.ellipse(0, -height * 0.045, width / 2 - 2, Math.max(2.4, height * 0.03), 0, 0, Math.PI * 2);
+      ctx.fillStyle = ui.dark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.24)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* The front wall is a second pass: the liquid now exists, so a lit left
+       wall, a shaded right wall and a rolled mouth can sit over it. This is
+       what makes the bands read as a cylinder rather than flat stripes. */
+    function paintGlassFront(width, height) {
+      ctx.save();
+      glassPath(width, height, 0.9);
+      ctx.clip();
+
+      const curve = ctx.createLinearGradient(-width / 2, 0, width / 2, 0);
+      curve.addColorStop(0, 'rgba(255,255,255,0.5)');
+      curve.addColorStop(0.13, 'rgba(255,255,255,0.2)');
+      curve.addColorStop(0.34, 'rgba(255,255,255,0.02)');
+      curve.addColorStop(0.68, 'rgba(0,0,0,0)');
+      curve.addColorStop(0.86, 'rgba(0,0,0,0.1)');
+      curve.addColorStop(0.96, 'rgba(0,0,0,0.24)');
+      curve.addColorStop(1, 'rgba(0,0,0,0.34)');
+      ctx.fillStyle = curve;
+      ctx.fillRect(-width / 2, -height, width, height);
+
+      // A narrow specular strip gives the glass a hard edge to catch.
+      const sheen = ctx.createLinearGradient(-width / 2 + 4, 0, -width / 2 + 11, 0);
+      sheen.addColorStop(0, 'rgba(255,255,255,0.55)');
+      sheen.addColorStop(0.5, 'rgba(255,255,255,0.22)');
+      sheen.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(-width / 2 + 3.5, -height + 8, 8, height - 16);
+      ctx.restore();
+
+      // The mouth is a rolled lip: a pale ellipse with an ink rim. It is the
+      // strongest cue that the glass is a vessel and not a painted rectangle.
+      ctx.beginPath();
+      ctx.ellipse(0, -height + 1.2, width / 2 - 1.1, 2.8, 0, 0, Math.PI * 2);
+      ctx.fillStyle = ui.dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.46)';
+      ctx.fill();
+      ctx.globalAlpha = ui.contrast ? 1 : 0.4;
+      ctx.lineWidth = 1.1;
       ctx.strokeStyle = ui.ink;
       ctx.stroke();
-      ctx.globalAlpha = 0.55;
+      ctx.globalAlpha = 1;
+
+      glassPath(width, height, 0.9);
+      ctx.lineWidth = ui.contrast ? 2 : 1.5;
+      ctx.globalAlpha = ui.contrast ? 1 : 0.58;
+      ctx.strokeStyle = ui.ink;
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.5;
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-width / 2 + 5, -height + 3);
-      ctx.lineTo(width / 2 - 5, -height + 3);
+      ctx.moveTo(-width / 2 + 4.4, -height + 15);
+      ctx.lineTo(-width / 2 + 4.4, -height * 0.5);
       ctx.stroke();
-      ctx.globalAlpha = 0.38;
-      ctx.lineWidth = 2.4;
+
+      // The bottom lip catches the same light, just before the base curves in.
+      ctx.globalAlpha = 0.28;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(-width / 2 + 4.4, -height + 13);
-      ctx.lineTo(-width / 2 + 4.4, -height * 0.54);
+      ctx.ellipse(0, -height * 0.07, width / 2 - 4.5, Math.max(2.2, height * 0.024), 0, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+
+      ctx.globalAlpha = ui.dark ? 0.4 : 0.22;
+      ctx.strokeStyle = ui.ink;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(width / 2 - 5.4, -height * 0.12);
+      ctx.lineTo(width / 2 - 5.4, -height * 0.8);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
@@ -2832,6 +2893,7 @@
       ctx.rotate(pose.tilt);
       paintGlass(g.w, g.h);
       paintLiquid(g.w, g.h, visualLayers(index), waves[index], pose.tilt);
+      paintGlassFront(g.w, g.h);
       ctx.restore();
     }
 
@@ -3423,7 +3485,7 @@
           label: 'MOVES',
           meta: ['Level ' + (level + 1) + ' of ' + LEVELS.length, 'Every colour has its own tube.'],
           accent: shareAccent('#39a9a1')
-        });
+        }, shareBtn);
       });
     }
 
@@ -4094,7 +4156,7 @@
           label: isTwo ? 'X – O' : 'WINS – LOSSES',
           meta: [isTwo ? '2 players' : level],
           accent: shareAccent('#e3b94a')
-        });
+        }, shareBtn);
       });
     }
 
@@ -5479,30 +5541,61 @@
       ctx.save();
       ctx.translate(fruit.x, fruit.y);
 
+      // A soft contact shadow keeps the chip on the board instead of
+      // floating over it.
       ctx.beginPath();
-      ctx.ellipse(0, r * 0.86, r * 0.8, r * 0.16, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(60, 42, 24, 0.12)';
+      ctx.ellipse(0, r * 0.9, r * 0.82, r * 0.18, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(48, 33, 20, 0.16)';
       ctx.fill();
 
-      const face = ctx.createRadialGradient(-r * 0.36, -r * 0.44, r * 0.08, 0, 0, r * 1.06);
-      face.addColorStop(0, '#fffaf1');
-      face.addColorStop(0.7, def.light);
-      face.addColorStop(1, def.light);
+      // The chip is a thick disc: a dark rolled rim under a lit face. The
+      // gradient runs light-to-deep rather than one flat fill, so the tile
+      // reads as a solid object at every size up to 2048.
+      const rim = ctx.createLinearGradient(0, -r, 0, r);
+      rim.addColorStop(0, def.light);
+      rim.addColorStop(0.52, def.color);
+      rim.addColorStop(1, def.deep);
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = rim;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(0, r * 0.035, r * 0.87, 0, Math.PI * 2);
+      const face = ctx.createRadialGradient(-r * 0.38, -r * 0.46, r * 0.06, 0, 0, r * 0.98);
+      face.addColorStop(0, '#fffdf8');
+      face.addColorStop(0.32, def.light);
+      face.addColorStop(1, def.color);
       ctx.fillStyle = face;
       ctx.fill();
-      ctx.strokeStyle = def.color;
-      ctx.lineWidth = Math.max(2, r * 0.1);
+
+      // A bright inner lip and a darker lower lip become the bevel.
+      ctx.lineWidth = Math.max(1.2, r * 0.055);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+      ctx.beginPath();
+      ctx.arc(0, r * 0.01, r * 0.8, Math.PI * 1.04, Math.PI * 1.9);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
+      ctx.beginPath();
+      ctx.arc(0, r * 0.05, r * 0.8, Math.PI * 0.06, Math.PI * 0.82);
       ctx.stroke();
 
+      // One short gloss stroke, offset to the light side.
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.32, -r * 0.4, r * 0.3, r * 0.15, -0.55, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.fill();
+
       const text = String(def.value);
-      const size = Math.round(r * (text.length >= 4 ? 0.62 : text.length === 3 ? 0.74 : 0.9));
+      const size = Math.round(r * (text.length >= 4 ? 0.6 : text.length === 3 ? 0.72 : 0.88));
       ctx.font = '800 ' + size + 'px ' + FONT;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#2c2723';
-      ctx.fillText(text, 0, r * 0.03);
+      // An engraved pair: a light lower edge under the ink.
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillText(text, 0, r * 0.075);
+      ctx.fillStyle = '#221d19';
+      ctx.fillText(text, 0, r * 0.02);
       ctx.restore();
     }
 
@@ -5719,7 +5812,7 @@
           label: 'POINTS',
           meta: ['Best ' + best],
           accent: shareAccent('#5b8fd5')
-        });
+        }, shareBtn);
       });
     }
 
@@ -6381,7 +6474,7 @@
           label: won ? 'TIME' : 'LASTED',
           meta: [currentLevel().label, won ? 'Every safe square is open.' : 'Mine hit.'],
           accent: shareAccent('#8bbd54')
-        });
+        }, shareBtn);
       });
     }
 

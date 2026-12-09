@@ -149,7 +149,7 @@ The web boot splash draws the mark at up to 152 CSS px, so it loads
 29 KiB for the gradient artwork, where a PNG of the same size would add well
 over 100 KiB to the offline shell. That is why the icon class of the cache
 budget is 62 KiB: room for another export of the mark, with the other class
-ceilings adding up to the same 1600 KiB total.
+ceilings adding up to the same 1608 KiB total.
 `icons/icon-192.png` stays for the header, favicon and the rest of the shell.
 
 ## Share card

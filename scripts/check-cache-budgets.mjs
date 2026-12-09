@@ -13,7 +13,7 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const KIB = 1024;
-const TOTAL_BUDGET = 1600 * KIB;
+const TOTAL_BUDGET = 1608 * KIB;
 // The class ceilings add up to TOTAL_BUDGET: the classes partition the same
 // storage, so one class cannot be granted room another class's assets would
 // have to give back. When a ceiling moves, move another to keep the sum.
@@ -23,10 +23,11 @@ const CLASS_BUDGETS = {
   // copy alone left the page that is actually edited at zero headroom.
   documents: 224 * KIB,
   css: 360 * KIB,
-  // 720 KiB: the Water Sort pour renders every tube on one canvas, Fruit Merge
-  // paints eleven modelled fruit sprites from the same file, and the restored
-  // 6.1 Wordle and Sudoku scripts add the copy those screens need.
-  js: 720 * KIB,
+  // 728 KiB: the Water Sort pour renders every tube on one canvas, Fruit Merge
+  // paints eleven modelled fruit sprites from the same file, the restored 6.1
+  // Wordle and Sudoku scripts add their copy, and the 7.0.2 re-cut restores the
+  // shared save states and the second glass pass.
+  js: 728 * KIB,
   i18n: 100 * KIB,
   // 46 KiB: the 6.1 launcher mark is smaller than the 6.0 export it replaced,
   // and the class is only the favicon, the touch icon and the boot mark; the

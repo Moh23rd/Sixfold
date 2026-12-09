@@ -1315,7 +1315,7 @@
     const dailyText = dailyKey ? 'Daily Sixfold ' + prettyDaily(dailyKey) + ': ' : '';
     const message = dailyText + 'I solved a ' + facts.label + ' Sudoku in ' + formatTime(facts.time) + ' with ' + facts.hintText + '. Can you?';
     if (window.MergeShare && window.MergeShare.result) {
-      window.MergeShare.result('Sudoku', message, shareCard(facts));
+      window.MergeShare.result('Sudoku', message, shareCard(facts), resultShare);
     }
   }
 
