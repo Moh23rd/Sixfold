@@ -7,19 +7,41 @@
 Internal build: **7.0.4**
 
 7.0 is the settled release: six calm puzzle games in one installable, offline
-app, with the daily challenge, the resumable Daily Gauntlet, a local profile and
-a native Android shell. No accounts, no ads, no tracking and no server.
+app. The hub can be arranged by hand, Tic Tac Toe has real opponents and an
+Infinite board, Water Sort pours on one canvas, and Fruit Merge draws eleven
+3D fruits. The daily challenge, the resumable Daily Gauntlet, a local profile
+and a native Android shell sit around them. No accounts, no ads, no tracking
+and no server.
 
 ### The six games
 
 - **Merge**: 2048 on a 4 × 4 board, with 3 × 3 and 5 × 5 variants.
 - **Sudoku**: four difficulties, with notes, hints, undo and a saved time.
-- **Tic Tac Toe**: two players or three computer levels, up to Infinite.
+- **Tic Tac Toe**: Easy, Sharp and Perfect opponents, two players, and an
+  Infinite mode. Each side keeps three marks, and the fourth pushes the oldest
+  one off the board. A win is checked on the board the move leaves behind, and
+  the mark that leaves next is dimmed before it goes.
 - **Minesweeper**: beginner, intermediate and expert fields with flags and chording.
-- **Water Sort**: eight fixed levels, poured on one canvas.
-- **Fruit Merge**: a Suika-style board with eleven 3D fruits.
+- **Water Sort**: eight fixed levels, painted on one canvas. The glasses, the
+  liquid, the tilt, the stream and the droplets share that canvas, and a full
+  tube gets a cork that drops, flashes once and stays, through a reload too.
+- **Fruit Merge**: a Suika-style board with eleven fruits. Each one carries
+  layered shading, skin texture and a contact shadow, is painted once, and is
+  then drawn as a sprite, so a full board keeps its frame rate.
 - **The hidden seventh game**: a five-letter Wordle that opens with a hold on the
   six-piece cover.
+
+### Arrange the collection
+
+- **Hold a card to lift it**: a placeholder keeps its slot, the other cards step
+  aside one slot at a time, and the numbers follow the arrangement.
+- **Edge scroll**: hold a card near the top or bottom and the collection keeps
+  scrolling, so a card can travel further than one screen.
+- **The order is yours**: it is saved on the device and survives a reload. A
+  saved order that no longer matches the six games is ignored, and **Reset
+  order** puts the default back.
+- **The numbered pieces follow the order**: each of the six shortcuts at the top
+  opens the game now in that slot and takes that card's colour.
 
 ### One habit, one place
 
@@ -34,17 +56,35 @@ a native Android shell. No accounts, no ads, no tracking and no server.
 
 ### Appearance and the shell
 
-- **Twelve languages**, including Arabic right-to-left, with translated palette
-  names and digits.
+- **All twelve interface languages**, including Arabic right-to-left, with
+  translated palette names and digits. The picker lists all twelve interface
+  languages in a responsive grid, and every catalogue carries all twelve locale
+  dictionaries, including Hindi, Kannada and Arabic.
 - **Warm, Ocean, Forest, Berry, Dusk and Red**, a custom hex and, on Android, the
   wallpaper palette. The page, the boards and the game accents follow the choice;
   the hub's cover thumbnails keep the fixed Warm ramp, so one wallpaper hue cannot
   flatten six covers into the same shade.
 - **Light, dark and auto**, a calm palette fade, reduced motion and high contrast.
+- **Blurred edge glass**: three cross-dissolved passes over each scroll edge,
+  with a painted fallback in lite mode and under Reduce Transparency.
 - **A native Android shell**: its own splash screen, edge-to-edge bars, the system
   back gesture and gallery saves.
 - **Every save answers on its button**: a pressed shape, then a check, and an
   error state when the gallery write fails.
+
+### Fixed in this build
+
+- **The Tic Tac Toe levels play a real policy**: Easy blocks when it sees a
+  threat, Sharp takes every win and blocks every threat, and Perfect never
+  loses. Each level answers the same position differently between rounds.
+- **The six home tiles change colour at once**: a picked palette repaints them
+  without a restart.
+- **The home save button keeps its icon**: the check joins the save icon instead
+  of leaving a blank button.
+- **The wallpaper palette leaves the covers alone**: the page and the boards take
+  the wallpaper hue, and the hub thumbnails stay on the Warm ramp.
+- **Water Sort keeps every band and ring**: the Chromium 109 WebView paints the
+  flat palette, the glass, the selected ring and the target ring again.
 
 ### Release guards
 
