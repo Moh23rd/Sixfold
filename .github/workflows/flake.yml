@@ -185,7 +185,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # The same cache `test.yml` fills on every push to main: both workflows key
+      # on the lockfile, so a scheduled row restores the chromium a merge already
+      # downloaded. The install step measures 18-41 s on these rows (the last two
+      # scheduled runs); the cache makes a slow-download night cost that too.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          # A stale browser set is still better than none: `install` downloads
+          # only the build this Playwright version asks for and leaves the rest.
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Install Chromium and its system dependencies
+        run: npx playwright install --with-deps chromium
       - name: Repeat every test
         env:
           REPEAT: ${{ needs.plan.outputs.repeat }}
