@@ -4,7 +4,7 @@
 
 ## v7.0 — 9 December 2026
 
-Internal build: **7.0.6**
+Internal build: **7.0.7**
 
 7.0 is the settled release: six calm puzzle games in one installable, offline
 app. The hub can be arranged by hand, Tic Tac Toe has real opponents and an
@@ -74,6 +74,9 @@ and no server.
 
 ### Fixed in this build
 
+- **The public APK is a release build**: CI now builds `assembleRelease` and
+  signs it with the app's permanent key, so the update installs over 7.0.6
+  without an uninstall. The debug build stays in CI for the emulator.
 - **The Tic Tac Toe card names the Infinite mode**: the hub line reads
   “3 levels · Infinite · 2 players” in all twelve languages.
 - **The What’s New card names the 7.0 features**: the arrange, Tic Tac Toe,
@@ -94,9 +97,9 @@ and no server.
 ### Release guards
 
 - **One version across every surface**: the package and lockfile, the hub label,
-  the manifest epoch, the service-worker cache (`sixfold-7.0.6`), the locale
+  the manifest epoch, the service-worker cache (`sixfold-7.0.7`), the locale
   catalog epoch and the Android `versionName` move together, and the
-  release-label test checks all of them. Android uses `versionCode 706`.
+  release-label test checks all of them. Android uses `versionCode 707`.
 - **The offline cache has a reviewed baseline**: the shell bytes by asset class
   are compared with a checked-in file, so a release cannot quietly grow it.
 - **A pin-only release is tested**, so a changed file always reaches installed

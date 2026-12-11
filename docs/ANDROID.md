@@ -5,6 +5,8 @@ Sixfold's Android target is a **direct-install APK for GitHub distribution**.
 ## What the APK is
 
 - A native Android app shell with package ID `io.github.moh23rd.sixfold`.
+- The public APK is a `release` build, signed with the app's permanent key, so
+  an update installs in place over the previous build.
 - It launches directly into Sixfold. There is no address bar, tab strip, browser
   menu or web-server requirement.
 - The HTML, CSS, JavaScript, fonts, icons and game data are bundled inside the
@@ -416,14 +418,14 @@ and not an Android App Bundle:
 | | |
 |---|---|
 | Package | `io.github.moh23rd.sixfold` |
-| Build type | `debug`, from CI and from `npm run native:apk:debug`; the `release` build type is unsigned until a key is configured |
+| Build type | `release`, from CI and from `npm run native:apk:release`; `debug` stays for the emulator and local testing |
 | ABI | a single universal APK, with no ABI splits or filters |
 | SDK | min 24 (Android 7.0), target and compile 36 |
 | Contents | the whole offline web shell in `assets/public`, plus small native plugins for the window surface, haptics, wallpaper colours, gallery save and launch actions |
-| Signing | the local debug key, or CI's `ciTest` key from the `ANDROID_TEST_*` secrets when they are set |
+| Signing | the app's permanent key from the `ANDROID_TEST_*` secrets, or the local debug key for a debug build without them |
 
 That is enough to sideload and update in place while the signing key stays the
-same. Play distribution would need a release signing config and an AAB.
+same. Play distribution would need an AAB.
 
 ## Build a debug APK
 
@@ -454,6 +456,21 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 You can also run `npm run native:android`, open the `android/` directory in
 Android Studio, let Gradle sync, and use **Run**. Always run the sync first so
 Android Studio packages the current web assets.
+
+## Build a release APK
+
+A release build needs the four signing values from the Actions secrets in the
+environment (see [GitHub-only distribution](#github-only-distribution)). Then:
+
+```sh
+npm run native:apk:release
+```
+
+Output:
+
+```text
+android/app/build/outputs/apk/release/app-release.apk
+```
 
 ## Smoke-check a downloaded APK
 
@@ -720,35 +737,35 @@ snapshots, adaptive-icon guard, and no-locale-mipmap check), because a launcher
 icon is rendered by the device launcher rather than by the app's WebView. A
 device language change therefore cannot regenerate it from a locale catalog.
 
-CI debug APKs are signed with a stable test key stored in repository Actions
+CI APKs are signed with the app's permanent key, stored in repository Actions
 secrets (`ANDROID_TEST_KEYSTORE_BASE64`, `ANDROID_TEST_KEYSTORE_PASSWORD`,
-`ANDROID_TEST_KEY_ALIAS`, `ANDROID_TEST_KEY_PASSWORD`). The workflow decodes
-the keystore into `RUNNER_TEMP`; no keystore or password belongs in the
-repository. Local debug builds without those environment variables still use
-the ordinary Android debug key, so they do not upgrade a CI-built APK in place.
+`ANDROID_TEST_KEY_ALIAS`, `ANDROID_TEST_KEY_PASSWORD`). The names are
+historical: this is not a throwaway test key. The workflow decodes the keystore
+into `RUNNER_TEMP`; no keystore or password belongs in the repository. Local
+builds without those environment variables use the ordinary Android debug key,
+so a local debug APK does not upgrade a CI-built APK in place.
 
 ## GitHub-only distribution
 
-A debug APK is debug-signed and suitable for testing or a private GitHub
-Release. Android will warn that it is a debug build.
+The APK attached to a Release is a `release` build, signed with the app's
+permanent key. That key already signed v7.0.0, and it must never change: a new
+key makes every installed app uninstall first, which deletes its local saves.
+Back the keystore up outside GitHub; losing it prevents updates to an installed
+app.
 
-For a cleaner public APK:
-
-1. Create a release keystore outside the repository.
-2. Configure a release signing config in `android/app/build.gradle`, reading
-   credentials from an ignored `keystore.properties` or environment variables.
-3. Build with:
+The four Actions secrets hold the key. To build a release APK locally, put the
+same values in the environment and run:
 
 ```sh
-npm run native:android
-cd android
-./gradlew assembleRelease
+npm run native:apk:release
 ```
 
-4. Attach the signed APK to a GitHub Release.
+The output is `android/app/build/outputs/apk/release/app-release.apk`. A `v*`
+tag runs `.github/workflows/release.yml`, which waits for the Test run of the
+same commit, builds the release APK, checks its signature and that it is not
+debuggable, and attaches it to the matching Release.
 
-Do not commit the keystore, passwords or `keystore.properties`. Back up the
-keystore: losing it prevents updates to an installed app.
+Do not commit the keystore, passwords or `keystore.properties`.
 
 Users install the APK directly and may need to allow installation from the
 source they downloaded it from. The About sheet links to the Releases page and
@@ -757,9 +774,9 @@ app never needs `INTERNET`.
 
 ## Versioning and data
 
-- `android/app/build.gradle` contains `versionCode 706` and `versionName
-  "7.0.6"`. `versionCode` is `major * 100 + minor * 10 + patch` (706 for
-  7.0.6), so it increases with every distributed build; `versionName` tracks
+- `android/app/build.gradle` contains `versionCode 707` and `versionName
+  "7.0.7"`. `versionCode` is `major * 100 + minor * 10 + patch` (707 for
+  7.0.7), so it increases with every distributed build; `versionName` tracks
   the package and changelog build version. `tests/release-labels.spec.js`
   fails when the Android name drifts from `package.json`.
 - Updates preserve app data only when the application ID and signing key match.
