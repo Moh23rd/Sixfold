@@ -1,7 +1,7 @@
 /* Offline cache for Sixfold. VERSION names the release cache; individual asset
    pins move without it, and scripts/check-shell-pins.mjs keeps them honest. */
 // 7.0 release.
-const VERSION = 'sixfold-7.0.6';
+const VERSION = 'sixfold-7.0.7';
 // A build reuses the cache name so an installed app keeps its offline shell.
 // The staging cache is only visible during install; it never serves a page.
 const STAGING = VERSION + '-install';
@@ -36,7 +36,7 @@ const DAILY_CODE = '5.4.8';
 const PROFILE_CODE = '1.0.1';
 const BADGES_CODE = '1.1.3';
 const GAUNTLET_CODE = '1.0.3';
-const I18N_CODE = '7.0.6';
+const I18N_CODE = '7.0.7';
 
 // Runtime assets are deliberately small. The shell is protected separately,
 // so this budget caps everything the app can add after install.

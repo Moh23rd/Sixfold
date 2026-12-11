@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
 
+// One key signs every APK this project publishes. v7.0.0 already used it, so a
+// new key would make every installed app uninstall before it can update. The
+// ANDROID_TEST_* names are historical: this is the permanent app key, and it
+// must be backed up and never replaced.
 def testKeystorePath = System.getenv("ANDROID_TEST_KEYSTORE_PATH")
 def testKeystorePassword = System.getenv("ANDROID_TEST_KEYSTORE_PASSWORD")
 def testKeyAlias = System.getenv("ANDROID_TEST_KEY_ALIAS")
@@ -10,7 +14,7 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     signingConfigs {
         if (testKeystorePath) {
-            ciTest {
+            appSigning {
                 storeFile file(testKeystorePath)
                 storePassword testKeystorePassword
                 keyAlias testKeyAlias
@@ -23,8 +27,8 @@ android {
         applicationId "io.github.moh23rd.sixfold"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 706
-        versionName "7.0.6"
+        versionCode 707
+        versionName "7.0.7"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -35,10 +39,13 @@ android {
     buildTypes {
         debug {
             if (testKeystorePath) {
-                signingConfig signingConfigs.ciTest
+                signingConfig signingConfigs.appSigning
             }
         }
         release {
+            if (testKeystorePath) {
+                signingConfig signingConfigs.appSigning
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

@@ -110,12 +110,16 @@ jobs:
             echo "ANDROID_TEST_KEY_ALIAS=$ANDROID_TEST_KEY_ALIAS"
             echo "ANDROID_TEST_KEY_PASSWORD=$ANDROID_TEST_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
-      - name: Build signed test APK
-        run: npm run native:apk:debug
+      # A release build, not the debug artifact: the trace flag stays off and
+      # the APK is the one users install. The key is the app's permanent key
+      # from the ANDROID_TEST_* secrets; v7.0.0 used the same key, so this APK
+      # updates an installed app in place.
+      - name: Build signed release APK
+        run: npm run native:apk:release
       - name: Verify APK signing
         run: |
           set -euo pipefail
-          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          apk=android/app/build/outputs/apk/release/app-release.apk
           sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           test -n "$sdk"
           apksigner=$(find "$sdk/build-tools" -name apksigner -type f | sort -V | tail -1)
@@ -124,22 +128,41 @@ jobs:
           trap 'rm -f "$certs"' EXIT
           "$apksigner" verify --print-certs "$apk" | tee "$certs"
           grep -q 'CN=Sixfold CI Test' "$certs"
+          # A release build must not carry android:debuggable. `aapt dump
+          # badging` prints application-debuggable only when it is set.
+          aapt=$(find "$sdk/build-tools" -name aapt -type f | sort -V | tail -1)
+          test -n "$aapt"
+          if "$aapt" dump badging "$apk" | grep -q '^application-debuggable'; then
+            echo "::error title=Release APK::the release APK is debuggable"
+            exit 1
+          fi
       - name: Verify APK contents
         run: |
           set -euo pipefail
-          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          apk=android/app/build/outputs/apk/release/app-release.apk
           test -s "$apk"
           listing=$(mktemp)
           trap 'rm -f "$listing"' EXIT
           unzip -l "$apk" > "$listing"
           grep -q 'assets/public/index.html' "$listing"
           grep -q 'assets/public/native-plugins.js' "$listing"
-          grep -q 'res/mipmap-anydpi-v26/ic_launcher.xml' "$listing"
-          grep -q 'res/mipmap-anydpi-v26/ic_launcher_round.xml' "$listing"
-          if grep -Eq 'res/mipmap-(ar|hi|kn|han)([-/])' "$listing"; then
-            echo "::error::the APK contains a locale-qualified launcher resource"
-            exit 1
-          fi
+          # A release build shortens resource paths, so the launcher cannot be
+          # found by file name. Badging reads the manifest's icon: an .xml icon
+          # is the adaptive icon. The static icon snapshots, the adaptive-icon
+          # guard and the no-locale-mipmap check run in the Playwright and
+          # preflight steps, where the source names still exist.
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          aapt=$(find "$sdk/build-tools" -name aapt -type f | sort -V | tail -1)
+          test -n "$aapt"
+          icon=$("$aapt" dump badging "$apk" | sed -n "s/^application: .*icon='\([^']*\)'.*/\1/p")
+          test -n "$icon"
+          case "$icon" in
+            *.xml) echo "Launcher icon: $icon" ;;
+            *)
+              echo "::error title=Release APK::the launcher icon is not an adaptive icon"
+              exit 1
+              ;;
+          esac
           ls -lh "$apk"
       - name: Attach APK to the matching Release
         env:
@@ -147,7 +170,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          apk=android/app/build/outputs/apk/release/app-release.apk
           asset_name="sixfold-${TAG#v}.apk"
           asset="$RUNNER_TEMP/$asset_name"
           cp "$apk" "$asset"
